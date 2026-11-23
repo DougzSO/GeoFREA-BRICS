@@ -14,4 +14,7 @@ Format: ID, status, question, linked decision, evidence needed, opened by.
 | OQ-07 | OPEN | ZAF discount rate (11% vs 11.5%) and DOI/version inconsistency (20184266 vs 20344634) found in the Command 1 audit. | D-03 | Author check. Parameters become ranges in Command 12 | C3 |
 | OQ-08 | OPEN | Observed generation by plant: scope beyond Brazil (ONS). | D-11 | Command 6 acquisition result | C3 |
 | OQ-09 | RESOLVED by D-15 | Whether TOPSIS vector norms and ideal solutions are weighted by area. | D-15, D-16 | None: vector normalization removed | C4 |
-| OQ-10 | OPEN | Minimum share of the national area that the GRIP region bounding boxes must cover (`roads.min_bbox_coverage`, now 0.97). It started at 0.99 and RUS reaches 0.9802 with regions 4, 5 and 6; the rest is Arctic coast and islands north of about 73.8N. Accept 0.97, or require another source for the Arctic. | D-05 | Author verdict; density check of Command 7 | C5 |
+| OQ-10 | RESOLVED (author, 2026-11-23) | `roads.min_bbox_coverage = 0.97`, fixed after observing the data (RUS = 0.9802); see D-05. | D-05 | none | C5 |
+| OQ-11 | OPEN | India WDPA: reuse the Oct-2026 API extract in `GeoFREA_data` (193,478 features, simplified, mostly "Not Reported") or download the official extract (193,846 sites). | D-04, D-18 | Author verdict; DOWNLOAD_PLAN.md L-IND and DL-06 | C6a |
+| OQ-12 | OPEN | India north edge: mask the area without GWA capacity factor (about 2.7%) and report it, or add another wind source. D-20 covers Russia only. | D-07 | Author verdict | C6a |
+

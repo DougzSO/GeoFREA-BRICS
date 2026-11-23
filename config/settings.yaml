@@ -42,8 +42,8 @@ layer_sources:
 
 roads:
   regions_file: grip_regions.yaml   # relative to this file
-  # OPEN (OQ-10). RUS reaches 0.9802 with three regions; the rest is Arctic coast and islands north
-  # of about 73.8N (Taymyr, Novaya Zemlya, Severnaya Zemlya) outside every region bbox.
+  # Fixed after observing the data (OQ-10, closed): RUS reaches 0.9802 with three regions; the rest is
+  # Arctic coast and islands north of about 73.8N. See docs/METHODOLOGY.md D-05.
   min_bbox_coverage: 0.97
 
 gem:

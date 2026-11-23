@@ -49,9 +49,15 @@ primary-source entry yet and must not be cited in the manuscript until completed
 - **Implementation (C5):** the polygon key is `SITE_PID` (for example `209777_1`), not `SITE_ID`,
   which repeats for protected areas made of several polygons (RUS has 4 such rows). Merging all
   `shp_*` parts gives 3,458 / 7,686 / 63 / 105 / 1,731 polygons (BRA / RUS / IND / CHN / ZAF), with
-  no `SITE_PID` shared between parts. The IND and CHN totals (63 and 105, three equal parts of 21
-  and 35) are implausibly small for national WDPA extracts: those local copies are incomplete and
-  are replaced by the Command 6 download.
+  no `SITE_PID` shared between parts.
+- **Correction (C6a, 2026-11-23):** the sentence written in C5, that the IND and CHN totals were
+  implausibly small and that both copies are incomplete, was right for India and wrong for China.
+  Against the Protected Planet country pages (Nov 2026; polygons plus points, unique `SITE_ID`):
+  RUS 8,858 against 8,856 (1.0002), CHN 148 against 149 (0.9933), ZAF 1,731 against 1,769
+  (0.9785), BRA 3,782 against 4,346 (0.8702, Jan-2026 copy), IND 90 against 193,846 (0.0005).
+  China restricts 2,981 sites that are not publicly downloadable, so its 149 public sites are
+  complete and nothing more can be obtained. India is the only confirmed gap; the options are in
+  `docs/DOWNLOAD_PLAN.md`.
 - **Source:** UNEP-WCMC; IUCN. *Protected Planet: the World Database on Protected Areas (WDPA)*.
   [ABNT pending]. Open parts: the graded scores of Table S8 (`OPEN`).
 
@@ -72,6 +78,16 @@ primary-source entry yet and must not be cited in the manuscript until completed
   `roads.min_bbox_coverage` of the national area (OQ-10). The bbox test is a necessary condition
   only; density-based coverage is checked in Command 7. Measured bbox coverage: BRA, IND, CHN, ZAF
   1.0000; RUS 0.9802 (the rest is Arctic coast and islands north of about 73.8N).
+- **Threshold (OQ-10, closed):** `roads.min_bbox_coverage = 0.97`. It is a threshold fixed after
+  observing the data, not derived from a source: the first value (0.99) was an unfounded default
+  and Russia reaches 0.9802 with the three regions. Justification: of the 335,049 km2 of Russia
+  outside the region boxes (1.98% of the national area), 335,041 km2 lie north of 73.8N (Taymyr,
+  Novaya Zemlya, Severnaya Zemlya and other Arctic islands, where GRIP4 has almost no roads; the
+  three regions hold only 88 features north of 71N) and the remaining 7.3 km2 (0.00004% of the
+  area) are slivers about 0.001 degrees wide along the -180 meridian and the top edge of the boxes.
+  A test checks that
+  the part south of 73.8N stays below 0.001% of the national area (measured 0.00004%). D-20 masks the area north of
+  78N anyway.
 - **Source:** Meijer, J. R. et al. Global patterns of current and future road infrastructure.
   *Environmental Research Letters*, 2018. [ABNT pending].
 
@@ -93,6 +109,7 @@ primary-source entry yet and must not be cited in the manuscript until completed
   speed). Until decided, all three classes are generated.
 - **Rationale:** Local CF removes the scaling step and its limits. GWA CF exists locally only for
   BRA, IND and PRT.
+- **Scope note:** GHI is out of scope; solar uses PVOUT only.
 - **Source:** Global Solar Atlas (World Bank Group / Solargis); Global Wind Atlas (DTU / World Bank
   Group). [ABNT pending].
 
@@ -112,6 +129,10 @@ primary-source entry yet and must not be cited in the manuscript until completed
   version. The article text is corrected accordingly.
 - **Rationale:** The article cites 2021 v200; disk holds 2020 v100. Mixing versions would break
   consistency.
+- **Resolution found in C6a:** the tiles in `database/raw/land_cover` have different resolutions:
+  Brazil native 10 m (0.0000833 degrees), Russia, China, India and South Africa about 100 m
+  (3340 x 3340 pixels at 0.0008982 degrees). Command 7 must aggregate class fractions to 0.01
+  degrees the same way for every country; the 100 m source is a limitation (L-05).
 - **Source:** Zanaga, D. et al. ESA WorldCover 10 m 2020 v100. Zenodo, 2021. [ABNT pending].
 
 ## D-10 Criteria. PROPOSED, with an OPEN part
@@ -231,6 +252,28 @@ primary-source entry yet and must not be cited in the manuscript until completed
 - **OPEN part:** the score for each category and for "Not Reported" (OQ-02), until a primary
   source is chosen.
 - **Source:** IUCN category definitions [ABNT pending].
+
+## D-19 Local-first data acquisition. APPROVED (author, 2026-11-23)
+
+- **Statement:** No download happens before a valid copy has been searched for on drive D: (any
+  project, read-only, without entering virtual environments or caches). A valid local copy
+  (version, coverage and integrity verified) is registered in the manifest pointing to the
+  original path; nothing is copied unless needed. A download is made only for a confirmed gap and
+  only after the author approves a plan with estimated size (`docs/DOWNLOAD_PLAN.md`).
+- **Rationale:** Avoids duplicated multi-gigabyte data (the shared raw folder holds 71.5 GB) and
+  keeps provenance tied to the original file. Commands 6a (inventory and plan, zero bytes
+  downloaded) and 6b (approved downloads only) implement it.
+- **Source:** none required (project policy).
+
+## D-20 Arctic mask for Russia. APPROVED (author, 2026-11-23)
+
+- **Statement:** For all technologies, Russia is masked north of 78N and the masked area is
+  reported (km2 and share of the national area). Solar remains masked north of 65N (D-08).
+- **Rationale:** The northernmost land cover and elevation tiles are not needed for areas that no
+  project will use, and GRIP and GSA coverage is absent there. Dispenses WorldCover tiles north of
+  78N and Copernicus DEM tiles above 79.5N. The mask is excluded from the "no NaN in the eligible
+  domain" test (Commands 7 and 8).
+- **Source:** none required (scope decision).
 
 ---
 

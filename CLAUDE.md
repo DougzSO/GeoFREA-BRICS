@@ -36,7 +36,7 @@ Docs and code are in US English. Conversation with the author is in Portuguese (
 | Item | Path |
 |---|---|
 | Local repo | `C:\Users\User\Desktop\DOUGLAS\DOUTORADO\PHD RELATED WORKS\GeoFREA-BRICS` |
-| Remote | `https://github.com/DougzSO/GeoFREA-BRICS.git` (private until re-submission) |
+| Remote | `https://github.com/DougzSO/GeoFREA-BRICS.git` (public, by the author's decision) |
 | GFB data (new downloads, clips, cache, outputs, figures) | `D:\Douglas\DOUTORADO\GeoFREA-BRICS_data\` with `raw_new\`, `interim\`, `outputs\`, `figures\`, `manifests\` |
 | Shared input | `D:\Douglas\DOUTORADO\database\raw` (read-only, referenced by manifest with hash) |
 | Temporary files and audits | `C:\dev\_audits\` (only this lives in `C:\dev`) |

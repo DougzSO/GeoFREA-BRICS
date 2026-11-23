@@ -78,3 +78,21 @@ def test_gem_tracker_reads_for_the_five_countries(real_settings):
     print("\n" + inv.summary.pivot(index="type", columns="iso3", values="n_rows").fillna(0).astype(int).to_string())
     assert set(inv.data["iso3"]) == set(ISO)
     assert {"coal", "oil/gas", "utility-scale solar", "wind"} <= set(inv.data["type"])
+
+
+def test_rus_area_without_grip_coverage_is_arctic(real_settings):
+    """OQ-10: the Russian area outside the GRIP region boxes lies north of 73.8N, apart from slivers
+    (about 0.001 degrees wide, along the -180 meridian and the box edge) of at most 0.001% of the
+    national area."""
+    from shapely.geometry import box
+
+    s = real_settings
+    r = layers.road_sources(s, "RUS", check_coverage=False)
+    national = unary_union(list(layers.country_boundary(s, "RUS").geometry))
+    uncovered = national.difference(unary_union([box(*b) for b in r.region_bounds.values()]))
+    total = g.equal_area_polygon_km2(national)
+    south = g.equal_area_polygon_km2(uncovered.intersection(box(-180, -90, 180, 73.8)))
+    north = g.equal_area_polygon_km2(uncovered.intersection(box(-180, 73.8, 180, 90)))
+    print(f"\nRUS uncovered: north of 73.8N {north:,.0f} km2, south {south:,.1f} km2 ({south / total:.6%} of the country)")
+    assert south / total <= 1e-5
+    assert north / total >= 0.019

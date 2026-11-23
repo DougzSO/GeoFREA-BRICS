@@ -1,0 +1,51 @@
+# Environment and secrets
+.env
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.coverage
+htmlcov/
+
+# Data, rasters, outputs (live under GFB_DATA_ROOT, never in the repo)
+data/
+raw/
+raw_new/
+interim/
+outputs/
+figures/
+cache/
+*.tif
+*.tiff
+*.vrt
+*.nc
+*.parquet
+*.feather
+*.shp
+*.shx
+*.dbf
+*.prj
+*.cpg
+*.gpkg
+*.geojson
+*.zip
+*.xlsx
+*.npy
+*.npz
+
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/

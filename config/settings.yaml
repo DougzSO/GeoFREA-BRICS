@@ -1,0 +1,31 @@
+# GFB settings. Paths are resolved from environment variables; the values below are defaults.
+# Never hardcode these paths in source code.
+
+paths:
+  data_root: "${GFB_DATA_ROOT}"   # default: D:\Douglas\DOUTORADO\GeoFREA-BRICS_data
+  raw_root: "${GFB_RAW_ROOT}"     # default: D:\Douglas\DOUTORADO\database\raw (read-only)
+  subdirs:
+    raw_new: raw_new
+    interim: interim
+    outputs: outputs
+    figures: figures
+    manifests: manifests
+
+countries:
+  - {iso3: BRA, name: Brazil, longitude_convention: "-180..180"}
+  - {iso3: RUS, name: Russia, longitude_convention: "0..360"}
+  - {iso3: IND, name: India, longitude_convention: "-180..180"}
+  - {iso3: CHN, name: China, longitude_convention: "-180..180"}
+  - {iso3: ZAF, name: South Africa, longitude_convention: "-180..180"}
+
+technologies:
+  - solar_pv
+  - wind_onshore
+
+grid:
+  resolution_deg: 0.01
+  crs: "EPSG:4326"
+
+reporting:
+  headline_statistic: median
+  interval: [5, 95]   # P5-P95

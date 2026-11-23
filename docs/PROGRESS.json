@@ -1,0 +1,24 @@
+{
+  "project": "GeoFREA-BRICS",
+  "manuscript": "RENE-D-26-07749",
+  "commands_file": "D:\\Douglas\\GFB_COMANDOS_v2.md",
+  "commands": {
+    "C1": {"title": "Read-only code audit", "status": "DONE", "date": "2026-11-23", "report": "C:\\dev\\_audits\\gfb_f0\\GFB_AUDIT_REPORT.md"},
+    "C2": {"title": "Read-only data audit", "status": "DONE", "date": "2026-11-23", "report": "C:\\dev\\_audits\\gfb_f0\\GFB_DATA_COVERAGE.md"},
+    "C3": {"title": "Repository bootstrap and governance", "status": "DONE", "date": "2026-11-23", "report": "docs/METHODOLOGY.md"},
+    "C4": {"title": "Port map (read-only on A)", "status": "PENDING"},
+    "C5": {"title": "Core port (config, geodesy, IO)", "status": "PENDING"},
+    "C6": {"title": "Manifest and acquisition of missing layers", "status": "PENDING"},
+    "C7": {"title": "Spatial harmonization", "status": "PENDING"},
+    "C8": {"title": "Criteria and correlation matrix", "status": "PENDING"},
+    "C9": {"title": "Pairwise AHP, TOPSIS", "status": "PENDING"},
+    "C10": {"title": "Weight uncertainty, probabilistic suitability", "status": "PENDING"},
+    "C11": {"title": "Potential levels and sanity tests", "status": "PENDING"},
+    "C12": {"title": "Economic parameters and spatial LCOE", "status": "PENDING"},
+    "C13": {"title": "Benchmarks and thermal replacement", "status": "PENDING"},
+    "C14": {"title": "Global sensitivity", "status": "PENDING"},
+    "C15": {"title": "Independent validation", "status": "PENDING"},
+    "C16": {"title": "Final run, figures, manuscript numbers", "status": "PENDING"},
+    "C17": {"title": "Independent audit (new session)", "status": "PENDING"}
+  }
+}

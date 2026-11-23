@@ -6,7 +6,7 @@
     "C1": {"title": "Read-only code audit", "status": "DONE", "date": "2026-11-23", "report": "C:\\dev\\_audits\\gfb_f0\\GFB_AUDIT_REPORT.md"},
     "C2": {"title": "Read-only data audit", "status": "DONE", "date": "2026-11-23", "report": "C:\\dev\\_audits\\gfb_f0\\GFB_DATA_COVERAGE.md"},
     "C3": {"title": "Repository bootstrap and governance", "status": "DONE", "date": "2026-11-23", "report": "docs/METHODOLOGY.md"},
-    "C4": {"title": "Port map (read-only on A)", "status": "PENDING"},
+    "C4": {"title": "Port map (read-only on A)", "status": "DONE", "date": "2026-11-23", "report": "docs/PORT_MAP.md"},
     "C5": {"title": "Core port (config, geodesy, IO)", "status": "PENDING"},
     "C6": {"title": "Manifest and acquisition of missing layers", "status": "PENDING"},
     "C7": {"title": "Spatial harmonization", "status": "PENDING"},

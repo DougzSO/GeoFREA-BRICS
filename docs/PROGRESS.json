@@ -12,6 +12,7 @@
     "C6b": {"title": "Approved downloads", "status": "DONE"},
     "C7": {"title": "Spatial harmonization", "status": "PARTIAL"},
     "C8": {"title": "Criteria and correlation matrix", "status": "DONE"},
+    "C8b": {"title": "Parameter source compilation (no decisions)", "status": "PARCIAL"},
     "C9": {"title": "Pairwise AHP, TOPSIS", "status": "PENDING"},
     "C10": {"title": "Weight uncertainty, probabilistic suitability", "status": "PENDING"},
     "C11": {"title": "Potential levels and sanity tests", "status": "PENDING"},

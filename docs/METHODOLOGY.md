@@ -439,6 +439,33 @@ primary-source entry yet and must not be cited in the manuscript until completed
   - All Command 8 outputs are DRAFT because the parameters are OPEN (OQ-18).
 - **Source:** none required (method); parameters in `config/parameters.yaml`.
 
+## D-29 Correlation between criteria. APPROVED (author, 2026-11-23). Closes OQ-19
+
+- **Statement:** No pair of the seven criteria reaches |rho| >= 0.8 in the weighted Spearman matrices of the eligible
+  domain (5 countries x 2 technologies, Command 8). The criteria are kept separate. The correlation matrices are
+  reported in the Supplementary Material as the answer to R2.5. The solar resource-land cover pair (CHN +0.62,
+  ZAF +0.63) is mentioned in the text.
+- **Rationale:** The merge threshold is not reached; reporting the matrix makes the independence assumption of the
+  weighted-sum and TOPSIS stages auditable.
+- **Caveat:** the matrices were computed with draft parameters (OQ-18) and are recomputed when the parameters are fixed.
+- **Source:** none required (method); `outputs/qc/criteria_correlation_*.csv`.
+
+## D-30 Land-cover class score versus usable fraction. APPROVED (author, 2026-11-23). Closes OQ-20 (definition)
+
+- **Statement:** Two quantities replace the single land-cover score of D-28:
+  1. the **class score** `s_class,tech` in [0, 1] feeds the TOPSIS land-cover criterion, `sum(fraction x s_class,tech)`;
+  2. the **usable fraction** `u_class,tech` in [0, 1] is the share of a class area that can host the technology and
+     feeds availability, `f_landcover = sum(fraction_class x u_class,tech)`.
+  `f_avail = f_landcover x (1 - f_IUCN_Ia/Ib/II) x f_slope<=limit x (1 - f_water)` as in D-28, with this
+  `f_landcover` in place of `f_lc_compatible`. The capacity is `Cap = A(phi) x f_avail x rho`: the usable fraction by
+  class replaces the global land-use factor `f_land` of the capacity calculation. `f_min` is applied to `f_avail`
+  with this definition.
+- **OPEN:** the values of `u_class,tech` and `f_min`, until Command 8b.
+- **Rationale:** the class score ranks suitability, the usable fraction measures area; mixing both in one number made
+  the eligible share depend on an arbitrary score cut (OQ-20).
+- **Implementation:** pending (the first run with D-30 is after the parameters are settled; Command 8 outputs use D-28).
+- **Source:** none required (method).
+
 ---
 
 ## Conventions fixed at bootstrap (not decisions D-xx)

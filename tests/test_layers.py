@@ -211,11 +211,43 @@ def test_gem_reader_errors(tmp_path):
         layers.read_gem_tracker(tmp_path / "none.xlsx", {"IND": "India"})
 
 
-def test_load_gem_uses_configured_source_and_errors_until_copied(settings):
-    with pytest.raises(LayerError, match="not found"):               # gem source is raw_new: Command 6 copies it
+def _registry(settings, rows):
+    d = settings.data_dir("manifests")
+    d.mkdir(parents=True, exist_ok=True)
+    cols = ["layer", "country", "path", "bytes", "sha256", "status"]
+    pd.DataFrame(rows, columns=cols).to_csv(d / "local_reuse.csv", index=False)
+
+
+def _entry(f, status="reuso local (original canonico)", sha=None):
+    import hashlib
+
+    return ["gem_integrated_power_tracker", "GLOBAL", str(f), f.stat().st_size,
+            sha or hashlib.sha256(f.read_bytes()).hexdigest(), status]
+
+
+def test_load_gem_resolves_the_path_from_the_manifest_without_copying(settings, tmp_path):
+    assert settings.layer_sources.gem == "manifest"
+    with pytest.raises(LayerError, match="manifest not found"):
         layers.load_gem(settings)
-    d = settings.paths.data_root / "raw_new" / "gem"
-    d.mkdir(parents=True)
-    _gem_xlsx(d / "gem_global_integrated_power_tracker_20260809.xlsx", ROWS)
+    orig = tmp_path / "elsewhere" / "gem.xlsx"
+    orig.parent.mkdir()
+    _gem_xlsx(orig, ROWS)
+    _registry(settings, [_entry(orig)])
     inv = layers.load_gem(settings, iso3=["IND"])
     assert set(inv.data["iso3"]) == {"IND"}
+    assert not (settings.data_dir("raw_new") / "gem").exists()       # D-19: nothing copied
+
+
+def test_manifest_resolution_skips_copies_and_rejects_a_changed_file(settings, tmp_path):
+    good = tmp_path / "good.xlsx"
+    _gem_xlsx(good, ROWS)
+    dup = tmp_path / "dup.xlsx"
+    dup.write_bytes(good.read_bytes())
+    _registry(settings, [_entry(dup, "copia identica (nao usar)"), _entry(good)])
+    assert layers.resolve_from_manifest(settings, "gem_integrated_power_tracker") == good
+    _registry(settings, [_entry(good, sha="0" * 64)])
+    with pytest.raises(LayerError, match="sha256 differs"):
+        layers.resolve_from_manifest(settings, "gem_integrated_power_tracker")
+    _registry(settings, [_entry(dup, "copia identica (nao usar)")])
+    with pytest.raises(LayerError, match="no 'reuso local' entry"):
+        layers.resolve_from_manifest(settings, "gem_integrated_power_tracker")

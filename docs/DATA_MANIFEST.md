@@ -25,3 +25,14 @@ One row per file, columns:
 
 | Layer | Countries | Source | Version | Status |
 |---|---|---|---|---|
+| GWA capacity factor IEC1/2/3 | CHN, RUS, ZAF | Global Wind Atlas 3 (DTU / World Bank), `raw_new\gwa_capacity_factor` | v4 CDN files, accessed 2026-11-23 | OK (rasters open; data coverage CHN 0.986, RUS 0.994, ZAF 0.981, nearest 1/8 decimation) |
+| GWA capacity factor IEC1/2/3 | BRA, IND | same, reused in place from `GeoFREA_data` by `local_reuse.csv` | accessed 2026-11-17 | OK (IND 0.9732, north edge not available, D-20) |
+| GWA wind speed 100 m | ZAF | same, `raw_new\gwa_wind_speed` | accessed 2026-11-23 | OK (needed by D-21) |
+| WorldCover 2020 v100, Kaliningrad | RUS | ESA, `raw_new\land_cover\Russia` (N54E018, N54E021) | v100 | OK (native 10 m) |
+| Copernicus DEM GLO-30, India north edge | IND | Copernicus, `raw_new\elevation\India` (9 tiles) | GLO-30 COG | OK |
+| Ember yearly electricity | GLOBAL | Ember, `raw_new\ember` (stored as `.csv.gz`) | data to 2025 | OK (generation, capacity and demand present) |
+| GEM Global Integrated Power Tracker | 5 countries | GEM, reused in place, path from `local_reuse.csv` (D-19) | 2026-08-09 | OK |
+
+Acquisitions of Command 6b are listed with `url_requested`, `url_final`, `sha256`, `bytes`, `accessed_utc`
+and `license` in `manifests/raw_new_manifest.csv` (23 files, 9.713 GB) in `GFB_DATA_ROOT`. Reused files
+are listed with `sha256` in `manifests/local_reuse.csv` (1,403 files).

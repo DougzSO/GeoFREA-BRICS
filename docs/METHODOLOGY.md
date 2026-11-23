@@ -100,13 +100,13 @@ primary-source entry yet and must not be cited in the manuscript until completed
   (R2.5) and the circularity of the validation (R4.4).
 - **Source:** Global Energy Monitor. *Global Integrated Power Tracker*, 2026-08-09. [ABNT pending].
 
-## D-07 Resource. PROPOSED, with an OPEN part
+## D-07 Resource. PROPOSED (class rule decided in D-21)
 
 - **Statement:** Capacity factor read directly from rasters. Solar: Global Solar Atlas PVOUT
   (CF = PVOUT / 8760). Wind: Global Wind Atlas capacity factor IEC1/2/3, downloaded by code for the
   five countries. National-mean rescaling and the [0.40, 1.80] limits are removed.
-- **OPEN part:** rule for choosing the IEC class per pixel (proposal: class by local mean wind
-  speed). Until decided, all three classes are generated.
+- **Class rule:** decided in D-21 (class chosen per pixel by local mean wind speed at 100 m). All
+  three classes are downloaded because the rule needs all of them.
 - **Rationale:** Local CF removes the scaling step and its limits. GWA CF exists locally only for
   BRA, IND and PRT.
 - **Scope note:** GHI is out of scope; solar uses PVOUT only.
@@ -273,7 +273,50 @@ primary-source entry yet and must not be cited in the manuscript until completed
   project will use, and GRIP and GSA coverage is absent there. Dispenses WorldCover tiles north of
   78N and Copernicus DEM tiles above 79.5N. The mask is excluded from the "no NaN in the eligible
   domain" test (Commands 7 and 8).
+- **Extension (author, 2026-11-23, Command 6a review):**
+  - Russia is also masked east of 180E (eastern Chukotka) for all technologies, and the area is
+    reported (km2 and share of the national area). The local Copernicus DEM stops at 183.6E and the
+    Chukotka WorldCover and DEM tiles (DL-02 part, DL-03) are not downloaded.
+  - India: wind is masked north of 33.28N (the end of the GWA country file), area reported.
+    Solar in India is kept up to the limit of the DEM after DL-04.
+  - Every mask area is computed with the exact pixel areas of D-16 and listed in
+    `docs/LIMITATIONS.md` (L-07). Closes OQ-12.
 - **Source:** none required (scope decision).
+
+## D-21 IEC class of the GWA capacity factor. APPROVED (author, 2026-11-23)
+
+- **Statement:** For each pixel the capacity factor is read from the IEC class (I, II or III)
+  chosen by the local mean wind speed at 100 m, using the IEC 61400-1 reference annual mean speeds
+  (class I: 10.0 m/s, class II: 8.5 m/s, class III: 7.5 m/s; the class is the one whose reference
+  speed is the lowest that is not below the local speed, and class III is used below 7.5 m/s). The
+  wind speed rasters at 100 m are the GWA ones. All three capacity-factor classes are downloaded
+  for CHN, RUS and ZAF (DL-01); the 100 m wind speed for ZAF is DL-08.
+- **Rationale:** A per-pixel maximum would pick IEC3 (largest CF) even where that class is not
+  applicable, and a single class errs systematically at one of the two extremes.
+- **Source check (Command 6a review):** the GWA capacity-factor layers use three generic
+  turbines with 100 m hub height and rotor diameters of 112, 126 and 136 m, falling into IEC
+  classes 1, 2 and 3 (GWA v3 description, DTU Data, https://data.dtu.dk/articles/Global_Wind_Atlas_v3/9420803).
+  No GWA page read so far states a mapping from class to wind speed, so the mapping above comes
+  from IEC 61400-1 itself and does not contradict GWA. The GWA pages are rendered by JavaScript
+  and could not be read as text: rated power per class and any explicit class-to-speed statement
+  remain to be confirmed in a browser. **If the GWA documentation gives a different
+  class-to-speed correspondence, stop and report before implementing (Command 9).**
+- **Source:** IEC 61400-1 (wind turbines, design requirements) [ABNT pending: ABNT NBR IEC
+  61400-1 reference and edition]; Global Wind Atlas v3 documentation [ABNT pending].
+
+## D-22 WDPA India. APPROVED (author, 2026-11-23)
+
+- **Statement:** The Indian protected areas come from the Protected Planet API extract of
+  Oct-2026 in `GeoFREA_data` (193,478 features), reused by manifest (D-19), with: `make_valid`
+  on the 30,387 invalid polygons, dissolve of overlapping geometries before any area statistic,
+  and the IUCN values "Not Reported" and "Not Applicable" scored by the graded rule of D-18
+  (OQ-02). The official download (DL-06) is not made.
+- **Gate (Command 6b/7):** compare the dissolved area with the terrestrial protected coverage
+  published by Protected Planet for India. If they differ by more than 10%, stop and report; the
+  return to DL-06 then stays OPEN. Closes OQ-11 unless the gate fails.
+- **Caveat:** geometry is simplified (median 5 vertices) and only `IUCN_CAT`, `wdpa_id` and `name`
+  are available; the Brazilian extract of the same kind agrees with the full copy within 1% in area.
+- **Source:** Protected Planet (UNEP-WCMC and IUCN) [ABNT pending].
 
 ---
 

@@ -114,3 +114,23 @@ assumptions must be confirmed before choosing. [ABNT pending]
 2. India WDPA: reuse the API extract (L-IND option 1) or download (DL-06).
 3. India north edge: mask and report, or find another wind source.
 4. Whether DL-07 (Brazil refresh) is worth 0.06 GB.
+
+## 8. Execution record (Command 6b, 2026-11-23)
+
+Approved by the author: DL-01 (three classes, CHN, RUS, ZAF), DL-02 only N54E018 and N54E021,
+DL-04, DL-05, DL-08. Struck: DL-02 Chukotka, DL-03, DL-06, DL-07. The IEC rule is D-21 (class by local
+mean wind speed). India WDPA follows D-22 (API extract, no download), India north-edge wind and eastern
+Chukotka follow the D-20 extension (masked, area reported in Command 7).
+
+| Item | Result |
+|---|---|
+| DL-01 | 9 files, 9,177.5 MB, all open (EPSG:4326, float32); RUS raster spans -180 to 180 and needs the 0-360 wrap of D-08 in Command 7 |
+| DL-02 | 2 tiles, 107.6 MB, native 10 m |
+| DL-04 | 9 tiles, 321.0 MB |
+| DL-05 | 2 files, 2.6 MB. The old `yearly_full_release_long_format.csv` is a 320-byte stub pointing to `release_generation_yearly_global.csv`, which holds generation, capacity (GW) and demand. The server stores it gzip-compressed and HEAD reports the stored size, so it is kept as `.csv.gz` |
+| DL-08 | 1 file, 104.7 MB |
+
+Total 23 files, 9.713 GB, 0 size mismatches against HEAD. Free space on D: was 979.9 GB before the run
+(required minimum 19.4 GB). Manifest: `manifests/raw_new_manifest.csv`. Nothing outside the approved list
+was requested.
+

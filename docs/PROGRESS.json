@@ -9,7 +9,7 @@
     "C4": {"title": "Port map (read-only on A)", "status": "DONE", "date": "2026-11-23", "report": "docs/PORT_MAP.md"},
     "C5": {"title": "Core port (config, geodesy, IO)", "status": "DONE", "date": "2026-11-23", "report": "docs/METHODOLOGY.md (D-04, D-05, D-16, D-17 implementation notes)"},
     "C6a": {"title": "Local inventory and download plan (no downloads)", "status": "DONE"},
-    "C6b": {"title": "Approved downloads", "status": "PENDING"},
+    "C6b": {"title": "Approved downloads", "status": "DONE"},
     "C7": {"title": "Spatial harmonization", "status": "PENDING"},
     "C8": {"title": "Criteria and correlation matrix", "status": "PENDING"},
     "C9": {"title": "Pairwise AHP, TOPSIS", "status": "PENDING"},

@@ -71,10 +71,8 @@ def test_roads_for_a_country_outside_the_mapping_raises(real_settings):
 
 
 def test_gem_tracker_reads_for_the_five_countries(real_settings):
-    wb = os.environ.get("GFB_GEM_WORKBOOK")
-    if not wb or not Path(wb).is_file():
-        pytest.skip("set GFB_GEM_WORKBOOK to the Integrated Power Tracker workbook")
-    inv = layers.load_gem(real_settings, workbook=wb)
+    """The path comes from manifests/local_reuse.csv (D-19), verified by sha256; nothing is copied."""
+    inv = layers.load_gem(real_settings)
     print("\n" + inv.summary.pivot(index="type", columns="iso3", values="n_rows").fillna(0).astype(int).to_string())
     assert set(inv.data["iso3"]) == set(ISO)
     assert {"coal", "oil/gas", "utility-scale solar", "wind"} <= set(inv.data["type"])

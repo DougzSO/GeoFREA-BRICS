@@ -70,7 +70,7 @@ class Parameter(BaseModel):
 # --------------------------------------------------------------------------------------
 
 LonConvention = Literal["-180..180", "0..360"]
-LayerSource = Literal["raw", "raw_new"]
+LayerSource = Literal["raw", "raw_new", "manifest"]  # manifest: path resolved from manifests/local_reuse.csv (D-19)
 
 
 class Subdirs(BaseModel):
@@ -132,8 +132,11 @@ class RoadsSettings(BaseModel):
 
 class GemSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # Path of the Integrated Power Tracker workbook, relative to the layer source root.
-    workbook: str
+    # Path of the Integrated Power Tracker workbook, relative to the layer source root (raw, raw_new).
+    # Not used when the layer source is "manifest".
+    workbook: str = ""
+    # Layer name in manifests/local_reuse.csv (source "manifest").
+    manifest_layer: str = "gem_integrated_power_tracker"
     sheet: str = "Power facilities"
 
 

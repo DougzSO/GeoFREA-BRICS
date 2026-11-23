@@ -33,12 +33,12 @@ reporting:
 rng:
   root_seed: 20260623   # D-17: root of the SeedSequence; recorded in the run manifest
 
-# Where each layer is read from. Explicit, never an implicit precedence. Command 6 moves wdpa
-# (complete re-download, D-04) and gem (local copy, D-06) to raw_new.
+# Where each layer is read from. Explicit, never an implicit precedence. `manifest` resolves the
+# path from manifests/local_reuse.csv with a sha256 check (D-19: reused in place, never copied).
 layer_sources:
   wdpa: raw
   roads: raw
-  gem: raw_new
+  gem: manifest
 
 roads:
   regions_file: grip_regions.yaml   # relative to this file
@@ -47,5 +47,5 @@ roads:
   min_bbox_coverage: 0.97
 
 gem:
-  workbook: gem/gem_global_integrated_power_tracker_20260809.xlsx
+  manifest_layer: gem_integrated_power_tracker
   sheet: "Power facilities"

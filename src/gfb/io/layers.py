@@ -12,6 +12,7 @@ precedence.
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import re
 from dataclasses import dataclass, field
@@ -35,11 +36,49 @@ class LayerError(Exception):
     """A layer is missing, incomplete or inconsistent."""
 
 
+def resolve_from_manifest(settings: Settings, layer: str, country: Optional[str] = None) -> Path:
+    """Path of a locally reused file, read from ``manifests/local_reuse.csv`` (D-19, nothing is copied).
+
+    Only rows whose status starts with ``reuso local`` count. The first existing file whose size and
+    sha256 match the registry is returned; a missing manifest, no candidate or a hash mismatch raises
+    ``LayerError`` (no silent fallback).
+    """
+    mf = settings.data_dir("manifests") / "local_reuse.csv"
+    if not mf.is_file():
+        raise LayerError(f"local reuse manifest not found: {mf} (run Command 6a)")
+    df = pd.read_csv(mf, dtype=str).fillna("")
+    rows = df[(df["layer"] == layer) & df["status"].str.startswith("reuso local")]
+    if country is not None:
+        rows = rows[rows["country"] == country]
+    if rows.empty:
+        raise LayerError(f"no 'reuso local' entry for layer {layer!r} in {mf}")
+    problems = []
+    for _, r in rows.iterrows():
+        f = Path(r["path"])
+        if not f.is_file():
+            problems.append(f"{f}: missing")
+            continue
+        if f.stat().st_size != int(r["bytes"]):
+            problems.append(f"{f}: size differs from the registry")
+            continue
+        h = hashlib.sha256()
+        with open(f, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        if h.hexdigest() != r["sha256"]:
+            problems.append(f"{f}: sha256 differs from the registry")
+            continue
+        return f
+    raise LayerError(f"no valid copy of {layer!r}: " + "; ".join(problems))
+
+
 def source_root(settings: Settings, source: str) -> Path:
     if source == "raw":
         return settings.paths.raw_root
     if source == "raw_new":
         return settings.data_dir("raw_new")
+    if source == "manifest":
+        raise LayerError("source 'manifest' has no root: use resolve_from_manifest")
     raise LayerError(f"unknown layer source {source!r}")
 
 
@@ -277,7 +316,13 @@ def read_gem_tracker(
 
 def load_gem(settings: Settings, workbook: Optional[Path | str] = None, iso3: Optional[Iterable[str]] = None) -> GemInventory:
     """Read the tracker for the configured countries (or the ``iso3`` subset). ``workbook`` overrides
-    the configured location (for example to read a reference copy before Command 6 copies it)."""
-    path = Path(workbook) if workbook else source_root(settings, settings.layer_sources.gem) / settings.gem.workbook
+    the configured location. With ``layer_sources.gem: manifest`` the path is resolved from
+    ``manifests/local_reuse.csv`` and the file is verified by sha256 (no copy, D-19)."""
+    if workbook:
+        path = Path(workbook)
+    elif settings.layer_sources.gem == "manifest":
+        path = resolve_from_manifest(settings, settings.gem.manifest_layer)
+    else:
+        path = source_root(settings, settings.layer_sources.gem) / settings.gem.workbook
     wanted = list(iso3) if iso3 is not None else [c.iso3 for c in settings.countries]
     return read_gem_tracker(path, {i: settings.country(i).name for i in wanted}, settings.gem.sheet)

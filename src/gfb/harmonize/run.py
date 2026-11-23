@@ -32,7 +32,7 @@ from gfb.harmonize import terrain
 from gfb.io import layers as L
 from gfb.io import registry as R
 
-COVERAGE_MIN = 0.999     # Command 7 completion criterion (area share, excluding the D-08/D-20 masks)
+COVERAGE_MIN = 0.95      # D-24 gate: coverage of every mandatory layer in the domain left after the explicit masks
 AREA_DIFF_MAX = 0.01     # grid area versus polygon area
 SEAM_LON = (179.0, 181.0)
 
@@ -252,10 +252,9 @@ def harmonize_country(
             if iso == "IND":
                 tiles = R.registered_files(settings, "dem_copernicus_glo30", iso)
                 extra += slope_from_dem_tiles(tiles, d, _say)
-            sp["sources"] = list(sp["sources"]) + extra
-            sp["note"] = "local slope raster, gaps filled with Horn slope of the local DEM" + (
+            sp["sources"] = list(extra)   # D-27: the local slope raster is discarded
+            sp["note"] = "Horn slope of the local DEM at native resolution (D-27)" + (
                 " and of the DL-04 tiles (north edge)" if iso == "IND" else "")
-            sp["n_primary"] = 1
 
     for s in specs:
         name = s["name"]
@@ -268,10 +267,11 @@ def harmonize_country(
         row = {"layer": name, "sources": len(s["sources"]), "resampling": method, **cov,
                "min": float(np.nanmin(arr[inside & valid])) if (inside & valid).any() else None,
                "max": float(np.nanmax(arr[inside & valid])) if (inside & valid).any() else None,
-               "status": "PASS" if cov["coverage_excluding_masks"] >= COVERAGE_MIN else "BELOW CRITERION",
+               "status": "PASS" if cov["coverage_excluding_masks"] >= COVERAGE_MIN else "BELOW GATE",
                "note": s.get("note", "")}
         if name == "slope_deg":
-            report["slope_validation"] = _validate_slope(s["sources"], grid, inside, flags)
+            report["slope_validation"] = _validate_slope(
+                [r for r in R.registered_files(settings, "slope", iso, include_new=False)] + list(s["sources"]), grid, inside, flags)
         report["layers"].append(row)
         _say(f"   coverage {cov['coverage_total']:.5f}, excluding masks {cov['coverage_excluding_masks']:.5f} ({row['status']}) {time.time() - t1:.0f}s")
         del arr, valid
@@ -295,7 +295,7 @@ def harmonize_country(
         sums = np.nansum(frac[:, inside & valid], axis=0)
         row = {"layer": "land_cover_fractions", "sources": len(tiles), "resampling": "class share per cell", **cov,
                "min": float(np.nanmin(frac)), "max": float(np.nanmax(frac)),
-               "status": "PASS" if cov["coverage_excluding_masks"] >= COVERAGE_MIN else "BELOW CRITERION",
+               "status": "PASS" if cov["coverage_excluding_masks"] >= COVERAGE_MIN else "BELOW GATE",
                "note": f"valid share >= 0.5; shares sum to 1 (max deviation {float(np.abs(sums - 1).max()):.2e})"}
         report["layers"].append(row)
         _say(f"   coverage {cov['coverage_total']:.5f}, excluding masks {cov['coverage_excluding_masks']:.5f} ({row['status']}) {time.time() - t1:.0f}s")
@@ -371,7 +371,7 @@ def _write_report(qc_dir: Path, r: Dict[str, object]) -> None:
                      f"| {x['layer']} | {x['sources']} | {x['resampling']} | {x['coverage_total']:.5f} | {x['coverage_excluding_masks']:.5f} | "
                      f"{x['missing_km2_in_domain']:,.1f} | n/a | {mn} | {mx} | {x['status']} | {x['note']} |")
     lines += ["", "Coverage is the share of the national area (exact pixel areas, km2) where the layer has data. "
-              "The criterion is at least 99.9% of the area in the domain not removed by a scope mask.", ""]
+              "The D-24 gate is at least 95% of the area in the domain left after the explicit masks; cells without data leave the domain.", ""]
     if r["masks"]:
         lines += ["## Scope masks (D-08, D-20)", "", "| Decision | Technology | Mask | Cells | Area (km2) | Share of national area |", "|---|---|---|---|---|---|"]
         for m in r["masks"]:

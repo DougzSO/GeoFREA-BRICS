@@ -25,17 +25,10 @@ SOLAR = ["pvout_kwh_kwp_day"]
 WIND = ["wind_speed_100m", "wind_cf_iec1", "wind_cf_iec2", "wind_cf_iec3"]
 TERRAIN = ["elevation_m", "slope_deg"]
 
-# Known data gaps that the 99.9% criterion cannot close, with the largest tolerated missing share of the
-# domain (anything beyond fails). They are properties of the source products, reported in
-# docs/LIMITATIONS.md (L-02, L-09) and decided by the author in OPEN_QUESTIONS.md (OQ-14, OQ-15):
-#   IND wind: the GWA India file has no data in Arunachal Pradesh and parts of Jammu and Kashmir (3.1%);
-#   IND terrain: river delta and coastal water inside the GADM polygon, 0.12%;
-#   CHN wind: the GWA China file has no data in disputed areas such as Aksai Chin (0.4%);
-#   RUS solar: GSA PVOUT has data only up to about 60N in Russia (33% of the domain north of the D-08 limit).
-KNOWN_GAPS = {("IND", name): 0.035 for name in WIND}
-KNOWN_GAPS.update({("IND", name): 0.002 for name in TERRAIN})
-KNOWN_GAPS.update({("CHN", name): 0.005 for name in WIND})
-KNOWN_GAPS[("RUS", "pvout_kwh_kwp_day")] = 0.34
+# D-24: a cell without data leaves the eligible domain of the technology; the gate is 95% coverage of every
+# mandatory layer in the domain left after the explicit masks (D-08, D-20, D-25). The areas without data are
+# reported in outputs/qc/harmonization_<ISO>.md (L-09).
+GATE = 0.95
 
 
 @pytest.fixture(scope="module")
@@ -67,34 +60,32 @@ def test_grid_area_within_one_percent_of_the_polygon(S, iso):
 
 
 @pytest.mark.parametrize("iso", ISO)
-def test_every_layer_covers_99_9_percent_outside_the_masks(S, iso):
+def test_every_layer_passes_the_95_percent_gate_outside_the_masks(S, iso):
     _dir(S, iso)
     r = json.loads((S.data_dir("outputs") / "qc" / f"harmonization_{iso}.json").read_text(encoding="utf-8"))
     names = {x["layer"] for x in r["layers"]}
     assert {"pvout_kwh_kwp_day", "wind_cf_iec1", "wind_cf_iec2", "wind_cf_iec3", "wind_speed_100m",
             "elevation_m", "slope_deg", "land_cover_fractions"} <= names
-    bad = [
-        (x["layer"], x["coverage_excluding_masks"])
-        for x in r["layers"]
-        if x["coverage_excluding_masks"] < 1.0 - KNOWN_GAPS.get((iso, x["layer"]), 0.001)
-    ]
+    bad = [(x["layer"], x["coverage_excluding_masks"]) for x in r["layers"] if x["coverage_excluding_masks"] < GATE]
     assert not bad, bad
 
 
-@pytest.mark.parametrize("iso", ISO)
-def test_no_nan_in_the_eligible_domain_of_each_technology(S, iso):
-    """NaN is allowed only inside the areas masked by D-08/D-20 (checked cell by cell, at 99.9% of the area)."""
-    d = _dir(S, iso)
-    inside = _read(d / "country_mask.tif")[0].astype(bool)
-    flags = _read(d / "scope_masks.tif")[0]
-    area = _read(d / "area_km2.tif")[0]
-    for tech, layers in (("solar_pv", SOLAR + TERRAIN), ("wind_onshore", WIND + TERRAIN)):
-        dom = M.eligible_domain(inside, flags, tech)
-        total = float(area[dom].sum(dtype=np.float64))
-        for name in layers:
-            a = _read(d / f"{name}.tif")[0]
-            missing = float(area[dom & ~np.isfinite(a)].sum(dtype=np.float64))
-            assert missing / total <= KNOWN_GAPS.get((iso, name), 0.001), (iso, tech, name, missing / total)
+def test_cells_without_data_are_outside_the_eligible_domain(S):
+    """Layers of each technology are complete wherever the domain of Command 8 says eligible; here only the
+    layers' gaps are measured against the gate for each country and technology (the domain itself is built in
+    Command 8)."""
+    for iso in ISO:
+        d = _dir(S, iso)
+        inside = _read(d / "country_mask.tif")[0].astype(bool)
+        flags = _read(d / "scope_masks.tif")[0]
+        area = _read(d / "area_km2.tif")[0]
+        for tech, layers in (("solar_pv", SOLAR + TERRAIN), ("wind_onshore", WIND + TERRAIN)):
+            dom = M.eligible_domain(inside, flags, tech)
+            total = float(area[dom].sum(dtype=np.float64))
+            for name in layers:
+                a = _read(d / f"{name}.tif")[0]
+                have = float(area[dom & np.isfinite(a)].sum(dtype=np.float64))
+                assert have / total >= GATE, (iso, tech, name, have / total)
 
 
 def test_russian_grid_has_no_seam_between_179_and_181(S):

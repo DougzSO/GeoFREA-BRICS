@@ -22,7 +22,7 @@ class Parameter(BaseModel):
 
     ``status == "OK"`` requires ``low <= central <= high``, ``low < high``, a unit and a source.
     ``status == "OPEN"`` marks a parameter without a primary source; values may be absent or
-    provisional (provisional values are only usable in draft mode, Command 9).
+    provisional (``central`` at least; provisional values are only usable in draft mode, Command 9).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -57,11 +57,17 @@ class Parameter(BaseModel):
             if not (self.source_abnt and self.source_abnt.strip()):
                 raise ValueError("status OK requires source_abnt (otherwise mark it OPEN)")
         else:
+            # An OPEN parameter may carry a provisional value (draft runs only): at least ``central``,
+            # optionally ``low`` and ``high`` (for example a value taken from source A without a range).
             present = [v for v in vals if v is not None]
-            if present and any(v is None for v in vals):
-                raise ValueError("a provisional OPEN value needs low, central and high together")
+            if present and self.central is None:
+                raise ValueError("a provisional OPEN value needs at least central")
             if len(present) == 3 and not (self.low <= self.central <= self.high):  # type: ignore[operator]
                 raise ValueError("require low <= central <= high")
+            if self.low is not None and self.central is not None and self.low > self.central:
+                raise ValueError("require low <= central")
+            if self.high is not None and self.central is not None and self.central > self.high:
+                raise ValueError("require central <= high")
         return self
 
 
@@ -146,15 +152,14 @@ class MaskSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     rus_arctic_north_deg: float = 78.0   # D-20: all technologies
     rus_east_deg: float = 180.0          # D-20 extension: eastern Chukotka, all technologies
-    rus_solar_north_deg: float = 65.0    # D-08: end of the GSA PVOUT coverage
+    rus_solar_north_deg: float = 60.0    # D-25: measured data limit of the GSA PVOUT raster in Russia
     ind_wind_north_deg: float = 33.28    # D-20 extension: end of the GWA country file
 
 
 class HarmonizeSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    # Resampling of continuous layers to the 0.01 degree grid. The command text says bilinear;
-    # OQ-13 records that the sources are finer than the grid (average is the alternative).
-    continuous_resampling: Literal["bilinear", "average"] = "bilinear"
+    # Resampling of continuous layers to the 0.01 degree grid (D-26: area-weighted mean ignoring nodata).
+    continuous_resampling: Literal["bilinear", "average"] = "average"
     strip_rows: int = Field(default=1000, gt=0)  # row strips bound the memory of one read
 
 

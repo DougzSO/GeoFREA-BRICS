@@ -1,6 +1,6 @@
 """Scope masks of D-08 and D-20, as bit flags on the national grid, and their reported areas.
 
-Bit 1: Russia solar, north of 65N (D-08, end of GSA PVOUT)
+Bit 1: Russia solar, north of the measured PVOUT data limit (D-25, 60N)
 Bit 2: Russia, north of 78N, all technologies (D-20)
 Bit 4: Russia, east of 180E, all technologies (D-20 extension)
 Bit 8: India wind, north of the GWA country file limit (D-20 extension)
@@ -24,7 +24,7 @@ BIT_RUS_EAST_180E = 4
 BIT_IND_WIND_NORTH = 8
 
 FLAG_INFO = {
-    BIT_RUS_SOLAR_65N: ("D-08", "RUS", "solar_pv", "north of 65N"),
+    BIT_RUS_SOLAR_65N: ("D-25", "RUS", "solar_pv", "north of the PVOUT data limit"),
     BIT_RUS_ARCTIC_78N: ("D-20", "RUS", "all", "north of 78N"),
     BIT_RUS_EAST_180E: ("D-20", "RUS", "all", "east of 180E"),
     BIT_IND_WIND_NORTH: ("D-20", "IND", "wind_onshore", "north of the GWA file limit"),

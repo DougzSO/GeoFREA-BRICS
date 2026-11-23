@@ -81,7 +81,12 @@ def test_requirement_on_undefined_parameter_rejected(tmp_path):
 
 def test_repo_parameters_file_loads():
     params, reqs = load_parameters(REPO / "config" / "parameters.yaml")
-    assert params == {} and reqs == {}
+    # Command 8 parameters: all without a primary source (OQ-18), so the stage refuses to run outside draft mode
+    assert params and set(reqs) == {"criteria"}
+    assert all(p.is_open and p.central is not None for p in params.values())
+    with pytest.raises(OpenParametersError):
+        assert_stage_ready("criteria", params, reqs)
+    assert_stage_ready("criteria", params, reqs, allow_open=True)
 
 
 def test_settings_missing_env_var_is_an_error():
@@ -117,3 +122,12 @@ def test_dotenv_parsing(tmp_path):
     f.write_text("# c\nA=1\nB='two'\nEMPTY=\n", encoding="utf-8")
     assert read_dotenv(f) == {"A": "1", "B": "two", "EMPTY": ""}
     assert read_dotenv(tmp_path / "missing") == {}
+
+
+def test_open_parameter_may_carry_a_central_only_provisional_value():
+    ok = parse_parameters({"slope": {"status": "OPEN", "unit": "degree", "central": 12.0}})
+    assert ok["slope"].is_open and ok["slope"].central == 12.0
+    with pytest.raises(ParameterError):
+        parse_parameters({"slope": {"status": "OPEN", "unit": "degree", "low": 5.0}})
+    with pytest.raises(ParameterError):
+        parse_parameters({"slope": {"status": "OPEN", "unit": "degree", "low": 20.0, "central": 12.0}})

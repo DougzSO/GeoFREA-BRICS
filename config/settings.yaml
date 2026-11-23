@@ -54,10 +54,10 @@ gem:
 masks:
   rus_arctic_north_deg: 78.0     # D-20, all technologies
   rus_east_deg: 180.0            # D-20 extension, all technologies
-  rus_solar_north_deg: 65.0      # D-08, GSA PVOUT ends at 65N
+  rus_solar_north_deg: 60.0      # D-25: measured data limit of GSA PVOUT in Russia (99.0% valid at 59N, 2.4% at 60N)
   ind_wind_north_deg: 33.28      # D-20 extension, GWA country file ends at 33.28N
 
 harmonize:
-  continuous_resampling: bilinear   # OQ-13: bilinear (command text) versus average
+  continuous_resampling: average    # D-26: area-weighted mean ignoring nodata
   strip_rows: 1000
 

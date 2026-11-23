@@ -110,6 +110,10 @@ primary-source entry yet and must not be cited in the manuscript until completed
 - **Rationale:** Local CF removes the scaling step and its limits. GWA CF exists locally only for
   BRA, IND and PRT.
 - **Scope note:** GHI is out of scope; solar uses PVOUT only.
+- **Correction (author, 2026-11-23, Command 7 review):** the PVOUT raster is in kWh/kWp/day (long-term mean of the
+  daily totals, DC basis). The solar capacity factor is `CF = PVOUT / 24` (equal to 365 x PVOUT / 8760), DC base.
+  The earlier text "PVOUT / 8760" applies only to an annual total. CAPEX and CF must be on the same DC or AC basis
+  (OQ-17, Command 12).
 - **Source:** Global Solar Atlas (World Bank Group / Solargis); Global Wind Atlas (DTU / World Bank
   Group). [ABNT pending].
 
@@ -117,14 +121,13 @@ primary-source entry yet and must not be cited in the manuscript until completed
 
 - **Statement:** Russia is processed in longitude 0-360 (continuous, about 19.6 to 190 degrees),
   removing the seam at +/-180 degrees and reducing the grid from about 146 M to about 72 M cells.
-  Solar is masked north of 65 degrees N (GSA limit), with the masked area reported. Missing
+  Solar is masked north of the measured data limit of PVOUT (D-25; first stated as 65 degrees N), with the masked area reported. Missing
   WorldCover and Copernicus DEM tiles are downloaded by code.
 - **Rationale:** The country polygon crosses the antimeridian in 21 parts; local DEM uses
   longitudes up to 183.6 degrees while other layers use -180 to 180.
 - **Source:** `GFB_DATA_COVERAGE.md`. No external source required.
-- **Command 7 finding:** the GSA PVOUT raster has data in Russia only up to about 60N (L-02, OQ-15), not up to
-  65N; the 65N mask is therefore not enough to reach full solar coverage. The 65N limit is kept in code until
-  the author decides.
+- **Correction (D-25):** the GSA PVOUT raster has data in Russia only up to about 60N, not up to 65N. The solar mask is
+  the measured data limit of PVOUT (D-25), not 65N.
 
 ## D-09 Land cover. PROPOSED
 
@@ -329,8 +332,7 @@ primary-source entry yet and must not be cited in the manuscript until completed
     center. Russia uses longitudes 0-360 (D-08); sources in -180..180 are read in two column segments and the
     second one is shifted by -360, so there is no seam at 180.
   - Continuous layers (PVOUT, wind speed 100 m, GWA capacity factor IEC1/2/3, elevation, slope) are resampled
-    with the method in `harmonize.continuous_resampling` (bilinear, as the command text says; OQ-13 compares it
-    with `average`). Invalid pixels (NaN or the declared nodata) never contribute: the value and a validity
+    with the method in `harmonize.continuous_resampling` (D-26: `average`; Command 7 first ran with `bilinear`, OQ-13). Invalid pixels (NaN or the declared nodata) never contribute: the value and a validity
     indicator are resampled with the same kernel and divided. The local DEMs declare nodata -9999 but contain
     NaN, which in GDAL's own bilinear removed 1.5% of South Africa.
   - Land cover is reduced to the share of each of the 11 WorldCover classes in each cell, the same way for every
@@ -354,6 +356,88 @@ primary-source entry yet and must not be cited in the manuscript until completed
   `outputs/qc/harmonization_<ISO>.md`.
 - **Slope:** the local slope raster has NaN rows at tile seams that the local DEM does not hide; the gaps are filled
   with the Horn slope of the same DEM (OQ-16).
+
+## D-24 Cells without data. APPROVED (author, 2026-11-23). Replaces the 99.9% coverage criterion of Command 7
+
+- **Statement:** A cell without data in a mandatory layer of a technology leaves the eligible domain of that
+  technology. The removed area is reported per country x technology x layer (km2 and share). The only masks that
+  are decided in advance are the explicit ones (D-08, D-20, D-25). **Gate:** the coverage of every mandatory layer
+  must be at least 95% of the domain left after the explicit masks; below that, stop and report.
+- **Effect:** closes OQ-14 and L-10 (the coastal water of the Ganges delta leaves as no data or water). India wind
+  (96.9%) and China wind (99.6%) pass the gate and keep their reported gaps (L-09).
+- **Rationale:** Missing data in a source product is a property of the product; hiding it behind a mask rule per
+  layer would be arbitrary, and filling it would invent data.
+- **Source:** none required (scope decision).
+
+## D-25 Russia solar limit. APPROVED (author, 2026-11-23). Closes OQ-15
+
+- **Statement:** Russian solar is masked at the data limit measured in the GSA PVOUT raster (valid share of the
+  national area per 1 degree band; the limit is the lowest latitude where it falls below 50%: 99.0% at 59N, 2.4% at
+  60N, so the limit is 60N), with the masked area reported in km2 and as a share of the national area. D-08 and L-02
+  are corrected (65N becomes the measured limit). The wind and the other masks of D-20 are unchanged.
+- **Source:** Global Solar Atlas, data coverage documentation (World Bank Group / Solargis) [ABNT pending].
+
+## D-26 Resampling of continuous layers. APPROVED (author, 2026-11-23). Closes OQ-13
+
+- **Statement:** Continuous layers (PVOUT, wind speed, capacity factor, elevation) are brought to 0.01 degree by the
+  mean weighted by the overlapped source area, ignoring nodata (`Resampling.average` with the validity
+  normalization of D-23), because every source is finer than the grid or of similar size. Categorical layers use
+  class fractions (D-23, D-09). `harmonize.continuous_resampling` becomes `average`.
+- **Source:** none required (method choice; evidence in OQ-13).
+
+## D-27 Slope. APPROVED (author, 2026-11-23). Closes OQ-16
+
+- **Statement:** Slope is derived from the DEM in every country by the method of Horn at the native DEM
+  resolution (the local DEM, 0.005 degree; India north of it from the DL-04 tiles averaged to the same
+  resolution), then aggregated to 0.01 degree. The local slope raster is discarded. The native slope is also what
+  D-28 uses for the share of area under the slope limit.
+- **Source:** HORN, B. K. P. Hill shading and the reflectance map. *Proceedings of the IEEE*, v. 69, n. 1, p. 14-47,
+  1981.
+
+## D-28 Exclusion by area fraction. PROPOSED (thresholds OPEN)
+
+- **Statement:** For each pixel and technology the available fraction is
+  `f_avail = f_lc_compatible x (1 - f_IUCN_Ia/Ib/II) x f_slope<=limit x (1 - f_water)`, with
+  - `f_lc_compatible`: share of the cell in land-cover classes compatible with the technology (class score above 0),
+  - `f_IUCN_Ia/Ib/II`: share of the cell inside protected areas of category Ia, Ib or II (D-18),
+  - `f_slope<=limit`: share of the native DEM pixels of the cell with slope at or below the technology limit,
+  - `f_water`: share of the cell covered by water (HydroLAKES polygons and WorldCover permanent water).
+  `f_IUCN` and `f_water` come from rasterization at 0.001 degree or finer, aggregated to 0.01. The available area is
+  `A(phi) x f_avail`; the pixel is in the eligible domain if `f_avail >= f_min`. The land-cover criterion is
+  `sum(fraction x class score)`. The fractions are assumed independent, which is stated in L-11.
+- **OPEN:** `f_min` (proposal 0.1), the slope limits by technology, the class scores and every other parameter in
+  `config/parameters.yaml` with status OPEN (OQ-18). Draft runs use the provisional central values.
+- **Rationale:** A fraction keeps partial cells (a cell half covered by forest keeps its other half) instead of the
+  all-or-nothing exclusion of a point-sampled mask, and the fine rasterization avoids the resolution effect of
+  rasterizing protected areas at 0.01.
+- **Implementation (Command 8, `gfb.criteria`):**
+  - Terrain: Horn slope and the Riley TRI at the native DEM resolution (0.005 degree), the terrain score
+    `0.6 x clip(1 - slope/limit) + 0.4 x clip(1 - TRI/limit)`, and the share of native pixels under each technology's
+    slope limit, all reduced to 0.01 degree by the area-weighted mean ignoring NaN (D-26). TRI uses the valid
+    neighbors only, scaled to 8, so coastal cells are kept.
+  - Protected areas: WDPA polygons (India: the API extract, D-22) burned at 0.001 degree in seven groups, ordered from
+    the least to the most restrictive (Not Applicable, Not Reported/Not Assigned, VI, V, IV, III, and the hard group
+    Ia/Ib/II); where polygons overlap the most restrictive group wins; shares per group per cell. Points are ignored.
+    The protected criterion is `1 - sum(f_group x (1 - score_group))`, hard group score 0.
+  - Water: HydroLAKES polygons burned at 0.001 degree give `f_water`; HydroRIVERS lines burned at 0.001 degree and
+    dilated by the setback give the riparian share, and the water criterion is `1 - riparian share` (source A:
+    setback of 0.5 km; the score of source A was binary at the 0.01 cell, here it is the share of the cell).
+    WorldCover permanent water is already excluded through the land-cover compatibility, so `f_water` uses lakes
+    only.
+  - Roads (GRIP4) and transmission lines (OSM) are burned on the 0.01 grid; the distance of each national cell to the
+    nearest burned cell is a great-circle distance (KD-tree on the sphere), capped at 100 km, and the proximity
+    criteria are `max(0, 1 - d/d_max)`.
+  - Resource: solar `PVOUT/24`; wind: the GWA capacity factor of the IEC class chosen per pixel by the local mean wind
+    speed (D-21, reference speeds 10, 8.5 and 7.5 m/s).
+  - Domain: `dom0` = national cell outside the explicit masks (D-08, D-20, D-25); a cell leaves for no data in the
+    resource, terrain, slope-share or land-cover layers (D-24); it then enters if `f_avail >= f_min`. The resource and
+    the two proximity criteria are rescaled by the area-weighted P5 and P95 inside the eligible domain (D-15, D-16);
+    the other criteria are scores in [0, 1] and are not rescaled.
+  - Correlation: stratified sample (10 latitude bands of equal area, 20,000 uniform draws in each, stream
+    `country/technology/correlation` of D-17); each drawn pixel carries its area times the number of band pixels it
+    stands for, and the weighted Spearman matrix is the weighted Pearson correlation of the weighted mid-ranks.
+  - All Command 8 outputs are DRAFT because the parameters are OPEN (OQ-18).
+- **Source:** none required (method); parameters in `config/parameters.yaml`.
 
 ---
 

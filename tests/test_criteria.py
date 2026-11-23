@@ -1,0 +1,133 @@
+"""Synthetic tests of the Command 8 building blocks."""
+
+import numpy as np
+import pytest
+from scipy.stats import spearmanr
+from shapely.geometry import LineString, Point, box
+
+from gfb.criteria import core as C
+from gfb.criteria import fine, proximity
+from gfb.criteria import terrain as CT
+from gfb.harmonize.grid import Grid
+
+
+def test_iec_class_by_local_wind_speed():
+    v = np.array([6.0, 7.5, 7.6, 8.5, 8.6, 10.0, 11.0, np.nan], dtype=np.float32)
+    assert list(C.iec_class_index(v)) == [2, 2, 1, 1, 0, 0, 0, -1]
+    cf1, cf2, cf3 = (np.full(8, x, dtype=np.float32) for x in (0.1, 0.2, 0.3))
+    cf, idx = C.wind_cf_by_class(v, cf1, cf2, cf3)
+    assert np.allclose(cf[:7], [0.3, 0.3, 0.2, 0.2, 0.1, 0.1, 0.1]) and np.isnan(cf[7])
+
+
+def test_solar_cf_is_pvout_over_24():
+    assert C.solar_cf(np.array([4.8, 6.0], dtype=np.float32)).tolist() == pytest.approx([0.2, 0.25])
+
+
+def test_landcover_score_and_compatible_fraction():
+    codes = (10, 40, 60)
+    frac = np.array([[[0.5]], [[0.3]], [[0.2]]], dtype=np.float32)
+    scores = {10: 0.0, 40: 0.2, 60: 1.0}
+    assert C.landcover_score(frac, codes, scores)[0, 0] == pytest.approx(0.3 * 0.2 + 0.2 * 1.0)
+    assert C.landcover_compatible_fraction(frac, codes, scores)[0, 0] == pytest.approx(0.5)
+    frac[0, 0, 0] = np.nan
+    assert np.isnan(C.landcover_score(frac, codes, scores)[0, 0])
+
+
+def test_protected_score_and_available_fraction():
+    g = {"hard": np.array([0.2], np.float32), "iucn_iv": np.array([0.5], np.float32)}
+    s = C.protected_score(g, {"hard": 0.0, "iucn_iv": 0.3})
+    assert s[0] == pytest.approx(1 - 0.2 * 1.0 - 0.5 * 0.7)
+    fa = C.available_fraction(np.array([0.8]), np.array([0.25]), np.array([0.5]), np.array([0.1]))
+    assert fa[0] == pytest.approx(0.8 * 0.75 * 0.5 * 0.9)
+
+
+def test_normalization_uses_area_weighted_p5_p95():
+    raw = np.arange(100, dtype=np.float32).reshape(10, 10)
+    w = np.ones((10, 10)); w[0, :] = 1000.0           # the first row (values 0..9) carries almost all the area
+    dom = np.ones((10, 10), dtype=bool)
+    out, (lo, hi) = C.normalize_p5_p95(raw, w, dom)
+    assert hi < 20 and lo < 10 and out.max() == 1.0 and out.min() == 0.0
+
+
+def test_weighted_spearman_matches_scipy_with_equal_weights_and_ties():
+    rng = np.random.default_rng(3)
+    x = rng.integers(0, 6, 400).astype(float)             # many ties
+    y = x + rng.normal(0, 2, 400)
+    rho = C.weighted_spearman(np.column_stack([x, y]), np.ones(400))
+    assert rho[0, 1] == pytest.approx(spearmanr(x, y).statistic, abs=1e-9)
+    # integer weights equal repetition
+    w = rng.integers(1, 5, 400).astype(float)
+    rep = np.repeat(np.arange(400), w.astype(int))
+    r_rep = spearmanr(x[rep], y[rep]).statistic
+    assert C.weighted_spearman(np.column_stack([x, y]), w)[0, 1] == pytest.approx(r_rep, abs=1e-9)
+
+
+def test_stratified_sample_estimates_area_weighted_statistics():
+    rng = np.random.default_rng(5)
+    n = 50000
+    lat = rng.uniform(40, 60, n)
+    area = np.cos(np.radians(lat)) * 100
+    val = lat + rng.normal(0, 1, n)
+    idx, w = C.stratified_sample(lat, area, 5000, np.random.default_rng(1), strata=10)
+    true = np.average(val, weights=area)
+    est = np.average(val[idx], weights=w)
+    assert est == pytest.approx(true, abs=0.15)
+    assert len(set(idx)) == len(idx)
+
+
+def test_polygon_fractions_half_cell_and_overlap_priority():
+    grid = Grid(0.0, 0.04, 0.01, 4, 4)
+    half = box(0.0, 0.0, 0.005, 0.04)                        # left half of the first column
+    f = fine.polygon_class_fractions([(half, 1)], (1,), grid, factor=10, strip_rows=2)
+    assert f[0, :, 0] == pytest.approx([0.5] * 4, abs=1e-6) and f[0, :, 1:].sum() == 0
+    big = box(0.0, 0.0, 0.01, 0.04)
+    f2 = fine.polygon_class_fractions([(big, 2), (half, 1)], (1, 2), grid, factor=10, strip_rows=2)   # code 2 wins
+    assert f2[1, :, 0] == pytest.approx([1.0] * 4, abs=1e-6) and f2[0].sum() == 0
+    f3 = fine.polygon_class_fractions([(big, 1), (half, 2)], (1, 2), grid, factor=10, strip_rows=2)   # code 2 on its half
+    assert f3[1, :, 0] == pytest.approx([0.5] * 4, abs=1e-6) and f3[0, :, 0] == pytest.approx([0.5] * 4, abs=1e-6)
+
+
+def test_line_buffer_fraction_follows_the_buffer_width():
+    grid = Grid(10.0, 0.30, 0.01, 30, 30)
+    line = LineString([(10.15, 0.0), (10.15, 0.30)])         # vertical line in the middle
+    km = 0.01 * 111.195 * 1.5                                 # 1.5 cells on each side
+    f = fine.line_buffer_fraction([line], grid, km, factor=10, strip_rows=10)
+    col = f[10]                                               # a row far from the ends (near the equator cos = 1)
+    assert col.sum() == pytest.approx(3.0, abs=0.15)          # buffer is 3 cells wide in total
+    assert col[:12].sum() == 0 and col[18:].sum() == 0
+
+
+def test_distance_to_nearest_line_cell():
+    grid = Grid(30.0, 0.20, 0.01, 20, 20)
+    presence = np.zeros(grid.shape, dtype=bool)
+    presence[:, 5] = True                                     # a vertical line of cells
+    targets = np.ones(grid.shape, dtype=bool)
+    d = proximity.distance_to_presence_km(presence, grid, targets, cap_km=50.0)
+    assert d[10, 5] == pytest.approx(0.0, abs=1e-3)
+    assert d[10, 15] == pytest.approx(10 * 0.01 * 111.195 * np.cos(np.radians(0.1)), rel=0.01)
+    d2 = proximity.distance_to_presence_km(presence, grid, targets, cap_km=0.5)
+    assert d2.max() == pytest.approx(0.5)                     # capped
+    assert np.isnan(proximity.distance_to_presence_km(presence, grid, targets & False, 5.0)).all()
+
+
+def test_tri_is_zero_on_flat_ground_and_uses_valid_neighbors():
+    flat = np.full((6, 6), 100.0, dtype=np.float32)
+    assert np.nanmax(CT.tri_riley(flat)) == 0.0
+    z = flat.copy(); z[3, 3] = 110.0
+    t = CT.tri_riley(z)
+    assert t[3, 3] == pytest.approx(np.sqrt(8 * 100.0))       # all 8 neighbors 10 below
+    z[2, 2] = np.nan
+    assert np.isfinite(CT.tri_riley(z)[3, 3])                 # a NaN neighbor does not remove the cell
+
+
+def test_polygonal_repairs_bowties_and_drops_non_polygons():
+    from shapely.geometry import Polygon
+
+    from gfb.criteria.vectors import polygonal
+
+    bow = Polygon([(0, 0), (2, 2), (2, 0), (0, 2)])               # self-intersecting
+    v = polygonal(bow)
+    assert v is not None and v.is_valid and v.geom_type in ("Polygon", "MultiPolygon") and v.area > 0
+    assert polygonal(Point(0, 0)) is None
+    ok = box(0, 0, 1, 1)
+    assert polygonal(ok).equals(ok)

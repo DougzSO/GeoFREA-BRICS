@@ -123,7 +123,7 @@ def test_scope_masks_and_reported_areas(settings):
     flags = M.build_mask_flags(settings, "RUS", grid)
     lat = grid.lat_centers()[:, None]
     lon = grid.lon_centers()[None, :]
-    assert (((flags & M.BIT_RUS_SOLAR_65N) != 0) == (lat > 65.0) & np.ones_like(lon, bool)).all()
+    assert (((flags & M.BIT_RUS_SOLAR_65N) != 0) == (lat > settings.masks.rus_solar_north_deg) & np.ones_like(lon, bool)).all()
     assert (((flags & M.BIT_RUS_ARCTIC_78N) != 0) == (lat > 78.0) & np.ones_like(lon, bool)).all()
     assert (((flags & M.BIT_RUS_EAST_180E) != 0) == (lon > 180.0) & np.ones_like(lat, bool)).all()
     rows = {(r["decision"], r["technology"]): r for r in M.mask_report("RUS", flags, inside, area)}

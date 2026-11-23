@@ -49,3 +49,15 @@ roads:
 gem:
   manifest_layer: gem_integrated_power_tracker
   sheet: "Power facilities"
+
+# Scope masks (decisions D-08 and D-20). Limits are data limits, not tunable parameters.
+masks:
+  rus_arctic_north_deg: 78.0     # D-20, all technologies
+  rus_east_deg: 180.0            # D-20 extension, all technologies
+  rus_solar_north_deg: 65.0      # D-08, GSA PVOUT ends at 65N
+  ind_wind_north_deg: 33.28      # D-20 extension, GWA country file ends at 33.28N
+
+harmonize:
+  continuous_resampling: bilinear   # OQ-13: bilinear (command text) versus average
+  strip_rows: 1000
+

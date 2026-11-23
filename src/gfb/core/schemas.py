@@ -140,6 +140,24 @@ class GemSettings(BaseModel):
     sheet: str = "Power facilities"
 
 
+class MaskSettings(BaseModel):
+    """Latitude and longitude limits of the scope masks (D-08, D-20). The masked area is reported."""
+
+    model_config = ConfigDict(extra="forbid")
+    rus_arctic_north_deg: float = 78.0   # D-20: all technologies
+    rus_east_deg: float = 180.0          # D-20 extension: eastern Chukotka, all technologies
+    rus_solar_north_deg: float = 65.0    # D-08: end of the GSA PVOUT coverage
+    ind_wind_north_deg: float = 33.28    # D-20 extension: end of the GWA country file
+
+
+class HarmonizeSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # Resampling of continuous layers to the 0.01 degree grid. The command text says bilinear;
+    # OQ-13 records that the sources are finer than the grid (average is the alternative).
+    continuous_resampling: Literal["bilinear", "average"] = "bilinear"
+    strip_rows: int = Field(default=1000, gt=0)  # row strips bound the memory of one read
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     paths: PathsSettings
@@ -151,6 +169,8 @@ class Settings(BaseModel):
     layer_sources: LayerSources = Field(default_factory=LayerSources)
     roads: RoadsSettings
     gem: GemSettings
+    masks: MaskSettings = Field(default_factory=MaskSettings)
+    harmonize: HarmonizeSettings = Field(default_factory=HarmonizeSettings)
 
     @field_validator("technologies")
     @classmethod

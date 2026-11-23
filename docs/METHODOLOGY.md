@@ -122,6 +122,9 @@ primary-source entry yet and must not be cited in the manuscript until completed
 - **Rationale:** The country polygon crosses the antimeridian in 21 parts; local DEM uses
   longitudes up to 183.6 degrees while other layers use -180 to 180.
 - **Source:** `GFB_DATA_COVERAGE.md`. No external source required.
+- **Command 7 finding:** the GSA PVOUT raster has data in Russia only up to about 60N (L-02, OQ-15), not up to
+  65N; the 65N mask is therefore not enough to reach full solar coverage. The 65N limit is kept in code until
+  the author decides.
 
 ## D-09 Land cover. PROPOSED
 
@@ -317,6 +320,40 @@ primary-source entry yet and must not be cited in the manuscript until completed
 - **Caveat:** geometry is simplified (median 5 vertices) and only `IUCN_CAT`, `wdpa_id` and `name`
   are available; the Brazilian extract of the same kind agrees with the full copy within 1% in area.
 - **Source:** Protected Planet (UNEP-WCMC and IUCN) [ABNT pending].
+
+## D-23 Spatial harmonization. PROPOSED (Command 7)
+
+- **Statement:**
+  - Each country has its own grid of 0.01 degree cells aligned to multiples of the resolution, sized exactly as
+    `core.geodesy.geometry_grid_area_km2` sizes it, with the national polygon (GADM level 0) rasterized by cell
+    center. Russia uses longitudes 0-360 (D-08); sources in -180..180 are read in two column segments and the
+    second one is shifted by -360, so there is no seam at 180.
+  - Continuous layers (PVOUT, wind speed 100 m, GWA capacity factor IEC1/2/3, elevation, slope) are resampled
+    with the method in `harmonize.continuous_resampling` (bilinear, as the command text says; OQ-13 compares it
+    with `average`). Invalid pixels (NaN or the declared nodata) never contribute: the value and a validity
+    indicator are resampled with the same kernel and divided. The local DEMs declare nodata -9999 but contain
+    NaN, which in GDAL's own bilinear removed 1.5% of South Africa.
+  - Land cover is reduced to the share of each of the 11 WorldCover classes in each cell, the same way for every
+    country (L-05). Tiles aligned to the grid by an integer factor (10 m) are counted in blocks; the other tiles
+    (about 100 m) use `Resampling.average` of the class indicator weighted by the exact share of the cell the
+    tile covers (`Resampling.sum` is about 200 times slower). Shares sum to 1 over valid pixels.
+  - The area raster A(phi) (exact WGS84 pixel area, km2) is written per country and is the weight of every
+    downstream statistic (D-16). The scope masks of D-08 and D-20 are written as bit flags (`scope_masks.tif`) and
+    never change the harmonized layers; each mask area is reported in km2 and as a share of the national area.
+  - Elevation and slope for India north of the local DEM limit (34.5N) come from the DL-04 DEM tiles; slope there
+    is the Horn slope of the tiles, validated against the existing slope raster where both exist.
+  - PVOUT is kept as in the file (kWh/kWp/day, long-term average of the daily totals). The annual capacity factor is
+    PVOUT / 24 (equal to 365 x PVOUT / 8760). The D-07 text "PVOUT / 8760" refers to an annual total.
+  - Scope: Command 7 harmonizes the raster layers. WDPA, roads, grid, lakes and rivers are vector layers; their
+    rasterization and distances belong to the criteria of Command 8 (D-10).
+- **Rationale:** One grid and one area weight per country make every later statistic comparable; renormalizing
+  the weights of valid pixels keeps coastal and hole-edge cells that a NaN would otherwise remove.
+- **Source:** Snyder (1987) for the area formula (D-16); ESA WorldCover 2020 v100 legend [ABNT pending].
+- **Result (Command 7):** grid area vs polygon area within 0.006% for the five countries; every layer reaches 99.9%
+  outside the masks except the gaps of the source products in L-02, L-09 and L-10. Reports in
+  `outputs/qc/harmonization_<ISO>.md`.
+- **Slope:** the local slope raster has NaN rows at tile seams that the local DEM does not hide; the gaps are filled
+  with the Horn slope of the same DEM (OQ-16).
 
 ---
 

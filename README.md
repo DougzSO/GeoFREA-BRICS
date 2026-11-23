@@ -18,14 +18,15 @@ This repository supports the re-submission of manuscript RENE-D-26-07749 (*Renew
 
 ## Status
 
-Bootstrap phase (Command 3). No pipeline code yet. See `docs/PROGRESS.json`.
+Core ported (Command 5): configuration, geodesy and area-weighted statistics, random streams and layer
+loaders. Pipeline stages are added from Command 7 onward. See `docs/PROGRESS.json`.
 
 ## Layout
 
 ```
 config/        settings and (later) parameter and AHP files
 docs/          METHODOLOGY.md, OPEN_QUESTIONS.md, LIMITATIONS.md, DATA_MANIFEST.md, PROGRESS.json
-src/gfb/       package (populated from Command 5 onward)
+src/gfb/       package: core (config, geodesy, rng) and io (layers)
 tests/         pytest suite
 ```
 
@@ -40,7 +41,8 @@ py -3.11 -m venv .venv
 .venv\Scripts\activate
 pip install -e .[dev]
 copy .env.example .env      # then fill in the values
-pytest
+pytest                  # synthetic tests
+pytest -m data          # real-data tests (needs GFB_RAW_ROOT; GFB_GEM_WORKBOOK optional)
 ```
 
 ## License

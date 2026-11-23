@@ -1,0 +1,180 @@
+"""Pydantic schemas for settings and parameters.
+
+Rule 4 of the project: no parameter is a single value. A parameter is
+``{low, central, high, unit, source_abnt, notes}``. A parameter without a source has status
+``OPEN`` and any stage that depends on it refuses to run (see ``gfb.core.config``).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Dict, List, Literal, Optional
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+# --------------------------------------------------------------------------------------
+# Parameters
+# --------------------------------------------------------------------------------------
+
+
+class Parameter(BaseModel):
+    """A model parameter in range form.
+
+    ``status == "OK"`` requires ``low <= central <= high``, ``low < high``, a unit and a source.
+    ``status == "OPEN"`` marks a parameter without a primary source; values may be absent or
+    provisional (provisional values are only usable in draft mode, Command 9).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    status: Literal["OK", "OPEN"] = "OK"
+    low: Optional[float] = None
+    central: Optional[float] = None
+    high: Optional[float] = None
+    unit: str = ""
+    source_abnt: Optional[str] = None
+    notes: Optional[str] = None
+
+    @property
+    def is_open(self) -> bool:
+        return self.status == "OPEN"
+
+    @model_validator(mode="after")
+    def _check(self) -> "Parameter":
+        if not self.unit.strip():
+            raise ValueError("unit is required (use 'dimensionless' when there is none)")
+        vals = (self.low, self.central, self.high)
+        if self.status == "OK":
+            if any(v is None for v in vals):
+                raise ValueError("status OK requires low, central and high")
+            if not (self.low <= self.central <= self.high):  # type: ignore[operator]
+                raise ValueError("require low <= central <= high")
+            if self.low == self.high:
+                raise ValueError(
+                    "single-valued parameter rejected: low == high. Parameters must be "
+                    "ranges; fixed physical constants belong in gfb.core.constants"
+                )
+            if not (self.source_abnt and self.source_abnt.strip()):
+                raise ValueError("status OK requires source_abnt (otherwise mark it OPEN)")
+        else:
+            present = [v for v in vals if v is not None]
+            if present and any(v is None for v in vals):
+                raise ValueError("a provisional OPEN value needs low, central and high together")
+            if len(present) == 3 and not (self.low <= self.central <= self.high):  # type: ignore[operator]
+                raise ValueError("require low <= central <= high")
+        return self
+
+
+# --------------------------------------------------------------------------------------
+# Settings
+# --------------------------------------------------------------------------------------
+
+LonConvention = Literal["-180..180", "0..360"]
+LayerSource = Literal["raw", "raw_new"]
+
+
+class Subdirs(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    raw_new: str = "raw_new"
+    interim: str = "interim"
+    outputs: str = "outputs"
+    figures: str = "figures"
+    manifests: str = "manifests"
+
+
+class PathsSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    data_root: Path
+    raw_root: Path
+    subdirs: Subdirs = Field(default_factory=Subdirs)
+
+
+class CountrySettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    iso3: str = Field(pattern=r"^[A-Z]{3}$")
+    name: str  # GADM / GEM folder and country name
+    longitude_convention: LonConvention = "-180..180"
+
+
+class GridSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    resolution_deg: float = Field(gt=0)
+    crs: str = "EPSG:4326"
+
+
+class ReportingSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    headline_statistic: Literal["median"] = "median"
+    interval: List[float] = Field(default_factory=lambda: [5.0, 95.0], min_length=2, max_length=2)
+
+
+class RngSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    root_seed: int = Field(ge=0)  # D-17: required, no default
+
+
+class LayerSources(BaseModel):
+    """Explicit choice of where each layer is read from. There is no implicit precedence."""
+
+    model_config = ConfigDict(extra="forbid")
+    wdpa: LayerSource = "raw"
+    roads: LayerSource = "raw"
+    gem: LayerSource = "raw"
+
+
+class RoadsSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    regions_file: Path
+    # Minimum share of the national geodesic area inside the union of the assigned GRIP region
+    # bounding boxes. A necessary condition only (see docs/METHODOLOGY.md D-05).
+    min_bbox_coverage: float = Field(gt=0, le=1)
+
+
+class GemSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    # Path of the Integrated Power Tracker workbook, relative to the layer source root.
+    workbook: str
+    sheet: str = "Power facilities"
+
+
+class Settings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    paths: PathsSettings
+    countries: List[CountrySettings] = Field(min_length=1)
+    technologies: List[str] = Field(min_length=1)
+    grid: GridSettings
+    reporting: ReportingSettings = Field(default_factory=ReportingSettings)
+    rng: RngSettings
+    layer_sources: LayerSources = Field(default_factory=LayerSources)
+    roads: RoadsSettings
+    gem: GemSettings
+
+    @field_validator("technologies")
+    @classmethod
+    def _techs(cls, v: List[str]) -> List[str]:
+        allowed = {"solar_pv", "wind_onshore"}
+        bad = [t for t in v if t not in allowed]
+        if bad:
+            raise ValueError(f"unsupported technologies {bad}; allowed: {sorted(allowed)} (D-01)")
+        return v
+
+    @model_validator(mode="after")
+    def _unique_countries(self) -> "Settings":
+        codes = [c.iso3 for c in self.countries]
+        if len(codes) != len(set(codes)):
+            raise ValueError("duplicate country iso3 in settings")
+        return self
+
+    # ---- convenience -------------------------------------------------------------
+    def country(self, iso3: str) -> CountrySettings:
+        for c in self.countries:
+            if c.iso3 == iso3:
+                return c
+        raise KeyError(f"country {iso3} is not in settings (have {[c.iso3 for c in self.countries]})")
+
+    def data_dir(self, name: str) -> Path:
+        sub = getattr(self.paths.subdirs, name)
+        return self.paths.data_root / sub
+
+
+ParameterMap = Dict[str, Parameter]

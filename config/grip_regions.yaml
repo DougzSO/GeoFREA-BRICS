@@ -1,0 +1,23 @@
+# Country -> GRIP4 region folders under <roads source>/infrastructure/roads/ (decision D-05).
+#
+# Source A's regions_lookup.json used region names that do not exist on disk (and a different
+# numbering), so IND, CHN and ZAF silently fell back to OSM. The names below are the folders that
+# actually exist in database/raw (Command 5 inspection of the shapefile headers, 2026-11-23):
+#
+#   Region_2_Central_South_America        bbox  -117.12  -55.06   -32.40   32.72
+#   Region_3_Africa                       bbox   -25.33  -37.10    57.81   37.33
+#   Region_4_Europe                       bbox   -24.53    5.71   105.58   71.16
+#   Region_5_Middle_East_Central_Asia     bbox  -180.00   12.34   180.00   73.84
+#   Region_6_Central_East_Asia            bbox    60.50  -10.94   155.88   53.95
+#
+# Russia needs three regions. Feature probes (read_bounds with a bbox filter): Region 5 holds roads
+# in 110-180E/50-72N (2,988 features) and across the antimeridian (-180..-170E/63-70N, 52);
+# Region 6 holds 30,184 features in 130-155E/43-53N (south of the Far East). Region 4 alone ends at
+# 105.58E (PORT_MAP / Command 2). Region 1 (North America) and Region 7 (Oceania) are still zips
+# and are not needed by the five countries.
+countries:
+  BRA: [Region_2_Central_South_America]
+  ZAF: [Region_3_Africa]
+  IND: [Region_6_Central_East_Asia]
+  CHN: [Region_6_Central_East_Asia]
+  RUS: [Region_4_Europe, Region_5_Middle_East_Central_Asia, Region_6_Central_East_Asia]

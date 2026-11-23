@@ -1,0 +1,119 @@
+import pytest
+import yaml
+
+from gfb.core.config import (
+    ConfigError,
+    OpenParametersError,
+    ParameterError,
+    assert_stage_ready,
+    load_parameters,
+    load_settings,
+    parse_parameters,
+    read_dotenv,
+)
+from gfb.core.schemas import Parameter
+from conftest import REPO, write_settings
+
+GOOD = {"low": 1.0, "central": 2.0, "high": 3.0, "unit": "USD/kW", "source_abnt": "AUTOR. Titulo. 2024."}
+
+
+def test_parameter_range_accepted():
+    p = Parameter(**GOOD)
+    assert (p.low, p.central, p.high) == (1.0, 2.0, 3.0) and not p.is_open
+
+
+def test_single_value_in_tree_rejected():
+    with pytest.raises(ParameterError, match="single value"):
+        parse_parameters({"lcoe": {"capex": 700}})
+
+
+@pytest.mark.parametrize("bad", [
+    {**GOOD, "low": 2.0, "central": 2.0, "high": 2.0},          # degenerate range
+    {**GOOD, "low": 3.0, "central": 2.0, "high": 1.0},          # unordered
+    {**GOOD, "source_abnt": ""},                                 # no source but status OK
+    {**GOOD, "unit": ""},                                        # no unit
+    {**GOOD, "central": None},                                   # missing value
+])
+def test_invalid_parameters_rejected(bad):
+    with pytest.raises(ParameterError):
+        parse_parameters({"x": bad})
+
+
+def test_unknown_field_rejected():
+    with pytest.raises(ParameterError):
+        parse_parameters({"x": {**GOOD, "value": 5}})
+
+
+def test_open_parameter_may_lack_values_and_source():
+    tree = parse_parameters({"wacc": {"status": "OPEN", "unit": "fraction", "notes": "no source yet"}})
+    assert tree["wacc"].is_open and tree["wacc"].central is None
+
+
+def test_stage_refuses_open_parameters_and_lists_them(tmp_path):
+    f = tmp_path / "p.yaml"
+    f.write_text(yaml.safe_dump({
+        "parameters": {
+            "lcoe": {"capex": GOOD, "wacc": {"status": "OPEN", "unit": "fraction"}, "life": {"status": "OPEN", "unit": "years"}},
+            "other": {"x": GOOD},
+        },
+        "stage_requirements": {"lcoe": ["lcoe.capex", "lcoe.wacc", "lcoe.life"], "potential": ["other.x"]},
+    }), encoding="utf-8")
+    params, reqs = load_parameters(f)
+    with pytest.raises(OpenParametersError) as e:
+        assert_stage_ready("lcoe", params, reqs)
+    assert e.value.open_names == ["lcoe.wacc", "lcoe.life"]
+    assert "lcoe.wacc" in str(e.value) and "lcoe.life" in str(e.value)
+    assert_stage_ready("potential", params, reqs)                  # no OPEN: passes
+    assert_stage_ready("lcoe", params, reqs, allow_open=True)      # draft mode
+
+
+def test_undeclared_stage_is_an_error_not_a_pass():
+    with pytest.raises(ConfigError, match="no declared"):
+        assert_stage_ready("mystery", {}, {})
+
+
+def test_requirement_on_undefined_parameter_rejected(tmp_path):
+    f = tmp_path / "p.yaml"
+    f.write_text(yaml.safe_dump({"parameters": {}, "stage_requirements": {"s": ["nope"]}}), encoding="utf-8")
+    with pytest.raises(ConfigError, match="undefined"):
+        load_parameters(f)
+
+
+def test_repo_parameters_file_loads():
+    params, reqs = load_parameters(REPO / "config" / "parameters.yaml")
+    assert params == {} and reqs == {}
+
+
+def test_settings_missing_env_var_is_an_error():
+    with pytest.raises(ConfigError, match="GFB_DATA_ROOT"):
+        load_settings(REPO / "config" / "settings.yaml", env={"GFB_RAW_ROOT": "x"})
+
+
+def test_repo_settings_load_with_env():
+    s = load_settings(REPO / "config" / "settings.yaml", env={"GFB_DATA_ROOT": "D1", "GFB_RAW_ROOT": "R1"})
+    assert [c.iso3 for c in s.countries] == ["BRA", "RUS", "IND", "CHN", "ZAF"]
+    assert s.country("RUS").longitude_convention == "0..360"
+    assert s.grid.resolution_deg == 0.01 and s.technologies == ["solar_pv", "wind_onshore"]
+    assert s.roads.regions_file.is_file()
+
+
+def test_biomass_rejected_by_settings(tmp_path):
+    p = write_settings(tmp_path, technologies=["solar_pv", "biomass"])
+    with pytest.raises(ConfigError):
+        load_settings(p, env={})
+
+
+def test_rng_seed_is_required(tmp_path):
+    p = write_settings(tmp_path)
+    doc = yaml.safe_load(p.read_text(encoding="utf-8"))
+    del doc["rng"]
+    p.write_text(yaml.safe_dump(doc), encoding="utf-8")
+    with pytest.raises(ConfigError):
+        load_settings(p, env={})
+
+
+def test_dotenv_parsing(tmp_path):
+    f = tmp_path / ".env"
+    f.write_text("# c\nA=1\nB='two'\nEMPTY=\n", encoding="utf-8")
+    assert read_dotenv(f) == {"A": "1", "B": "two", "EMPTY": ""}
+    assert read_dotenv(tmp_path / "missing") == {}

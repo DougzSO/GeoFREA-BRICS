@@ -1,0 +1,21 @@
+# Model parameters in range form. No parameter value is invented here: entries are added in the
+# commands that need them (C8 onward), each with low / central / high, unit and ABNT source, or
+# marked status: OPEN.
+#
+# Leaf format:
+#   some.parameter.name:
+#     low: 0.0
+#     central: 0.0
+#     high: 0.0
+#     unit: "..."
+#     source_abnt: "..."
+#     notes: "..."          # optional
+#   or
+#     status: OPEN
+#     unit: "..."
+#     notes: "why it is open"
+#
+# stage_requirements maps a pipeline stage to the parameters it depends on. A stage whose
+# requirements include an OPEN parameter refuses to run (gfb.core.config.assert_stage_ready).
+parameters: {}
+stage_requirements: {}

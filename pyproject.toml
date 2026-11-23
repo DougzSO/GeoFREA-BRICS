@@ -24,6 +24,7 @@ dependencies = [
     "SALib",
     "matplotlib",
     "tqdm",
+    "openpyxl",
 ]
 
 [project.optional-dependencies]
@@ -34,4 +35,5 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-ra"
+addopts = "-ra -m \"not data\""
+markers = ["data: needs the raw datasets on disk (GFB_RAW_ROOT); run with -m data"]

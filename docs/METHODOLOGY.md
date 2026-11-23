@@ -43,9 +43,15 @@ primary-source entry yet and must not be cited in the manuscript until completed
 - **Statement:** New complete download of the five countries by code (Protected Planet API, token
   from environment variable), merging all parts (`shp_0..n`). Feature count is checked against the
   per-country Protected Planet statistic. Hard exclusion: IUCN categories Ia, Ib, II. Other
-  categories enter as a graded score (Table S8).
+  categories enter as a graded score (Table S8). See D-18 for the exclusion rule.
 - **Rationale:** Source A read only `shp_0` (data_manager.py:369-375), covering 57% of the protected
   area in BRA and 24% in CHN. IND and CHN local copies look truncated.
+- **Implementation (C5):** the polygon key is `SITE_PID` (for example `209777_1`), not `SITE_ID`,
+  which repeats for protected areas made of several polygons (RUS has 4 such rows). Merging all
+  `shp_*` parts gives 3,458 / 7,686 / 63 / 105 / 1,731 polygons (BRA / RUS / IND / CHN / ZAF), with
+  no `SITE_PID` shared between parts. The IND and CHN totals (63 and 105, three equal parts of 21
+  and 35) are implausibly small for national WDPA extracts: those local copies are incomplete and
+  are replaced by the Command 6 download.
 - **Source:** UNEP-WCMC; IUCN. *Protected Planet: the World Database on Protected Areas (WDPA)*.
   [ABNT pending]. Open parts: the graded scores of Table S8 (`OPEN`).
 
@@ -57,6 +63,15 @@ primary-source entry yet and must not be cited in the manuscript until completed
 - **Rationale:** In A the lookup names do not exist on disk, so IND, CHN and ZAF silently fell back
   to OSM; GRIP Region 4 ends at 105.6 degrees E, leaving 44% of the Russian area (in square
   degrees) uncovered.
+- **Implementation (C5):** the country to region map is `config/grip_regions.yaml`, using the
+  folder names that exist on disk (`Region_2..Region_6`; the lookup of source A used other names).
+  RUS needs three regions (4, 5 and 6): probes with a bbox filter found roads of Region 5 in
+  110-180E/50-72N (2,988 features) and across the antimeridian, and of Region 6 in 130-155E/43-53N
+  (30,184). `road_sources` raises `LayerError` for an unmapped country (no OSM fallback), for a
+  missing or unextracted region, and when the union of the region bounding boxes covers less than
+  `roads.min_bbox_coverage` of the national area (OQ-10). The bbox test is a necessary condition
+  only; density-based coverage is checked in Command 7. Measured bbox coverage: BRA, IND, CHN, ZAF
+  1.0000; RUS 0.9802 (the rest is Arctic coast and islands north of about 73.8N).
 - **Source:** Meijer, J. R. et al. Global patterns of current and future road infrastructure.
   *Environmental Research Letters*, 2018. [ABNT pending].
 
@@ -138,6 +153,84 @@ primary-source entry yet and must not be cited in the manuscript until completed
 - **Rationale:** Prevents the published-versus-code mismatch found in the audit (30 published values
   not reproduced).
 - **Source:** `GFB_AUDIT_REPORT.md`. No external source required.
+
+## D-15 TOPSIS normalization. APPROVED (author, 2026-11-23)
+
+- **Statement:** TOPSIS runs without vector normalization. The only normalization is a single
+  rescale of each criterion to [0, 1] between its area-weighted P5 and P95 (values outside are
+  clipped); cost criteria are inverted (1 - x). Weights are applied to the rescaled values.
+- **Rationale:** With double normalization (percentile rescale followed by vector normalization
+  `x / ||x||`), the effective weight of criterion j becomes `w_j / ||x_j||`, which differs from
+  the AHP weight `w_j` and depends on the number of pixels and on the criterion distribution.
+  With a single normalization, the AHP weight is the weight used. Source A applies both
+  (`criteria_builder.py` P5-P95 rescale, then `topsis.py:104-113` vector normalization).
+- **Consequence to verify in C9:** after the rescale, the positive and negative ideal values
+  become `w_j` and `0` for each criterion if at least one eligible pixel reaches the clipped
+  extremes. C9 must test that this holds and report any criterion where it does not.
+- **Source:** HWANG, C.-L.; YOON, K. *Multiple attribute decision making: methods and
+  applications*. Berlin: Springer-Verlag, 1981. (Lecture Notes in Economics and Mathematical
+  Systems, v. 186). The author states that the authors admit linear normalization; the page
+  reference is `[page pending]` and must be confirmed before citing in the manuscript.
+- **Resolves:** the OPEN item on weighting TOPSIS norms by area (PORT_MAP section 7, point 2;
+  OQ-09). There are no norms left to weight.
+
+## D-16 Area-weighted statistics. APPROVED (author, 2026-11-23)
+
+- **Statement:** Every statistic over pixels is weighted by the pixel area A(phi): quantiles
+  (including the P5 and P95 of D-15), means, sums, LCOE percentiles, zonal statistics and sampling
+  (samples are drawn with probability proportional to area, or reweighted). There is a single
+  implementation, in `core/geodesy.py`. The five variants of the pixel-area formula found in
+  source A (PORT_MAP G-04) are discarded.
+- **Rationale:** At 0.01 degrees the area of a cell varies with cos(latitude); unweighted
+  statistics over-represent high latitudes (reviewer comment R4.1). A is validated against
+  `pyproj.Geod` area of the national polygon (tolerance 1%, Command 5).
+- **Pixel area (C5):** exact on the WGS84 ellipsoid between the cell edges given by the raster
+  transform: `A = R_q^2 * d_lambda * (sin(beta2) - sin(beta1))`, with `sin(beta) = q(phi) / q(pi/2)`,
+  `q(phi) = (1 - e^2) * (sin(phi) / (1 - e^2 sin^2(phi)) - ln((1 - e sin(phi)) / (1 + e sin(phi))) / (2e))`
+  and `R_q^2 = a^2 q(pi/2) / 2` (squared authalic radius). Source of the formulas:
+  SNYDER, J. P. *Map projections: a working manual*. Washington: U.S. Geological Survey, 1987.
+  (Professional Paper 1395), eqs. 3-11 to 3-13. Test: the cell area agrees with `pyproj.Geod` on a
+  densified cell within 2e-6 (0.01 degree cells, latitudes -60 to 70) and the ellipsoid total is
+  510,065,621.72 km2. Source A used a Helmert series evaluated at the cell center instead.
+- **Weighted quantile (C5):** default `inverted_cdf` (Hyndman-Fan type 1): the smallest value whose
+  cumulative weight reaches `q * W`. With integer weights it equals the quantile of the values
+  repeated `weights` times and `numpy.quantile(weights=..., method="inverted_cdf")`. The alternative
+  `hazen` interpolates at `(C_i - w_i / 2) / W` and equals `numpy.percentile(method="hazen")` for
+  equal weights. Samples without replacement use the Efraimidis-Spirakis keys (inclusion
+  probability proportional to area; single-draw probability exactly `w_i / W`).
+- **Grid-area validation (C5, 0.01 degree, cell centers inside the GADM polygon, strips of 1000
+  rows):** the grid area differs from the `pyproj.Geod` area of the GADM polygon by -0.0005%
+  (BRA), +0.0006% (RUS, longitude 0-360, 29,207,880 cells), +0.0051% (IND), -0.0009% (CHN) and
+  +0.0004% (ZAF); the tolerance of the criterion is 1%.
+- **Source:** Reviewer comment R4.1. Pixel-area formula: SNYDER (1987), above.
+
+## D-17 Random number generation. APPROVED (author, 2026-11-23)
+
+- **Statement:** All randomness uses `numpy.random.SeedSequence`. The root seed lives in config.
+  One independent stream is spawned per country x technology x analysis (for example weight
+  perturbation, parametric Monte Carlo, Sobol sampling, validation background points). The root
+  seed and the spawn keys are recorded in the run manifest.
+- **Rationale:** Source A creates `default_rng(42)` in each call without passing a seed from the
+  caller, so all country x technology combinations draw from the same stream (PORT_MAP G-10,
+  from code inspection; to be confirmed numerically in C14). Independent spawned streams give
+  independent draws by construction (R2.6) and reproducible runs.
+- **Implementation (C5):** `gfb.core.rng.RunRng`. The spawn key is
+  `(sha256(country)[:4], sha256(tech)[:4], sha256(analysis)[:4])` as 32-bit integers, so a stream
+  does not depend on the order of requests. The root seed in `config/settings.yaml`
+  (`rng.root_seed: 20260623`) is an arbitrary fixed integer, not a tuned value.
+- **Source:** NumPy documentation, `numpy.random.SeedSequence` [ABNT pending].
+
+## D-18 Protected areas. APPROVED (author, 2026-11-23). Score mapping OPEN
+
+- **Statement:** IUCN categories Ia, Ib and II are hard exclusions. All other categories and
+  "Not Reported" receive a graded score (Table S8). A protected area is never excluded by a score
+  threshold on the criterion.
+- **Rationale:** In source A the hard-exclusion threshold of `protected_areas` is 0.99
+  (`suitability_builder.py:190`) and no IUCN score exceeds 0.55 (`constants.py:179-193`), so
+  every protected category became a hard exclusion (PORT_MAP B-04). This refines D-04.
+- **OPEN part:** the score for each category and for "Not Reported" (OQ-02), until a primary
+  source is chosen.
+- **Source:** IUCN category definitions [ABNT pending].
 
 ---
 

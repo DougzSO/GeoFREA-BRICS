@@ -1,9 +1,9 @@
-# GFB settings. Paths are resolved from environment variables; the values below are defaults.
-# Never hardcode these paths in source code.
+# GFB settings. Paths come from environment variables (.env, see .env.example). A missing variable
+# is an error: there is no default path. Never hardcode these paths in source code.
 
 paths:
-  data_root: "${GFB_DATA_ROOT}"   # default: D:\Douglas\DOUTORADO\GeoFREA-BRICS_data
-  raw_root: "${GFB_RAW_ROOT}"     # default: D:\Douglas\DOUTORADO\database\raw (read-only)
+  data_root: "${GFB_DATA_ROOT}"   # raw_new, interim, outputs, figures, manifests
+  raw_root: "${GFB_RAW_ROOT}"     # shared read-only inputs
   subdirs:
     raw_new: raw_new
     interim: interim
@@ -11,12 +11,12 @@ paths:
     figures: figures
     manifests: manifests
 
-countries:
+countries:   # `name` is the GADM folder name and the GEM country name
   - {iso3: BRA, name: Brazil, longitude_convention: "-180..180"}
   - {iso3: RUS, name: Russia, longitude_convention: "0..360"}
   - {iso3: IND, name: India, longitude_convention: "-180..180"}
   - {iso3: CHN, name: China, longitude_convention: "-180..180"}
-  - {iso3: ZAF, name: South Africa, longitude_convention: "-180..180"}
+  - {iso3: ZAF, name: "South Africa", longitude_convention: "-180..180"}
 
 technologies:
   - solar_pv
@@ -29,3 +29,23 @@ grid:
 reporting:
   headline_statistic: median
   interval: [5, 95]   # P5-P95
+
+rng:
+  root_seed: 20260623   # D-17: root of the SeedSequence; recorded in the run manifest
+
+# Where each layer is read from. Explicit, never an implicit precedence. Command 6 moves wdpa
+# (complete re-download, D-04) and gem (local copy, D-06) to raw_new.
+layer_sources:
+  wdpa: raw
+  roads: raw
+  gem: raw_new
+
+roads:
+  regions_file: grip_regions.yaml   # relative to this file
+  # OPEN (OQ-10). RUS reaches 0.9802 with three regions; the rest is Arctic coast and islands north
+  # of about 73.8N (Taymyr, Novaya Zemlya, Severnaya Zemlya) outside every region bbox.
+  min_bbox_coverage: 0.97
+
+gem:
+  workbook: gem/gem_global_integrated_power_tracker_20260809.xlsx
+  sheet: "Power facilities"

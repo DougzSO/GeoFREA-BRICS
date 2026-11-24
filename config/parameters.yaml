@@ -1,182 +1,93 @@
 # Model parameters in range form. No parameter value is invented here: entries are added in the
 # commands that need them, each with low / central / high, unit and ABNT source, or marked
-# status: OPEN.
+# status: OPEN (provisional central only, draft runs) or status: AUTHOR_ASSUMPTION (no source, declared
+# range, mandatory in the sensitivity analysis, forbidden when a source exists).
 #
-# Leaf format:
-#   some.parameter.name:
-#     low: 0.0
-#     central: 0.0
-#     high: 0.0
-#     unit: "..."
-#     source_abnt: "..."
-#     notes: "..."          # optional
-#   or
-#     status: OPEN
-#     unit: "..."
-#     central: 0.0          # optional provisional value (draft runs only), copied from source A
-#     notes: "why it is open"
-#
-# stage_requirements maps a pipeline stage to the parameters it depends on. A stage whose
-# requirements include an OPEN parameter refuses to run (gfb.core.config.assert_stage_ready)
-# unless it runs in draft mode.
-#
-# Command 8 (OQ-18): the values below are the central values of source A (configs/parameters.json,
-# src/core/constants.py, src/processors/criteria_builder.py of geoworld_framework). They have no
-# primary source or range yet, so every one is OPEN and Command 8 runs in draft mode. The land-cover
-# scores are the Table S1 scores of the manuscript.
+# Command 8c: D-31..D-37 removed the protected-area scores, the 22 land-cover class scores, the proximity caps,
+# the TRI and terrain weights, the slope score limit and f_min (see docs/PARAMETER_SOURCES.md, "removed by D-xx").
+# Land cover enters only through the usable fractions (D-30, D-32).
 
 parameters:
   terrain:
-    slope_score_limit_deg:
-      status: OPEN
-      unit: degree
-      central: 12.0
-      notes: "Slope at which the terrain score reaches 0 (score = 1 - slope / limit). Source A: parameters.json, slope_threshold_deg = 12 for BRA, CHN, RUS, IND, ZAF."
     slope_exclusion_limit_deg:
       solar_pv:
         status: OPEN
         unit: degree
         central: 17.0
-        notes: "Share of the cell under this slope enters f_avail (D-28). Source A: slope_threshold_deg 12 + offset 5 for solar."
+        notes: "Slope above which the terrain is excluded (f_slope<=limit, D-28) and at which the terrain criterion reaches 0 (D-35). Provisional value of source A; proposed range in docs/PARAMETER_SOURCES.md (10 degrees, Owusu-Obeng 2025)."
       wind_onshore:
         status: OPEN
         unit: degree
         central: 22.0
-        notes: "Source A: slope_threshold_deg 12 + offset 10 for wind."
-    tri_limit_m:
-      status: OPEN
-      unit: m
-      central: 50.0
-      notes: "Terrain Ruggedness Index at which the TRI score reaches 0. Source A: constants.py TRI_THRESHOLD."
-    weight_slope:
-      status: OPEN
-      unit: dimensionless
-      central: 0.6
-      notes: "Weight of the slope score in the terrain criterion (source A: 0.6 slope + 0.4 TRI)."
-    weight_tri:
-      status: OPEN
-      unit: dimensionless
-      central: 0.4
-      notes: "Weight of the TRI score in the terrain criterion."
-  proximity:
-    road_max_km:
-      status: OPEN
-      unit: km
-      central: 5.0
-      notes: "Distance at which the linear road proximity score reaches 0 (source A road_max_dist_km default)."
-    grid_max_km:
-      status: OPEN
-      unit: km
-      central: 20.0
-      notes: "Distance at which the linear grid proximity score reaches 0 (source A grid_max_dist_km default)."
+        notes: "Provisional value of source A; proposed 8.5 / 11.3 / 19 degrees (docs/PARAMETER_SOURCES.md)."
   water:
-    river_buffer_km:
-      status: OPEN
-      unit: km
+    exclusion_buffer_km:
+      low: 0.0
       central: 0.5
-      notes: "Riparian setback: the share of the cell within this distance of a river lowers the water criterion (source A river_safety_buffer_km)."
+      high: 1.0
+      unit: km
+      source_abnt: "MCKENNA, R. et al. Reviewing methods and assumptions for high-resolution large-scale onshore wind energy potential assessments. arXiv:2103.09781, Table 2 (water bodies, 0-1 km)."
+      notes: "D-33. Central = midpoint of the reported range (rule for n < 3)."
   protected:
-    score:
-      iucn_iii:
-        status: OPEN
-        unit: dimensionless
-        central: 0.25
-        notes: "Graded score of IUCN category III (source A IUCN_SCORES; OQ-02)."
-      iucn_iv:
-        status: OPEN
-        unit: dimensionless
-        central: 0.30
-        notes: "Category IV (OQ-02)."
-      iucn_v:
-        status: OPEN
-        unit: dimensionless
-        central: 0.45
-        notes: "Category V (OQ-02)."
-      iucn_vi:
-        status: OPEN
-        unit: dimensionless
-        central: 0.55
-        notes: "Category VI (OQ-02)."
-      not_reported:
-        status: OPEN
-        unit: dimensionless
-        central: 0.25
-        notes: "Not Reported and Not Assigned (OQ-02, D-22)."
-      not_applicable:
-        status: OPEN
-        unit: dimensionless
-        central: 0.45
-        notes: "Not Applicable (OQ-02, D-22)."
-  eligibility:
-    f_min:
-      status: OPEN
-      unit: dimensionless
-      central: 0.1
-      notes: "Minimum available fraction f_avail for a pixel to enter the eligible domain (D-28 proposal)."
+    sensitivity_buffer_km:
+      low: 0.0
+      central: 0.0
+      high: 2.0
+      unit: km
+      source_abnt: "MCKENNA, R. et al. Reviewing methods and assumptions for high-resolution large-scale onshore wind energy potential assessments. arXiv:2103.09781, Table 2 (protected areas, 0-2 km)."
+      notes: "D-31. Buffer around WDPA polygons: 0 in the central and permissive scenarios, 2 km in the restrictive one."
   landcover:
-    score:
+    usable:
       solar_pv:
-        c10: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Tree cover. Table S1 / source A land_suitability."}
-        c20: {status: OPEN, unit: dimensionless, central: 0.7, notes: "Shrubland."}
-        c30: {status: OPEN, unit: dimensionless, central: 0.8, notes: "Grassland."}
-        c40: {status: OPEN, unit: dimensionless, central: 0.2, notes: "Cropland."}
-        c50: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Built-up."}
-        c60: {status: OPEN, unit: dimensionless, central: 1.0, notes: "Bare / sparse vegetation."}
-        c70: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Snow and ice."}
-        c80: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Permanent water."}
-        c90: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Herbaceous wetland."}
-        c95: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Mangroves."}
-        c100: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Moss and lichen."}
+        c10: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Tree cover. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
+        c20: {status: OPEN, unit: dimensionless, central: 1.0, notes: "Shrubland. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
+        c30: {status: OPEN, unit: dimensionless, central: 1.0, notes: "Grassland. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
+        c40: {status: OPEN, unit: dimensionless, central: 1.0, notes: "Cropland. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
+        c50: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Built-up. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
+        c60: {status: OPEN, unit: dimensionless, central: 1.0, notes: "Bare / sparse vegetation. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
+        c70: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Snow and ice. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
+        c80: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Permanent water. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
+        c90: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Herbaceous wetland. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
+        c95: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Mangroves. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
+        c100: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Moss and lichen. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
       wind_onshore:
-        c10: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Tree cover. Table S1 / source A land_suitability."}
-        c20: {status: OPEN, unit: dimensionless, central: 0.7, notes: "Shrubland."}
-        c30: {status: OPEN, unit: dimensionless, central: 0.8, notes: "Grassland."}
-        c40: {status: OPEN, unit: dimensionless, central: 0.9, notes: "Cropland."}
-        c50: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Built-up."}
-        c60: {status: OPEN, unit: dimensionless, central: 1.0, notes: "Bare / sparse vegetation."}
-        c70: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Snow and ice."}
-        c80: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Permanent water."}
-        c90: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Herbaceous wetland."}
-        c95: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Mangroves."}
-        c100: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Moss and lichen."}
+        c10: {low: 0.0, central: 0.1, high: 0.5, unit: dimensionless, source_abnt: "HOOGWIJK, M.; DE VRIES, B.; TURKENBURG, W. Assessment of the global and regional geographical, technical and economic potential of onshore wind energy. Energy Economics, v. 26, p. 889-919, 2004. Table 1.", notes: "Tree cover: forest 0.1 (boreal and temperate), tropical 0, up to 0.5 (US and UK ranges). One independent source (Eurek 2017 adopts it)."}
+        c20: {status: OPEN, unit: dimensionless, central: 0.5, notes: "Shrubland: Hoogwijk 0.5, no range in the source."}
+        c30: {low: 0.1, central: 0.8, high: 0.9, unit: dimensionless, source_abnt: "HOOGWIJK, M.; DE VRIES, B.; TURKENBURG, W. Assessment of the global and regional geographical, technical and economic potential of onshore wind energy. Energy Economics, v. 26, p. 889-919, 2004. Table 1.", notes: "Grassland: grassland 0.8, range 0.1-0.9. One independent source (Eurek 2017 adopts it)."}
+        c40: {low: 0.0, central: 0.7, high: 0.7, unit: dimensionless, source_abnt: "HOOGWIJK, M.; DE VRIES, B.; TURKENBURG, W. Assessment of the global and regional geographical, technical and economic potential of onshore wind energy. Energy Economics, v. 26, p. 889-919, 2004. Table 1.", notes: "Cropland: agricultural land 0.7, UK range 0-0.7. One independent source (Eurek 2017 adopts it)."}
+        c50: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Built-up: structural exclusion (Eurek 2017); a single value, kept OPEN until the author decides how to carry structural zeros."}
+        c60: {low: 0.9, central: 0.95, high: 1.0, unit: dimensionless, source_abnt: "HOOGWIJK, M.; DE VRIES, B.; TURKENBURG, W. Assessment of the global and regional geographical, technical and economic potential of onshore wind energy. Energy Economics, v. 26, p. 889-919, 2004. Table 1.", notes: "Bare / sparse vegetation: hot desert 1.0, barren 0.9; central = median of two values. One independent source (Eurek 2017 adopts it)."}
+        c70: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Snow and ice: structural exclusion (Eurek 2017); a single value, kept OPEN until the author decides how to carry structural zeros."}
+        c80: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Permanent water: structural exclusion (Eurek 2017); a single value, kept OPEN until the author decides how to carry structural zeros."}
+        c90: {status: AUTHOR_ASSUMPTION, unit: dimensionless, low: 0.0, central: 0.0, high: 0.5, notes: "Herbaceous wetland: no source; 0 (conservative) by the author (D-30 addendum, 2026-11-23); high 0.5 is the declared range of the assumption."}
+        c95: {status: AUTHOR_ASSUMPTION, unit: dimensionless, low: 0.0, central: 0.0, high: 0.5, notes: "Mangroves: no source; 0 (conservative) by the author (D-30 addendum, 2026-11-23); high 0.5 is the declared range of the assumption."}
+        c100: {status: AUTHOR_ASSUMPTION, unit: dimensionless, low: 0.5, central: 0.8, high: 0.9, notes: "Moss and lichen: no source; analogy with the tundra of Hoogwijk (0.8), range 0.5-0.9 declared by the author (2026-11-23)."}
 
 stage_requirements:
   criteria:
-    - terrain.slope_score_limit_deg
     - terrain.slope_exclusion_limit_deg.solar_pv
     - terrain.slope_exclusion_limit_deg.wind_onshore
-    - terrain.tri_limit_m
-    - terrain.weight_slope
-    - terrain.weight_tri
-    - proximity.road_max_km
-    - proximity.grid_max_km
-    - water.river_buffer_km
-    - protected.score.iucn_iii
-    - protected.score.iucn_iv
-    - protected.score.iucn_v
-    - protected.score.iucn_vi
-    - protected.score.not_reported
-    - protected.score.not_applicable
-    - eligibility.f_min
-    - landcover.score.solar_pv.c10
-    - landcover.score.solar_pv.c20
-    - landcover.score.solar_pv.c30
-    - landcover.score.solar_pv.c40
-    - landcover.score.solar_pv.c50
-    - landcover.score.solar_pv.c60
-    - landcover.score.solar_pv.c70
-    - landcover.score.solar_pv.c80
-    - landcover.score.solar_pv.c90
-    - landcover.score.solar_pv.c95
-    - landcover.score.solar_pv.c100
-    - landcover.score.wind_onshore.c10
-    - landcover.score.wind_onshore.c20
-    - landcover.score.wind_onshore.c30
-    - landcover.score.wind_onshore.c40
-    - landcover.score.wind_onshore.c50
-    - landcover.score.wind_onshore.c60
-    - landcover.score.wind_onshore.c70
-    - landcover.score.wind_onshore.c80
-    - landcover.score.wind_onshore.c90
-    - landcover.score.wind_onshore.c95
-    - landcover.score.wind_onshore.c100
+    - water.exclusion_buffer_km
+    - protected.sensitivity_buffer_km
+    - landcover.usable.solar_pv.c10
+    - landcover.usable.solar_pv.c20
+    - landcover.usable.solar_pv.c30
+    - landcover.usable.solar_pv.c40
+    - landcover.usable.solar_pv.c50
+    - landcover.usable.solar_pv.c60
+    - landcover.usable.solar_pv.c70
+    - landcover.usable.solar_pv.c80
+    - landcover.usable.solar_pv.c90
+    - landcover.usable.solar_pv.c95
+    - landcover.usable.solar_pv.c100
+    - landcover.usable.wind_onshore.c10
+    - landcover.usable.wind_onshore.c20
+    - landcover.usable.wind_onshore.c30
+    - landcover.usable.wind_onshore.c40
+    - landcover.usable.wind_onshore.c50
+    - landcover.usable.wind_onshore.c60
+    - landcover.usable.wind_onshore.c70
+    - landcover.usable.wind_onshore.c80
+    - landcover.usable.wind_onshore.c90
+    - landcover.usable.wind_onshore.c95
+    - landcover.usable.wind_onshore.c100

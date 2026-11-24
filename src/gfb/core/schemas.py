@@ -21,13 +21,14 @@ class Parameter(BaseModel):
     """A model parameter in range form.
 
     ``status == "OK"`` requires ``low <= central <= high``, ``low < high``, a unit and a source.
+    ``status == "AUTHOR_ASSUMPTION"`` is a parameter without a source but with a declared range (never with a source).
     ``status == "OPEN"`` marks a parameter without a primary source; values may be absent or
     provisional (``central`` at least; provisional values are only usable in draft mode, Command 9).
     """
 
     model_config = ConfigDict(extra="forbid")
 
-    status: Literal["OK", "OPEN"] = "OK"
+    status: Literal["OK", "OPEN", "AUTHOR_ASSUMPTION"] = "OK"
     low: Optional[float] = None
     central: Optional[float] = None
     high: Optional[float] = None
@@ -38,6 +39,10 @@ class Parameter(BaseModel):
     @property
     def is_open(self) -> bool:
         return self.status == "OPEN"
+
+    @property
+    def is_author_assumption(self) -> bool:
+        return self.status == "AUTHOR_ASSUMPTION"
 
     @model_validator(mode="after")
     def _check(self) -> "Parameter":
@@ -56,6 +61,17 @@ class Parameter(BaseModel):
                 )
             if not (self.source_abnt and self.source_abnt.strip()):
                 raise ValueError("status OK requires source_abnt (otherwise mark it OPEN)")
+        elif self.status == "AUTHOR_ASSUMPTION":
+            # Tier of Command 8c: no primary source, a declared wide range, mandatory in the sensitivity analysis.
+            # Forbidden for a parameter that has a source.
+            if self.source_abnt and self.source_abnt.strip():
+                raise ValueError("AUTHOR_ASSUMPTION is forbidden for a parameter that has a source")
+            if any(v is None for v in vals):
+                raise ValueError("AUTHOR_ASSUMPTION requires low, central and high")
+            if not (self.low <= self.central <= self.high) or self.low == self.high:  # type: ignore[operator]
+                raise ValueError("AUTHOR_ASSUMPTION requires low <= central <= high and low < high")
+            if not (self.notes and self.notes.strip()):
+                raise ValueError("AUTHOR_ASSUMPTION requires notes stating the assumption")
         else:
             # An OPEN parameter may carry a provisional value (draft runs only): at least ``central``,
             # optionally ``low`` and ``high`` (for example a value taken from source A without a range).

@@ -100,6 +100,69 @@ def _ellipse(ry: float, rx: float) -> np.ndarray:
     return (yy / max(ry, 1e-9)) ** 2 + (xx / max(rx, 1e-9)) ** 2 <= 1.0 + 1e-9
 
 
+def buffered_fraction(
+    layers: Sequence[Tuple[Sequence[BaseGeometry], bool]],
+    grid: Grid,
+    buffer_km: float,
+    factor: int = 10,
+    strip_rows: int = 100,
+    log: Optional[Callable[[str], None]] = None,
+    label: str = "buffer",
+) -> np.ndarray:
+    """Share of each coarse cell within ``buffer_km`` of any geometry of ``layers`` = ``[(geometries, all_touched)]``
+    (D-31 restrictive scenario, D-33 water exclusion).
+
+    The geometries are burned on the fine grid (``all_touched`` True for lines, False for polygons, whose interior is
+    burned) and dilated with an ellipse whose semi-axes in fine cells follow the strip's central latitude (a degree
+    of longitude is shorter by cos(lat)); at ``buffer_km = 0`` there is no dilation. Geometries outside a strip but
+    closer than the buffer to it are included by enlarging the query box. All layers are burned into one raster, so
+    overlaps are not double counted.
+    """
+    from scipy.ndimage import binary_dilation
+
+    out = np.zeros(grid.shape, dtype=np.float32)
+    trees = []
+    for geoms, touched in layers:
+        g = [x for x in geoms if x is not None and not x.is_empty]
+        if g:
+            trees.append((g, touched, STRtree(g)))
+    if not trees:
+        return out
+    fres = grid.res / factor
+    n_strips = math.ceil(grid.height / strip_rows)
+    pad_deg = max(buffer_km, 0.0) / KM_PER_DEG * 1.5
+    for k, (r0, r1) in enumerate(_strips(grid, strip_rows)):
+        lat_c = grid.north - (r0 + r1) / 2 * grid.res
+        cos = max(math.cos(math.radians(lat_c)), 0.05)
+        ry = buffer_km / (KM_PER_DEG * fres)
+        rx = buffer_km / (KM_PER_DEG * cos * fres)
+        pad_x = pad_deg / cos
+        q = box(grid.west - pad_x, grid.north - r1 * grid.res - pad_deg, grid.east + pad_x, grid.north - r0 * grid.res + pad_deg)
+        shapes_t, shapes_f = [], []
+        for g, touched, tree in trees:
+            idx = tree.query(q)
+            (shapes_t if touched else shapes_f).extend((g[i], 1) for i in idx)
+        if not shapes_t and not shapes_f:
+            continue
+        rows = r1 - r0
+        # pad the fine strip by the structuring element so geometries just outside the strip still count
+        py, px = int(math.ceil(ry)) + 1, int(math.ceil(rx)) + 1
+        ftf = from_origin(grid.west - px * fres, grid.north - r0 * grid.res + py * fres, fres, fres)
+        shape = (rows * factor + 2 * py, grid.width * factor + 2 * px)
+        fine = np.zeros(shape, dtype=np.uint8)
+        if shapes_f:
+            fine |= rasterize(shapes_f, out_shape=shape, transform=ftf, fill=0, dtype="uint8", all_touched=False)
+        if shapes_t:
+            fine |= rasterize(shapes_t, out_shape=shape, transform=ftf, fill=0, dtype="uint8", all_touched=True)
+        if buffer_km > 0:
+            fine = binary_dilation(fine, structure=_ellipse(ry, rx)).astype(np.uint8)
+        core = fine[py : py + rows * factor, px : px + grid.width * factor]
+        out[r0:r1] = core.reshape(rows, factor, grid.width, factor).sum(axis=(1, 3), dtype=np.float32) / (factor * factor)
+        if log and (k % 10 == 0 or k == n_strips - 1):
+            log(f"    fine {label}: strip {k + 1}/{n_strips}")
+    return out
+
+
 def line_buffer_fraction(
     lines: Sequence[BaseGeometry],
     grid: Grid,
@@ -108,41 +171,5 @@ def line_buffer_fraction(
     strip_rows: int = 100,
     log: Optional[Callable[[str], None]] = None,
 ) -> np.ndarray:
-    """Share of each coarse cell within ``buffer_km`` of any of ``lines`` (riparian setback).
-
-    The lines are burned on the fine grid and dilated with an ellipse whose semi-axes in fine cells follow the
-    strip's central latitude (a degree of longitude is shorter by cos(lat)). Lines outside a strip but closer
-    than the buffer to it are included by enlarging the query box.
-    """
-    from scipy.ndimage import binary_dilation
-
-    out = np.zeros(grid.shape, dtype=np.float32)
-    geoms = [g for g in lines if g is not None and not g.is_empty]
-    if not geoms:
-        return out
-    tree = STRtree(geoms)
-    fres = grid.res / factor
-    n_strips = math.ceil(grid.height / strip_rows)
-    pad_deg = buffer_km / KM_PER_DEG * 1.5
-    for k, (r0, r1) in enumerate(_strips(grid, strip_rows)):
-        lat_c = grid.north - (r0 + r1) / 2 * grid.res
-        cos = max(math.cos(math.radians(lat_c)), 0.05)
-        ry = buffer_km / (KM_PER_DEG * fres)
-        rx = buffer_km / (KM_PER_DEG * cos * fres)
-        pad_x = pad_deg / cos
-        q = box(grid.west - pad_x, grid.north - r1 * grid.res - pad_deg, grid.east + pad_x, grid.north - r0 * grid.res + pad_deg)
-        idx = tree.query(q)
-        if len(idx) == 0:
-            continue
-        rows = r1 - r0
-        # pad the fine strip by the structuring element so lines just outside the strip still count
-        py, px = int(math.ceil(ry)) + 1, int(math.ceil(rx)) + 1
-        ftf = from_origin(grid.west - px * fres, grid.north - r0 * grid.res + py * fres, fres, fres)
-        shape = (rows * factor + 2 * py, grid.width * factor + 2 * px)
-        fine = rasterize([(geoms[i], 1) for i in idx], out_shape=shape, transform=ftf, fill=0, dtype="uint8", all_touched=True)
-        fine = binary_dilation(fine, structure=_ellipse(ry, rx)).astype(np.uint8)
-        core = fine[py : py + rows * factor, px : px + grid.width * factor]
-        out[r0:r1] = core.reshape(rows, factor, grid.width, factor).sum(axis=(1, 3), dtype=np.float32) / (factor * factor)
-        if log and (k % 10 == 0 or k == n_strips - 1):
-            log(f"    fine setback: strip {k + 1}/{n_strips}")
-    return out
+    """Share of each coarse cell within ``buffer_km`` of any of ``lines`` (Command 8 riparian setback)."""
+    return buffered_fraction([(lines, True)], grid, buffer_km, factor, strip_rows, log, "setback")

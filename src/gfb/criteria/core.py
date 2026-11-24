@@ -1,5 +1,5 @@
-"""Pure functions of the criteria (Command 8): resource, land cover, protected areas, proximity, normalization,
-available fraction (D-28) and the weighted Spearman correlation.
+"""Pure functions of the criteria (Commands 8 and 8c): resource, usable land cover, protected share, normalization,
+available fraction (D-28, D-30) and the weighted Spearman correlation.
 """
 
 from __future__ import annotations
@@ -42,39 +42,30 @@ def wind_cf_by_class(speed_ms: np.ndarray, cf1: np.ndarray, cf2: np.ndarray, cf3
     return out, idx
 
 
-def landcover_score(fractions: np.ndarray, codes: Sequence[int], scores: Mapping[int, float]) -> np.ndarray:
-    """``sum(fraction x class score)`` (D-28). ``fractions`` has shape ``(n_classes, H, W)``."""
+def usable_fraction(fractions: np.ndarray, codes: Sequence[int], usable: Mapping[int, float]) -> np.ndarray:
+    """``f_landcover = sum(class fraction x usable fraction of the class)`` (D-30, D-32). ``fractions`` has shape
+    ``(n_classes, H, W)``; NaN where the land cover has no data."""
     out = np.zeros(fractions.shape[1:], dtype=np.float32)
     for i, c in enumerate(codes):
-        s = float(scores[c])
-        if s != 0.0:
-            out += np.nan_to_num(fractions[i], nan=0.0) * s
-    out[np.isnan(fractions[0])] = np.nan
-    return out
-
-
-def landcover_compatible_fraction(fractions: np.ndarray, codes: Sequence[int], scores: Mapping[int, float]) -> np.ndarray:
-    """Share of the cell in classes whose score is above 0 (``f_lc_compatible``)."""
-    out = np.zeros(fractions.shape[1:], dtype=np.float32)
-    for i, c in enumerate(codes):
-        if float(scores[c]) > 0.0:
-            out += np.nan_to_num(fractions[i], nan=0.0)
+        u = float(usable[c])
+        if u != 0.0:
+            out += np.nan_to_num(fractions[i], nan=0.0) * u
     out[np.isnan(fractions[0])] = np.nan
     return np.clip(out, 0.0, 1.0)
 
 
-def protected_score(group_fractions: Mapping[str, np.ndarray], group_scores: Mapping[str, float]) -> np.ndarray:
-    """Protected-areas criterion: ``1 - sum(f_group x (1 - score_group))``. Hard groups have score 0, the free
-    area has score 1. ``group_fractions`` maps a group name to its share of the cell."""
-    out = np.ones(next(iter(group_fractions.values())).shape, dtype=np.float32)
-    for g, f in group_fractions.items():
-        out -= f * (1.0 - float(group_scores[g]))
-    return np.clip(out, 0.0, 1.0)
-
-
-def proximity_score(dist_km: np.ndarray, max_km: float) -> np.ndarray:
-    """Linear decay ``max(0, 1 - d / d_max)`` (source A)."""
-    return np.clip(1.0 - dist_km / max_km, 0.0, 1.0).astype(np.float32)
+def protected_share(group_fractions: Mapping[str, np.ndarray], scenario: str) -> np.ndarray:
+    """Share of a cell excluded as protected area (D-31). ``central``: every designated polygon (the sum of the
+    group shares, which never overlap); ``permissive``: only the hard group (IUCN Ia, Ib, II). The ``restrictive``
+    scenario (all polygons plus a buffer) comes from a separate buffered raster, not from the group shares."""
+    if scenario == "permissive":
+        return np.clip(group_fractions["hard"], 0.0, 1.0).astype(np.float32)
+    if scenario == "central":
+        tot = np.zeros(next(iter(group_fractions.values())).shape, dtype=np.float32)
+        for f in group_fractions.values():
+            tot += f
+        return np.clip(tot, 0.0, 1.0)
+    raise ValueError(f"no group-share rule for scenario '{scenario}'")
 
 
 def normalize_p5_p95(raw: np.ndarray, weights: np.ndarray, domain: np.ndarray) -> Tuple[np.ndarray, Tuple[float, float]]:
@@ -91,10 +82,10 @@ def normalize_p5_p95(raw: np.ndarray, weights: np.ndarray, domain: np.ndarray) -
     return out, (lo, hi)
 
 
-def available_fraction(f_lc: np.ndarray, f_hard_iucn: np.ndarray, f_slope: np.ndarray, f_water: np.ndarray) -> np.ndarray:
-    """``f_avail = f_lc_compatible x (1 - f_IUCN_Ia/Ib/II) x f_slope<=limit x (1 - f_water)`` (D-28). NaN if any
-    factor is NaN."""
-    return (f_lc * (1.0 - f_hard_iucn) * f_slope * (1.0 - f_water)).astype(np.float32)
+def available_fraction(f_lc: np.ndarray, f_protected: np.ndarray, f_slope: np.ndarray, f_water: np.ndarray) -> np.ndarray:
+    """``f_avail = f_landcover x (1 - f_protected) x f_slope<=limit x (1 - f_water)`` (D-28, D-30, D-31, D-33).
+    NaN if any factor is NaN."""
+    return (f_lc * (1.0 - f_protected) * f_slope * (1.0 - f_water)).astype(np.float32)
 
 
 # ---------------------------------------------------------------------------------------------------------

@@ -1,0 +1,8 @@
+key,title,url,sha256,bytes,accessed_utc,license,status
+LOP12,"Lopez et al. 2012, NREL/TP-6A20-51946",https://www.osti.gov/servlets/purl/1219777,a64af75cd17ad3a477cc2fbe1eacc58a5c4b3076890a32ca30bbf932bd97cf3a,2863104,2026-11-24T00:01:39Z,"US government work, public domain",downloaded
+ONG13,"Ong et al. 2013, NREL/TP-6A20-56290",https://www.osti.gov/servlets/purl/1086349,a2bef57e12500f0daae841d4e84037f2a23d7811f3b551d4d910294febc00f8a,1608639,2026-11-24T00:01:51Z,"US government work, public domain",downloaded
+VDV21,"Van de Ven et al. 2021, Scientific Reports",https://www.nature.com/articles/s41598-021-82042-5.pdf,c2174332984050d448f9db23f64a041ed0cbda1bc2ff022417e0985cb878ca14,1374905,2026-11-24T00:01:55Z,"CC BY 4.0 (Scientific Reports, open access)",downloaded
+MIL18,"Miller and Keith 2018, Environmental Research Letters",https://doi.org/10.1088/1748-9326/aae102,,5515,2026-11-24T00:01:55Z,"CC BY 3.0 (ERL, open access)",FAILED (403 text/html; charset=UTF-8)
+KOR16,"Korfiati et al. 2016, IJSEPM",https://journals.aau.dk/index.php/sepm/article/download/1218/1159/4926,178db24d67edadba26407293b3aa1991b70142b227f19e0680422aba59e5f919,2962954,2026-11-24T00:02:03Z,open access (IJSEPM),downloaded
+HOO04T,"Hoogwijk 2004, PhD thesis, Utrecht",https://pbl.nl/downloads/thesismhoogwijkpdf,838dd911b501f70cbdd021b895693a6969fcac4ff6937f0028a8fa7c004e0fd8,2589260,2026-11-24T00:02:08Z,"thesis, public (PBL / Utrecht University)",downloaded
+ARX2410,"arXiv:2410.01684 (microgrid framework, solar slope exclusion)",https://arxiv.org/pdf/2410.01684,d2338ccc618b29c0bf077a45ed3bb1972ca29fe6db74d7f44a9c8c0c1f02a74a,12804125,2026-11-24T00:02:11Z,arXiv (see paper license),downloaded

@@ -81,9 +81,11 @@ def test_requirement_on_undefined_parameter_rejected(tmp_path):
 
 def test_repo_parameters_file_loads():
     params, reqs = load_parameters(REPO / "config" / "parameters.yaml")
-    # Command 8 parameters: all without a primary source (OQ-18), so the stage refuses to run outside draft mode
+    # Commands 8/8c parameters: some still OPEN (provisional central), some sourced (OK), some AUTHOR_ASSUMPTION
     assert params and set(reqs) == {"criteria"}
-    assert all(p.is_open and p.central is not None for p in params.values())
+    assert all(p.central is not None for p in params.values())
+    assert any(p.is_open for p in params.values()) and any(p.is_author_assumption for p in params.values())
+    assert all(p.low <= p.central <= p.high for p in params.values() if p.status != "OPEN")
     with pytest.raises(OpenParametersError):
         assert_stage_ready("criteria", params, reqs)
     assert_stage_ready("criteria", params, reqs, allow_open=True)
@@ -131,3 +133,18 @@ def test_open_parameter_may_carry_a_central_only_provisional_value():
         parse_parameters({"slope": {"status": "OPEN", "unit": "degree", "low": 5.0}})
     with pytest.raises(ParameterError):
         parse_parameters({"slope": {"status": "OPEN", "unit": "degree", "low": 20.0, "central": 12.0}})
+
+
+def test_author_assumption_tier_is_forbidden_with_a_source():
+    from pydantic import ValidationError
+
+    from gfb.core.schemas import Parameter
+
+    ok = Parameter(status="AUTHOR_ASSUMPTION", unit="dimensionless", low=0.5, central=0.8, high=0.9, notes="analogy")
+    assert ok.is_author_assumption and not ok.is_open
+    with pytest.raises(ValidationError):
+        Parameter(status="AUTHOR_ASSUMPTION", unit="dimensionless", low=0.5, central=0.8, high=0.9, notes="x", source_abnt="SOME SOURCE")
+    with pytest.raises(ValidationError):
+        Parameter(status="AUTHOR_ASSUMPTION", unit="dimensionless", low=0.5, central=0.8, high=0.9)       # notes required
+    with pytest.raises(ValidationError):
+        Parameter(status="AUTHOR_ASSUMPTION", unit="dimensionless", central=0.8, notes="x")               # needs the range

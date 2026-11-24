@@ -1,4 +1,4 @@
-"""Command 8 acceptance tests on the criteria rasters (run with ``pytest -m data``).
+"""Commands 8 and 8c acceptance tests on the criteria rasters (run with ``pytest -m data``).
 
 They read ``interim/<ISO>/criteria/<tech>`` and ``outputs/qc/criteria_*`` written by
 ``python -m gfb.criteria.run``; a missing country is skipped. The smoke test reruns the criteria stage of South
@@ -25,7 +25,7 @@ pytestmark = pytest.mark.data
 
 ISO = ["BRA", "RUS", "IND", "CHN", "ZAF"]
 TECHS = ["solar_pv", "wind_onshore"]
-RAW_LAYERS = ["resource_raw", "terrain", "landcover", "protected", "water", "grid_raw", "road_raw", "f_avail"]
+RAW_LAYERS = ["resource_raw", "terrain", "grid_raw", "road_raw", "f_avail"]
 
 
 @pytest.fixture(scope="module")
@@ -38,7 +38,7 @@ def S():
 
 def _cdir(S, iso, tech):
     d = S.data_dir("interim") / iso / "criteria" / tech
-    if not (d / "eligible.tif").is_file():
+    if not (d / "domain.tif").is_file():
         pytest.skip(f"{iso} {tech} criteria not built yet")
     return d
 
@@ -53,7 +53,7 @@ def _read(p):
 def test_no_nan_in_the_eligible_domain_and_masks_are_respected(S, iso, tech):
     d = _cdir(S, iso, tech)
     base = S.data_dir("interim") / iso
-    elig = _read(d / "eligible.tif").astype(bool)
+    elig = _read(d / "domain.tif").astype(bool)
     flags = _read(base / "scope_masks.tif")
     inside = _read(base / "country_mask.tif").astype(bool)
     assert not (elig & ~inside).any()
@@ -63,8 +63,8 @@ def test_no_nan_in_the_eligible_domain_and_masks_are_respected(S, iso, tech):
         assert np.isfinite(a[elig]).all(), (iso, tech, name)
         assert not np.isfinite(a[~elig]).any(), (iso, tech, name)         # nothing written outside the domain
     fa = _read(d / "f_avail.tif")[elig]
-    assert fa.min() >= CR.pv(load_parameters(REPO / "config" / "parameters.yaml")[0], "eligibility.f_min") - 1e-6 and fa.max() <= 1.0 + 1e-6
-    for name in ("terrain", "landcover", "protected", "water", "resource_norm", "grid_norm", "road_norm"):
+    assert fa.min() > 0.0 and fa.max() <= 1.0 + 1e-6                        # D-36: every pixel with f_avail > 0, no f_min
+    for name in ("terrain", "resource_norm", "grid_norm", "road_norm"):
         a = _read(d / f"{name}.tif")[elig]
         assert a.min() >= -1e-6 and a.max() <= 1.0 + 1e-6, (iso, tech, name)
 
@@ -80,8 +80,8 @@ def test_reports_gate_and_correlation_matrices(S, iso):
     for t in TECHS:
         x = r["techs"][t]
         assert all(c >= CR.GATE for c in x["coverage"].values()), x["coverage"]
-        assert 0 < x["eligible_km2"] <= x["domain_after_explicit_masks_km2"]
-        assert x["available_km2"] <= x["eligible_km2"] + 1e-6
+        assert 0 < x["available_km2"] <= x["domain_after_explicit_masks_km2"]
+        assert x["available_km2"] <= x["country_km2"]
         m = pd.read_csv(qc / f"criteria_correlation_{iso}_{t}.csv", index_col=0)
         assert list(m.columns) == CR.CORR_COLS
         v = m.values
@@ -104,12 +104,13 @@ def test_smoke_criteria_stage_runs_from_scratch(S, iso):
     if not (base / "land_cover_fractions.tif").is_file():
         pytest.skip(f"{iso} not harmonized")
     shutil.rmtree(base / "criteria", ignore_errors=True)
-    for n in ("terrain_score", "fslope_solar_pv", "fslope_wind_onshore", "wdpa_fractions", "lakes_fraction", "riparian_fraction",
-              "dist_road_km", "dist_grid_km"):
+    for n in ("terrain_solar_pv", "terrain_wind_onshore", "fslope_solar_pv", "fslope_wind_onshore", "wdpa_fractions",
+              "water_exclusion_0.5km", "dist_road_km", "dist_grid_km"):
         (base / f"{n}.tif").unlink(missing_ok=True)
     params, reqs = load_parameters(REPO / "config" / "parameters.yaml")
     assert_stage_ready("criteria", params, reqs, allow_open=True)
     r = CR.run_country(S, params, iso, force=True, maps=False, rng=RunRng(S.rng.root_seed))
     for t in TECHS:
-        assert r["techs"][t]["eligible_km2"] > 0
-        assert (base / "criteria" / t / "eligible.tif").is_file()
+        assert r["techs"][t]["available_km2"] > 0
+        assert (base / "criteria" / t / "domain.tif").is_file()
+

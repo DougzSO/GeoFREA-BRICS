@@ -247,7 +247,7 @@ primary-source entry yet and must not be cited in the manuscript until completed
   (`rng.root_seed: 20260623`) is an arbitrary fixed integer, not a tuned value.
 - **Source:** NumPy documentation, `numpy.random.SeedSequence` [ABNT pending].
 
-## D-18 Protected areas. APPROVED (author, 2026-11-23). Score mapping OPEN
+## D-18 Protected areas. APPROVED (author, 2026-11-23). SUPERSEDED by D-31 (graded scores removed)
 
 - **Statement:** IUCN categories Ia, Ib and II are hard exclusions. All other categories and
   "Not Reported" receive a graded score (Table S8). A protected area is never excluded by a score
@@ -289,7 +289,7 @@ primary-source entry yet and must not be cited in the manuscript until completed
     `docs/LIMITATIONS.md` (L-07). Closes OQ-12.
 - **Source:** none required (scope decision).
 
-## D-21 IEC class of the GWA capacity factor. APPROVED (author, 2026-11-23)
+## D-21 IEC class of the GWA capacity factor. APPROVED (author, 2026-11-23). CONFIRMED (author, 2026-11-23; closes OQ-21)
 
 - **Statement:** For each pixel the capacity factor is read from the IEC class (I, II or III)
   chosen by the local mean wind speed at 100 m, using the IEC 61400-1 reference annual mean speeds
@@ -309,6 +309,11 @@ primary-source entry yet and must not be cited in the manuscript until completed
   class-to-speed correspondence, stop and report before implementing (Command 9).**
 - **Source:** IEC 61400-1 (wind turbines, design requirements) [ABNT pending: ABNT NBR IEC
   61400-1 reference and edition]; Global Wind Atlas v3 documentation [ABNT pending].
+- **Confirmation (OQ-21 closed):** the class follows the mean wind speed at 100 m with `V_ave = 0.2 x V_ref` of the standard
+  (V_ref 50, 42.5 and 37.5 m/s give 10, 8.5 and 7.5 m/s). Standard: INTERNATIONAL ELECTROTECHNICAL COMMISSION. **IEC 61400-1**:
+  Wind energy generation systems - Part 1: Design requirements. 4. ed. Geneva: IEC, 2019. Turbines (V112, V126 and V136, 3.45 MW,
+  hub height 100 m): DAVIS et al. (2023), see `docs/PARAMETER_SOURCES.md`. The class does not consider extreme wind or turbulence
+  (the GASP class layers of LARSEN et al., 2022, are not used): LIMITATIONS L-15.
 
 ## D-22 WDPA India. APPROVED (author, 2026-11-23)
 
@@ -465,6 +470,63 @@ primary-source entry yet and must not be cited in the manuscript until completed
   the eligible share depend on an arbitrary score cut (OQ-20).
 - **Implementation:** pending (the first run with D-30 is after the parameters are settled; Command 8 outputs use D-28).
 - **Source:** none required (method).
+
+## D-31 Protected areas only as exclusion. APPROVED (author, 2026-11-23). Replaces D-18 and the graded scores
+- **Statement:** a protected area is never a weighted criterion. The share of a cell inside protected areas leaves
+  `f_avail`: `f_avail` carries the factor `(1 - f_prot)`. A categorical sensitivity factor has three levels:
+  **central** = every designated WDPA polygon; **permissive** = only IUCN Ia, Ib and II; **restrictive** = every WDPA
+  polygon plus a 2 km buffer (range 0-2 km of MCKENNA et al., Table 2). The `protected` criterion and the six scores
+  (`protected.score.*`) leave the TOPSIS and the configuration.
+- **Rationale:** the sources read treat protected areas as exclusion (McKenna Table 2: about 20 studies, buffers 0-2 km; IUCN
+  WCPA Technical Note 19). No source supports graded scores (OQ-02 closed by this decision).
+- **Source:** MCKENNA et al. (arXiv:2103.09781), Table 2; IUCN WCPA (2024), see `docs/PARAMETER_SOURCES.md`.
+
+## D-32 Land cover only through usable fractions. APPROVED (author, 2026-11-23)
+- **Statement:** land cover leaves the TOPSIS and enters only through the usable fractions of D-30. The 22 class scores
+  (`landcover.score.*`) are removed. This answers R2.5: no criterion is at once an exclusion and a weighted criterion.
+- **Source:** none required (method).
+
+## D-33 Water as an exclusion buffer. APPROVED (author, 2026-11-23)
+- **Statement:** water (HydroLAKES polygons and HydroRIVERS lines) is excluded within a buffer: `f_water` is the share of the
+  cell within the buffer distance of water, entering `f_avail` as `(1 - f_water)`. Range low / central / high = 0 / 0.5 / 1 km
+  (MCKENNA et al., Table 2: 0-1 km, about 12 studies). The central value is the midpoint of the reported range, a rule
+  declared for n < 3 (no distribution is available). The `water` criterion leaves the TOPSIS.
+- **Implementation note:** the buffer applies to lakes and to rivers alike (in Command 8 the lakes had no buffer); at 0 km
+  a river keeps the width of the fine pixel it crosses (0.001 degree). The union of lakes and rivers is burned in one pass,
+  so no overlap is double counted.
+- **Source:** MCKENNA et al. (arXiv:2103.09781), Table 2.
+
+## D-34 Grid and road distances as cost criteria. APPROVED (author, 2026-11-23)
+- **Statement:** the grid and road criteria are the raw great-circle distances (km, cap 100 km), cost criteria, rescaled by the
+  P5-P95 of the area-weighted distribution (weights `A x f_avail`, D-15, D-16). The caps of 5 and 20 km are removed.
+- **Source:** none required (method).
+
+## D-35 Terrain criterion. APPROVED (author, 2026-11-23)
+- **Statement:** terrain = `1 - slope / limit` per native DEM pixel, with the technology's exclusion limit (slope above it is
+  excluded through `f_slope<=limit`), clipped to [0, 1] and reduced to 0.01 degree by the area-weighted mean (D-26). TRI and the
+  0.6/0.4 weights are removed.
+- **Source:** none required (method); limits in `config/parameters.yaml`.
+
+## D-36 No minimum available fraction. APPROVED (author, 2026-11-23)
+- **Statement:** `f_min` is removed. Every pixel with `f_avail > 0` contributes `A(phi) x f_avail`; the TOPSIS statistics
+  and the weighted quantiles use `A x f_avail` as weights. The reported indicator is the available area (km2 and % of the country),
+  not an "eligible %". The no-data gate (D-24) is unchanged.
+- **Rationale:** the eligible share was unstable under the pair (forest usable fraction, `f_min`) (OQ-22); the available area is stable.
+
+## D-37 Power density basis. APPROVED (author, 2026-11-23). Closes OQ-22
+- **Statement:** `rho` is a density per project area; `f_avail` is the fraction of land that can host projects (definition of
+  HOOGWIJK et al., 2004). Capacity = `A(phi) x f_avail x rho`, with no double counting. Onshore wind 3 / 4 / 5 MW/km2 stays PROPOSED.
+- **Source:** HOOGWIJK et al. (2004); DENHOLM et al. (2009); EUREK et al. (2017).
+
+## Final TOPSIS criteria (Command 8c)
+Four criteria: **resource, terrain, grid, road**. Exclusions (land cover through usable fractions, protected areas, water, slope)
+act through `f_avail`.
+
+## Parameter tier AUTHOR_ASSUMPTION
+A parameter without a source after Command 8c gets a declared wide range, enters the sensitivity analysis mandatorily and is
+listed in LIMITATIONS. The tier is forbidden for a parameter that has a source (enforced in `gfb.core.schemas.Parameter`).
+Wind usable fractions without a source: wetland (c90) and mangrove (c95) = 0 (conservative); moss and lichen (c100) = 0.8 by
+analogy with the tundra of Hoogwijk, range 0.5-0.9.
 
 ---
 

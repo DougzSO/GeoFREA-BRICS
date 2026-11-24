@@ -23,20 +23,21 @@ def test_solar_cf_is_pvout_over_24():
     assert C.solar_cf(np.array([4.8, 6.0], dtype=np.float32)).tolist() == pytest.approx([0.2, 0.25])
 
 
-def test_landcover_score_and_compatible_fraction():
+def test_usable_fraction_replaces_the_class_score():
     codes = (10, 40, 60)
     frac = np.array([[[0.5]], [[0.3]], [[0.2]]], dtype=np.float32)
-    scores = {10: 0.0, 40: 0.2, 60: 1.0}
-    assert C.landcover_score(frac, codes, scores)[0, 0] == pytest.approx(0.3 * 0.2 + 0.2 * 1.0)
-    assert C.landcover_compatible_fraction(frac, codes, scores)[0, 0] == pytest.approx(0.5)
+    u = {10: 0.1, 40: 0.7, 60: 1.0}
+    assert C.usable_fraction(frac, codes, u)[0, 0] == pytest.approx(0.5 * 0.1 + 0.3 * 0.7 + 0.2 * 1.0)
     frac[0, 0, 0] = np.nan
-    assert np.isnan(C.landcover_score(frac, codes, scores)[0, 0])
+    assert np.isnan(C.usable_fraction(frac, codes, u)[0, 0])
 
 
-def test_protected_score_and_available_fraction():
-    g = {"hard": np.array([0.2], np.float32), "iucn_iv": np.array([0.5], np.float32)}
-    s = C.protected_score(g, {"hard": 0.0, "iucn_iv": 0.3})
-    assert s[0] == pytest.approx(1 - 0.2 * 1.0 - 0.5 * 0.7)
+def test_protected_share_scenarios_and_available_fraction():
+    g = {"hard": np.array([0.2], np.float32), "iucn_iv": np.array([0.5], np.float32), "not_reported": np.array([0.1], np.float32)}
+    assert C.protected_share(g, "central")[0] == pytest.approx(0.8)          # every designated polygon (D-31)
+    assert C.protected_share(g, "permissive")[0] == pytest.approx(0.2)       # only Ia, Ib, II
+    with pytest.raises(ValueError):
+        C.protected_share(g, "restrictive")                                   # comes from the buffered raster
     fa = C.available_fraction(np.array([0.8]), np.array([0.25]), np.array([0.5]), np.array([0.1]))
     assert fa[0] == pytest.approx(0.8 * 0.75 * 0.5 * 0.9)
 
@@ -110,14 +111,25 @@ def test_distance_to_nearest_line_cell():
     assert np.isnan(proximity.distance_to_presence_km(presence, grid, targets & False, 5.0)).all()
 
 
-def test_tri_is_zero_on_flat_ground_and_uses_valid_neighbors():
-    flat = np.full((6, 6), 100.0, dtype=np.float32)
-    assert np.nanmax(CT.tri_riley(flat)) == 0.0
-    z = flat.copy(); z[3, 3] = 110.0
-    t = CT.tri_riley(z)
-    assert t[3, 3] == pytest.approx(np.sqrt(8 * 100.0))       # all 8 neighbors 10 below
-    z[2, 2] = np.nan
-    assert np.isfinite(CT.tri_riley(z)[3, 3])                 # a NaN neighbor does not remove the cell
+def test_terrain_score_is_one_minus_slope_over_the_exclusion_limit():
+    sl = np.array([0.0, 5.0, 10.0, 25.0, np.nan], dtype=np.float32)
+    out = CT.terrain_score(sl, 10.0)
+    assert out[:4].tolist() == pytest.approx([1.0, 0.5, 0.0, 0.0]) and np.isnan(out[4])      # D-35, clipped
+
+
+def test_buffered_fraction_dilates_lines_and_polygons_and_unions_layers():
+    from shapely.geometry import LineString
+
+    grid = Grid(30.0, 0.30, 0.01, 30, 30)
+    line = LineString([(30.15, 0.0), (30.15, 0.3)])
+    f0 = fine.buffered_fraction([([line], True)], grid, 0.0, factor=10)
+    f1 = fine.buffered_fraction([([line], True)], grid, 2.2239, factor=10)       # 0.02 degree each side
+    assert 0 < f0.sum() < f1.sum()
+    assert f1[10, 15] == pytest.approx(1.0) and f1[10, 5] == 0.0
+    poly = box(30.00, 0.00, 30.05, 0.30)
+    both = fine.buffered_fraction([([poly], False), ([line], True)], grid, 0.0, factor=10)
+    only_poly = fine.buffered_fraction([([poly], False)], grid, 0.0, factor=10)
+    assert both[10, 2] == pytest.approx(only_poly[10, 2]) and both.sum() > only_poly.sum()
 
 
 def test_polygonal_repairs_bowties_and_drops_non_polygons():

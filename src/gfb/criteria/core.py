@@ -88,6 +88,19 @@ def available_fraction(f_lc: np.ndarray, f_protected: np.ndarray, f_slope: np.nd
     return (f_lc * (1.0 - f_protected) * f_slope * (1.0 - f_water)).astype(np.float32)
 
 
+def technical_capacity_gw(available_km2: float, rho_mw_km2: float, technology: str, usable_params: Mapping[str, object], final: bool = False) -> float:
+    """Technical capacity ``Cap = A x f_avail x rho`` in GW from the available area (D-30, D-37, D-38).
+
+    In final mode solar capacity is refused while any usable fraction of the technology is still OPEN (no source,
+    Command 8d, D-38): a draft number must never reach a report.
+    """
+    if final:
+        open_ = sorted(k for k, p in usable_params.items() if getattr(p, "status", "OK") == "OPEN")
+        if open_:
+            raise ValueError(f"capacity of {technology} is blocked in final mode: usable fractions still OPEN: {', '.join(open_)}")
+    return float(available_km2) * float(rho_mw_km2) / 1000.0
+
+
 # ---------------------------------------------------------------------------------------------------------
 # Weighted Spearman correlation on an area-weighted stratified sample
 # ---------------------------------------------------------------------------------------------------------

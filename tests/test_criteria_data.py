@@ -105,7 +105,7 @@ def test_smoke_criteria_stage_runs_from_scratch(S, iso):
         pytest.skip(f"{iso} not harmonized")
     shutil.rmtree(base / "criteria", ignore_errors=True)
     for n in ("terrain_solar_pv", "terrain_wind_onshore", "fslope_solar_pv", "fslope_wind_onshore", "wdpa_fractions",
-              "water_exclusion_0.5km", "dist_road_km", "dist_grid_km"):
+              "water_exclusion_lakes_0.5km", "dist_road_km", "dist_grid_km"):
         (base / f"{n}.tif").unlink(missing_ok=True)
     params, reqs = load_parameters(REPO / "config" / "parameters.yaml")
     assert_stage_ready("criteria", params, reqs, allow_open=True)

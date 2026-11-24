@@ -148,3 +148,16 @@ def test_author_assumption_tier_is_forbidden_with_a_source():
         Parameter(status="AUTHOR_ASSUMPTION", unit="dimensionless", low=0.5, central=0.8, high=0.9)       # notes required
     with pytest.raises(ValidationError):
         Parameter(status="AUTHOR_ASSUMPTION", unit="dimensionless", central=0.8, notes="x")               # needs the range
+
+
+def test_structural_tier():
+    from pydantic import ValidationError
+
+    from gfb.core.schemas import Parameter
+
+    ok = Parameter(status="STRUCTURAL", unit="dimensionless", low=0.0, central=0.0, high=0.0, source_abnt="LOPEZ 2012")
+    assert not ok.is_open
+    with pytest.raises(ValidationError):
+        Parameter(status="STRUCTURAL", unit="dimensionless", low=0.0, central=0.0, high=0.0)            # source required
+    with pytest.raises(ValidationError):
+        Parameter(status="STRUCTURAL", unit="dimensionless", low=0.0, central=0.3, high=0.5, source_abnt="x")

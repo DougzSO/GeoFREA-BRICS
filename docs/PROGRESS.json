@@ -14,6 +14,7 @@
     "C8": {"title": "Criteria and correlation matrix", "status": "DONE"},
     "C8b": {"title": "Parameter source compilation (no decisions)", "status": "DONE"},
     "C8c": {"title": "Literature reading and source closure; D-31..D-37", "status": "PARCIAL"},
+    "C8d": {"title": "Paywalled PDFs and parameter closure; D-38", "status": "DONE"},
     "C9": {"title": "Pairwise AHP, TOPSIS", "status": "PENDING"},
     "C10": {"title": "Weight uncertainty, probabilistic suitability", "status": "PENDING"},
     "C11": {"title": "Potential levels and sanity tests", "status": "PENDING"},

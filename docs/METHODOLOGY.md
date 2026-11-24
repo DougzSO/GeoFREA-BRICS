@@ -486,14 +486,16 @@ primary-source entry yet and must not be cited in the manuscript until completed
   (`landcover.score.*`) are removed. This answers R2.5: no criterion is at once an exclusion and a weighted criterion.
 - **Source:** none required (method).
 
-## D-33 Water as an exclusion buffer. APPROVED (author, 2026-11-23)
-- **Statement:** water (HydroLAKES polygons and HydroRIVERS lines) is excluded within a buffer: `f_water` is the share of the
-  cell within the buffer distance of water, entering `f_avail` as `(1 - f_water)`. Range low / central / high = 0 / 0.5 / 1 km
+## D-33 Water as an exclusion buffer. APPROVED (author, 2026-11-23). CORRECTED (author, 2026-11-23, Command 8d)
+- **Statement:** water **bodies** (HydroLAKES polygons) are excluded within a buffer: `f_water` is the share of the cell within the
+  buffer distance of a lake, entering `f_avail` as `(1 - f_water)`. Range low / central / high = 0 / 0.5 / 1 km
   (MCKENNA et al., Table 2: 0-1 km, about 12 studies). The central value is the midpoint of the reported range, a rule
   declared for n < 3 (no distribution is available). The `water` criterion leaves the TOPSIS.
-- **Implementation note:** the buffer applies to lakes and to rivers alike (in Command 8 the lakes had no buffer); at 0 km
-  a river keeps the width of the fine pixel it crosses (0.001 degree). The union of lakes and rivers is burned in one pass,
-  so no overlap is double counted.
+- **Correction:** rivers (HydroRIVERS) are **not** buffered and HydroRIVERS is no longer an exclusion layer. Wide channels are already
+  excluded by the WorldCover water class (c80). Reason: buffering every reach of HydroRIVERS (every river above 0.1 m3/s) created an
+  artificial exclusion (ZAF solar available area 81% to 48% of the country with a 1 km buffer). See L-14.
+- **Implementation note:** at 0 km a lake keeps the width of the fine pixel it crosses (0.001 degree). The buffer file is
+  `water_exclusion_lakes_<km>km.tif`.
 - **Source:** MCKENNA et al. (arXiv:2103.09781), Table 2.
 
 ## D-34 Grid and road distances as cost criteria. APPROVED (author, 2026-11-23)
@@ -517,6 +519,20 @@ primary-source entry yet and must not be cited in the manuscript until completed
 - **Statement:** `rho` is a density per project area; `f_avail` is the fraction of land that can host projects (definition of
   HOOGWIJK et al., 2004). Capacity = `A(phi) x f_avail x rho`, with no double counting. Onshore wind 3 / 4 / 5 MW/km2 stays PROPOSED.
 - **Source:** HOOGWIJK et al. (2004); DENHOLM et al. (2009); EUREK et al. (2017).
+
+## D-38 Usable fraction of a class. APPROVED (author, 2026-11-23). Closes OQ-23
+- **Statement:** the usable fraction of a land-cover class is the share of the class area that can host projects once competing uses
+  are considered (definition of HOOGWIJK et al., 2004), **the same definition for solar and wind**. The exclusion-only basis (LOPEZ et al., 2012:
+  compatible class = 1) is reported in the SM only as a **reference ceiling**. The share expected to be built (KORFIATI et al., 2016) is a
+  different concept and is not used.
+- **Order-of-magnitude reference (checked in the table, Command 8d):** LOPEZ et al. (2012), Table ES-1: U.S. technical potential of rural utility-scale PV = 153,000 GW (280,600 TWh/year), urban utility-scale PV = 1,200 GW, onshore wind = 11,000 GW (32,700 TWh/year). The exclusion-only ceiling for one large country is therefore of the order of 100 TW for solar and 10 TW for wind.
+- **Safeguard:** while the solar usable fractions have no source accepted by the author (Command 8d: two sources, tier PARTIAL), the capacity of solar is **blocked
+  for reports**: `technical_capacity_gw(..., final=True)` raises an error if any usable fraction of the technology is still OPEN.
+- **Source:** HOOGWIJK et al. (2004); LOPEZ et al. (2012); DENG et al. (2015); DUPONT et al. (2020).
+
+## Parameter tier STRUCTURAL (Command 8d)
+- A parameter that a source states as an exclusion rule (0 or 1, `low == central == high`, with a source) has status `STRUCTURAL`. It is not an estimated quantity, so the
+  rule against single-valued parameters does not apply. Used for the usable fraction of excluded classes (OQ-24: wind wetland c90 = 0, LOPEZ et al., 2012).
 
 ## Final TOPSIS criteria (Command 8c)
 Four criteria: **resource, terrain, grid, road**. Exclusions (land cover through usable fractions, protected areas, water, slope)

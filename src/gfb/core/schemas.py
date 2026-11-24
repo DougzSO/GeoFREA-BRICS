@@ -24,11 +24,12 @@ class Parameter(BaseModel):
     ``status == "AUTHOR_ASSUMPTION"`` is a parameter without a source but with a declared range (never with a source).
     ``status == "OPEN"`` marks a parameter without a primary source; values may be absent or
     provisional (``central`` at least; provisional values are only usable in draft mode, Command 9).
+    ``status == "STRUCTURAL"`` is an exclusion rule stated by a source (0 or 1, low == central == high).
     """
 
     model_config = ConfigDict(extra="forbid")
 
-    status: Literal["OK", "OPEN", "AUTHOR_ASSUMPTION"] = "OK"
+    status: Literal["OK", "OPEN", "AUTHOR_ASSUMPTION", "STRUCTURAL"] = "OK"
     low: Optional[float] = None
     central: Optional[float] = None
     high: Optional[float] = None
@@ -61,6 +62,14 @@ class Parameter(BaseModel):
                 )
             if not (self.source_abnt and self.source_abnt.strip()):
                 raise ValueError("status OK requires source_abnt (otherwise mark it OPEN)")
+        elif self.status == "STRUCTURAL":
+            # A structural zero (or one) that a source states as an exclusion rule, not an estimated quantity (OQ-24).
+            if any(v is None for v in vals) or not (self.low == self.central == self.high):
+                raise ValueError("STRUCTURAL requires low == central == high")
+            if self.central not in (0.0, 1.0):
+                raise ValueError("STRUCTURAL is only for exclusion rules (0 or 1)")
+            if not (self.source_abnt and self.source_abnt.strip()):
+                raise ValueError("STRUCTURAL requires source_abnt")
         elif self.status == "AUTHOR_ASSUMPTION":
             # Tier of Command 8c: no primary source, a declared wide range, mandatory in the sensitivity analysis.
             # Forbidden for a parameter that has a source.

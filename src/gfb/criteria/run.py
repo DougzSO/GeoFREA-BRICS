@@ -193,16 +193,19 @@ def water_buffer_km(params, level: str) -> float:
 
 
 def stage_water(ctx: Ctx, params, force: bool) -> None:
-    """Share of the cell within the exclusion buffer of lakes and rivers, lakes and rivers burned together (D-33)."""
+    """Share of the cell within the exclusion buffer of water bodies (HydroLAKES only; D-33 as corrected in Command 8d).
+
+    Rivers are not buffered: wide channels are already excluded by the WorldCover water class, and buffering every
+    HydroRIVERS reach produced an artificial exclusion (ZAF solar 81% -> 48% with 1 km).
+    """
     km = water_buffer_km(params, ctx.water)
-    out = ctx.path(f"water_exclusion_{km:g}km.tif")
+    out = ctx.path(f"water_exclusion_lakes_{km:g}km.tif")
     if not force and out.is_file():
         return
-    _say(f"-- {ctx.iso} water exclusion buffer {km:g} km (lakes and rivers)")
+    _say(f"-- {ctx.iso} water exclusion buffer {km:g} km (lakes only)")
     lakes = vectors.load_lakes(ctx.settings, ctx.iso, ctx.convention)
-    rivers = vectors.load_rivers(ctx.settings, ctx.iso, ctx.convention)
-    _say(f"   {len(lakes)} lakes, {len(rivers)} river segments")
-    f = fine.buffered_fraction([(lakes, False), (rivers, True)], ctx.grid, km, FINE_FACTOR, log=_say, label="water buffer")
+    _say(f"   {len(lakes)} lakes")
+    f = fine.buffered_fraction([(lakes, False)], ctx.grid, km, FINE_FACTOR, log=_say, label="water buffer")
     _write_like(out, ctx.grid, f, nodata=None)
 
 
@@ -244,7 +247,7 @@ def criteria_pass(ctx: Ctx, params, log=_say) -> Dict[str, object]:
              "cf1": "wind_cf_iec1.tif", "cf2": "wind_cf_iec2.tif", "cf3": "wind_cf_iec3.tif",
              "terrain_solar_pv": f"terrain_solar_pv{ctx.tag}.tif", "terrain_wind_onshore": f"terrain_wind_onshore{ctx.tag}.tif",
              "fs_solar_pv": f"fslope_solar_pv{ctx.tag}.tif", "fs_wind_onshore": f"fslope_wind_onshore{ctx.tag}.tif", "lc": "land_cover_fractions.tif",
-             "prot": prot_file, "water": f"water_exclusion_{wkm:g}km.tif", "droad": "dist_road_km.tif", "dgrid": "dist_grid_km.tif"}
+             "prot": prot_file, "water": f"water_exclusion_lakes_{wkm:g}km.tif", "droad": "dist_road_km.tif", "dgrid": "dist_grid_km.tif"}
     srcs = {n: rasterio.open(ctx.path(f)) for n, f in names.items()}
     outs: Dict[Tuple[str, str], rasterio.DatasetReader] = {}
     prof = dict(driver="GTiff", height=H_, width=W_, count=1, crs="EPSG:4326", transform=grid.transform, compress="deflate",

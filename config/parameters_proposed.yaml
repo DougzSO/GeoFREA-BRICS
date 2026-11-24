@@ -1,24 +1,24 @@
-# Proposed parameter values (Commands 8b and 8c). NOT ACTIVE: no stage reads this file. The author decides each entry.
+# Proposed parameter values (Commands 8b, 8c and 8d). NOT ACTIVE: no stage reads this file. The author decides each entry.
 # Rule: low/central/high = min/median/max of independent sources read in full text. null = not derivable.
 # tier: PROPOSED, PARTIAL, STRUCTURAL, AUTHOR_ASSUMPTION, REMOVED (removed by the decision in `removed`).
 
 proposed:
   terrain.slope_exclusion_limit_deg.solar_pv:
-    low: 1.7
-    central: 2.6
-    high: 10
+    low: 1.72
+    central: 6.43
+    high: 16.7
+    unit: "degree"
+    n_sources: 6
+    tier: PROPOSED
+    sources: "LOP12; KOR16; ARX2410; OWU25; DEN15; DUP20"
+  terrain.slope_exclusion_limit_deg.wind_onshore:
+    low: 8.5
+    central: 13.15
+    high: 19
     unit: "degree"
     n_sources: 4
     tier: PROPOSED
-    sources: "LOP12; KOR16; ARX2410; OWU25"
-  terrain.slope_exclusion_limit_deg.wind_onshore:
-    low: 8.5
-    central: 11.3
-    high: 19
-    unit: "degree"
-    n_sources: 3
-    tier: PROPOSED
-    sources: "RYB18; LOP12; EUR17; OWU25"
+    sources: "RYB18; LOP12; EUR17; OWU25; DEN15"
   water.exclusion_buffer_km:
     low: 0
     central: 0.5
@@ -36,69 +36,69 @@ proposed:
     tier: PARTIAL
     sources: "MCK22"
   landcover.usable.wind_onshore.c10:
-    low: 0
-    central: 0.3
+    low: 0.01
+    central: 0.1
+    high: 0.5
+    unit: "-"
+    n_sources: 3
+    tier: PROPOSED
+    sources: "HOO04; LOP12; DEN15"
+  landcover.usable.wind_onshore.c20:
+    low: 0.06
+    central: 0.28
     high: 0.5
     unit: "-"
     n_sources: 2
     tier: PARTIAL
-    sources: "HOO04; EUR17; LOP12"
-  landcover.usable.wind_onshore.c20:
-    low: 0.375
-    central: 0.5
-    high: 0.625
-    unit: "-"
-    n_sources: 1
-    tier: PARTIAL
-    sources: "HOO04; HOO04T"
+    sources: "HOO04; DEN15"
   landcover.usable.wind_onshore.c30:
-    low: 0.1
-    central: 0.8
-    high: 0.9
+    low: 0.06
+    central: 0.43
+    high: 0.8
     unit: "-"
-    n_sources: 1
+    n_sources: 2
     tier: PARTIAL
-    sources: "HOO04; HOO04T"
+    sources: "HOO04; DEN15"
   landcover.usable.wind_onshore.c40:
-    low: 0
-    central: 0.7
+    low: 0.06
+    central: 0.38
     high: 0.7
     unit: "-"
-    n_sources: 1
+    n_sources: 2
     tier: PARTIAL
-    sources: "HOO04; EUR17"
+    sources: "HOO04; DEN15"
   landcover.usable.wind_onshore.c50:
     low: 0
     central: 0
     high: 0
     unit: "-"
-    n_sources: 2
+    n_sources: 3
     tier: STRUCTURAL
-    sources: "EUR17; LOP12"
+    sources: "EUR17; LOP12; DEN15"
   landcover.usable.wind_onshore.c60:
-    low: 0.9
-    central: 0.95
-    high: 1
+    low: 0.06
+    central: 0.505
+    high: 0.95
     unit: "-"
-    n_sources: 1
+    n_sources: 2
     tier: PARTIAL
-    sources: "HOO04"
+    sources: "HOO04; DEN15"
   landcover.usable.wind_onshore.c70:
     low: 0
     central: 0
     high: 0
     unit: "-"
-    n_sources: 1
+    n_sources: 2
     tier: STRUCTURAL
-    sources: "EUR17"
+    sources: "EUR17; DEN15"
   landcover.usable.wind_onshore.c80:
     low: 0
     central: 0
     high: 0
     unit: "-"
-    n_sources: 2
+    n_sources: 3
     tier: STRUCTURAL
-    sources: "EUR17; LOP12"
+    sources: "EUR17; LOP12; DEN15"
   landcover.usable.wind_onshore.c90:
     low: 0
     central: 0
@@ -128,41 +128,33 @@ proposed:
     central: 0
     high: 0
     unit: "-"
-    n_sources: 1
+    n_sources: 2
     tier: STRUCTURAL
-    sources: "KOR16"
+    sources: "DEN15; DUP20"
   landcover.usable.solar_pv.c20:
     low: 0.01
-    central: null
-    high: 1
+    central: 0.055
+    high: 0.1
     unit: "-"
     n_sources: 2
     tier: PARTIAL
-    sources: "KOR16; LOP12; RUI19"
+    sources: "DEN15; DUP20"
   landcover.usable.solar_pv.c30:
     low: 0.01
-    central: null
-    high: 1
+    central: 0.055
+    high: 0.1
     unit: "-"
     n_sources: 2
     tier: PARTIAL
-    sources: "KOR16; LOP12; RUI19"
+    sources: "DEN15; DUP20"
   landcover.usable.solar_pv.c40:
-    low: 0.01
-    central: null
-    high: 1
+    low: 0.005
+    central: 0.0525
+    high: 0.1
     unit: "-"
     n_sources: 2
     tier: PARTIAL
-    sources: "KOR16; LOP12; RUI19"
-  landcover.usable.solar_pv.c60:
-    low: 0.05
-    central: null
-    high: 1
-    unit: "-"
-    n_sources: 2
-    tier: PARTIAL
-    sources: "KOR16; LOP12; RUI19"
+    sources: "DEN15; DUP20"
   landcover.usable.solar_pv.c50:
     low: 0
     central: 0
@@ -170,23 +162,31 @@ proposed:
     unit: "-"
     n_sources: 3
     tier: STRUCTURAL
-    sources: "KOR16; LOP12"
-  landcover.usable.solar_pv.c70:
-    low: 0
-    central: 0
-    high: 0.2
+    sources: "DEN15; DUP20; LOP12"
+  landcover.usable.solar_pv.c60:
+    low: 0.03
+    central: 0.065
+    high: 0.1
     unit: "-"
-    n_sources: 0
-    tier: AUTHOR_ASSUMPTION
-    sources: ""
-  landcover.usable.solar_pv.c80:
+    n_sources: 2
+    tier: PARTIAL
+    sources: "DEN15; DUP20"
+  landcover.usable.solar_pv.c70:
     low: 0
     central: 0
     high: 0
     unit: "-"
     n_sources: 1
     tier: STRUCTURAL
-    sources: "LOP12"
+    sources: "DEN15"
+  landcover.usable.solar_pv.c80:
+    low: 0
+    central: 0
+    high: 0
+    unit: "-"
+    n_sources: 3
+    tier: STRUCTURAL
+    sources: "DEN15; DUP20; LOP12"
   landcover.usable.solar_pv.c90:
     low: 0
     central: 0
@@ -212,13 +212,13 @@ proposed:
     tier: AUTHOR_ASSUMPTION
     sources: ""
   power_density.wind_onshore:
-    low: 3
-    central: 4
+    low: 2.8
+    central: 3.5
     high: 5
     unit: "MW/km2"
-    n_sources: 3
+    n_sources: 4
     tier: PROPOSED
-    sources: "DEN09; HOO04; EUR17; LOP12; RUI19"
+    sources: "MIL18; DEN09; HOO04; EUR17; LOP12; RUI19"
   power_density.solar_pv:
     low: 36.1
     central: 48
@@ -228,69 +228,69 @@ proposed:
     tier: PROPOSED
     sources: "ONG13; LOP12; BOL22"
   ahp.solar_pv.weight.resource:
-    low: 0.4544
-    central: 0.5221
+    low: 0.3313
+    central: 0.5073
     high: 0.5805
     unit: "-"
-    n_sources: 2
-    tier: PARTIAL
-    sources: "ALQ26; SYR26; EGY26; FRA22 (snippet)"
+    n_sources: 4
+    tier: PROPOSED
+    sources: "ALQ26; SYR26; ALG17; SLZ13"
   ahp.solar_pv.weight.terrain:
-    low: 0.1737
-    central: 0.2119
-    high: 0.2561
+    low: 0.156
+    central: 0.226
+    high: 0.2646
     unit: "-"
-    n_sources: 2
-    tier: PARTIAL
-    sources: "ALQ26; SYR26; EGY26; FRA22 (snippet)"
+    n_sources: 4
+    tier: PROPOSED
+    sources: "ALQ26; SYR26; ALG17; SLZ13"
   ahp.solar_pv.weight.grid:
-    low: 0.1737
-    central: 0.1761
-    high: 0.1789
+    low: 0.138
+    central: 0.181
+    high: 0.453
     unit: "-"
-    n_sources: 2
-    tier: PARTIAL
-    sources: "ALQ26; SYR26; EGY26; FRA22 (snippet)"
+    n_sources: 4
+    tier: PROPOSED
+    sources: "ALQ26; SYR26; ALG17; SLZ13"
   ahp.solar_pv.weight.road:
-    low: 0.072
-    central: 0.0898
+    low: 0.0597
+    central: 0.0856
     high: 0.1105
     unit: "-"
-    n_sources: 2
-    tier: PARTIAL
-    sources: "ALQ26; SYR26; EGY26; FRA22 (snippet)"
+    n_sources: 4
+    tier: PROPOSED
+    sources: "ALQ26; SYR26; ALG17; SLZ13"
   ahp.wind_onshore.weight.resource:
     low: 0.3823
-    central: 0.4574
-    high: 0.5507
+    central: 0.4135
+    high: 0.4679
     unit: "-"
     n_sources: 3
     tier: PROPOSED
-    sources: "ALQ26; SYR26; EGY26; FRA22 (snippet)"
+    sources: "ALQ26; EGY26; LAT15; PAN16"
   ahp.wind_onshore.weight.terrain:
-    low: 0.0725
-    central: 0.153
+    low: 0.1599
+    central: 0.1811
     high: 0.241
     unit: "-"
-    n_sources: 3
+    n_sources: 4
     tier: PROPOSED
-    sources: "ALQ26; SYR26; EGY26; FRA22 (snippet)"
+    sources: "ALQ26; EGY26; LAT15; PAN16"
   ahp.wind_onshore.weight.grid:
-    low: 0.1884
-    central: 0.1997
+    low: 0.2008
+    central: 0.2242
     high: 0.2289
     unit: "-"
-    n_sources: 3
-    tier: PROPOSED
-    sources: "ALQ26; SYR26; EGY26; FRA22 (snippet)"
+    n_sources: 2
+    tier: PARTIAL
+    sources: "ALQ26; EGY26; LAT15; PAN16"
   ahp.wind_onshore.weight.road:
     low: 0.0904
-    central: 0.1898
+    central: 0.1811
     high: 0.2289
     unit: "-"
-    n_sources: 3
+    n_sources: 4
     tier: PROPOSED
-    sources: "ALQ26; SYR26; EGY26; FRA22 (snippet)"
+    sources: "ALQ26; EGY26; LAT15; PAN16"
   terrain.slope_score_limit_deg:
     low: null
     central: null

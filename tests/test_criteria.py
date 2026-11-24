@@ -143,3 +143,14 @@ def test_polygonal_repairs_bowties_and_drops_non_polygons():
     assert polygonal(Point(0, 0)) is None
     ok = box(0, 0, 1, 1)
     assert polygonal(ok).equals(ok)
+
+
+def test_capacity_blocked_in_final_mode_with_open_fractions():
+    from gfb.core.schemas import Parameter
+
+    openp = {"c20": Parameter(status="OPEN", unit="dimensionless", central=1.0)}
+    assert C.technical_capacity_gw(1000.0, 48.0, "solar_pv", openp, final=False) == pytest.approx(48.0)
+    with pytest.raises(ValueError):
+        C.technical_capacity_gw(1000.0, 48.0, "solar_pv", openp, final=True)
+    okp = {"c20": Parameter(unit="dimensionless", low=0.1, central=0.2, high=0.3, source_abnt="S")}
+    assert C.technical_capacity_gw(1000.0, 48.0, "solar_pv", okp, final=True) == pytest.approx(48.0)

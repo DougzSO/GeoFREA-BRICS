@@ -79,15 +79,15 @@ Capture-rate scenarios 1.00, 0.85, 0.70 of the benchmark price, anchored in HIR1
 | ZAF | coal | 60.0 | 96.5 | 134.1 | AUTHOR_ASSUMPTION | proxy: set of BRA, CHN, IND values |
 | ZAF | gas | 59.2 | 94.3 | 108.3 | AUTHOR_ASSUMPTION | proxy: set of BRA, CHN, IND values |
 
-### Fuel prices (2024 USD; every source, scenario and year point enters min / median / max)
+### Fuel prices (D-47: domestic price as the central where the source was read in full text; import-priced reference otherwise; 2024 USD or the price year of the source)
 
-| Country | Coal USD/t (6,000 kcal/kg) | Gas USD/MBtu | Tier |
-|---|---|---|---|
-| BRA | 41.0 / 56.0 / 63.7 | 2.2 / 3.9 / 4.5 | PARTIAL |
-| RUS | 78.0 / 92.8 / 112.0 | 6.5 / 9.5 / 10.3 | PARTIAL |
-| IND | 100.0 / 107.8 / 151.0 | 8.4 / 11.8 / 13.5 | PARTIAL |
-| CHN | 99.0 / 112.5 / 131.0 | 7.5 / 10.1 / 11.4 | PARTIAL |
-| ZAF | 41.0 / 99.5 / 151.0 | 2.2 / 9.5 / 13.5 | AUTHOR_ASSUMPTION |
+| Country | Coal USD/t (6,000 kcal/kg) | Coal basis | Gas USD/MBtu | Gas basis | Tier (coal / gas) |
+|---|---|---|---|---|---|
+| BRA | 41.0 / 56.0 / 63.7 | import-priced regional reference (proxy) | 2.20 / 3.95 / 4.50 | import-priced regional reference (proxy) | PARTIAL / PARTIAL |
+| RUS | 78.0 / 92.8 / 112.0 | import-priced regional reference (proxy) | 1.78 / 3.06 / 9.55 | domestic (regulated wholesale price, transport excluded; low = minimum level of the cheapest belt, central = median of the maximum levels of the 56 belts); high = import reference | PARTIAL / PARTIAL |
+| IND | 20.3 / 20.3 / 107.8 | domestic (mine price, freight excluded: lower bound); high = import reference | 8.40 / 11.85 / 13.50 | import-priced regional reference (proxy) | PARTIAL / PARTIAL |
+| CHN | 86.4 / 101.6 / 116.7 | domestic (long-term contract range at Qinhuangdao, VAT included) | 7.50 / 10.10 / 11.37 | import-priced regional reference (proxy) | PARTIAL / PARTIAL |
+| ZAF | 41.0 / 63.6 / 103.7 | domestic (Eskom own generation cost per tonne burnt: upper bound of the coal cost); low = mine-mouth United States (AUTHOR_ASSUMPTION); high = import reference | 2.20 / 9.50 / 13.50 | import-priced regional reference (proxy) | PARTIAL / AUTHOR_ASSUMPTION |
 
 ### Efficiency by plant technology (IEANEA20; low / central / high)
 

@@ -567,6 +567,12 @@ proposed:
       - IEANEA20
       - WEO25
       n_points: 4
+      basis: import-priced regional reference (proxy)
+      note: 'The Brazilian prices are the import-priced references of the Americas
+        (IEANEA20) and of the United States (WEO25): a regional proxy, NOT a Brazilian
+        domestic price. Brazilian gas is largely domestic and imported LNG at other
+        levels, and the domestic coal (lignite) is priced at the mine. Pending: the
+        ANEEL CVU table and the CCEE documents.'
     BRA.gas:
       low: 2.2
       central: 3.9488774171195082
@@ -577,16 +583,22 @@ proposed:
       - IEANEA20
       - WEO25
       n_points: 4
+      basis: import-priced regional reference (proxy)
+      note: 'The Brazilian prices are the import-priced references of the Americas
+        (IEANEA20) and of the United States (WEO25): a regional proxy, NOT a Brazilian
+        domestic price. Brazilian gas is largely domestic and imported LNG at other
+        levels, and the domestic coal (lignite) is priced at the mine. Pending: the
+        ANEEL CVU table and the CCEE documents.'
     CHN.coal:
-      low: 99.0
-      central: 112.46912897078647
-      high: 131.0
-      n_sources: 2
+      low: 86.39363415327291
+      central: 101.55041207489974
+      high: 116.70718999652657
+      n_sources: 1
       tier: PARTIAL
       sources:
-      - IEANEA20
-      - WEO25
-      n_points: 4
+      - NDRC22
+      - WB
+      basis: domestic (long-term contract range at Qinhuangdao, VAT included)
     CHN.gas:
       low: 7.5
       central: 10.100000000000001
@@ -597,16 +609,25 @@ proposed:
       - IEANEA20
       - WEO25
       n_points: 4
+      basis: import-priced regional reference (proxy)
     IND.coal:
-      low: 100.0
-      central: 107.84588300653725
-      high: 151.0
-      n_sources: 2
+      low: 20.259328775015117
+      central: 20.302570388651738
+      high: 107.84588300653725
+      n_sources: 1
       tier: PARTIAL
       sources:
-      - IEANEA20
-      - WEO25
-      n_points: 4
+      - CIL23
+      - CIL24
+      - WB
+      basis: 'domestic (mine price, freight excluded: lower bound); high = import
+        reference'
+      grades_usd_per_t:
+        G9: 22.51143694133536
+        G10: 21.70351481576758
+        G11: 20.259328775015117
+        G12: 20.288597443937494
+        G13: 20.302570388651738
     IND.gas:
       low: 8.4
       central: 11.846491928498462
@@ -617,6 +638,7 @@ proposed:
       - IEANEA20
       - WEO25
       n_points: 4
+      basis: import-priced regional reference (proxy)
     RUS.coal:
       low: 78.0
       central: 92.84868946373848
@@ -627,25 +649,34 @@ proposed:
       - IEANEA20
       - WEO25
       n_points: 4
+      basis: import-priced regional reference (proxy)
     RUS.gas:
-      low: 6.5
-      central: 9.54719354279877
-      high: 10.3
-      n_sources: 2
+      low: 1.777855671785526
+      central: 3.0573932301196938
+      high: 9.54719354279877
+      n_sources: 1
       tier: PARTIAL
       sources:
-      - IEANEA20
-      - WEO25
-      n_points: 4
+      - FAS25
+      - WB
+      basis: domestic (regulated wholesale price, transport excluded; low = minimum
+        level of the cheapest belt, central = median of the maximum levels of the
+        56 belts); high = import reference
     ZAF.coal:
       low: 41.0
-      central: 99.5
-      high: 151.0
-      n_sources: 0
-      tier: AUTHOR_ASSUMPTION
+      central: 63.606151483415225
+      high: 103.6917660130745
+      n_sources: 1
+      tier: PARTIAL
       sources:
-      - 'proxy: all points of BRA, CHN, IND, RUS'
-      n_points: 16
+      - ESKOM25
+      - WB
+      - IEANEA20
+      - WEO25
+      basis: 'domestic (Eskom own generation cost per tonne burnt: upper bound of
+        the coal cost); low = mine-mouth United States (AUTHOR_ASSUMPTION); high =
+        import reference'
+      eskom_r_per_t: 923.0646072706724
     ZAF.gas:
       low: 2.2
       central: 9.5
@@ -655,6 +686,7 @@ proposed:
       sources:
       - 'proxy: all points of BRA, CHN, IND, RUS'
       n_points: 16
+      basis: import-priced regional reference (proxy)
     units:
       coal: USD/tonne of 6,000 kcal/kg coal (2024 USD)
       gas: USD/MBtu (2024 USD)

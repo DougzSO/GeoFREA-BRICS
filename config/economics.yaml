@@ -373,6 +373,337 @@ parameters:
         Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
       notes: single-circuit cost per kW and mile of three ERCOT voltage classes (345, 138, 69 kV; plant capacity 1,500, 230, 110 MW), USD 2010 x 1.4385 to 2024 USD; low is the large plant, high the small
         plant Terrain multipliers are not applied (L-26).
+    fossil_lcoe_usd_mwh:
+      BRA:
+        coal:
+          status: OK
+          low: 107.2897453638896
+          central: 121.1069855097282
+          high: 134.06220976943405
+          unit: USD/MWh (2024 USD)
+          notes: 'D-47/D-48: new-build fossil LCOE, plant level (grid costs excluded), min / median / max of the rows of the sources (the low and high of IEANEA20 rows are the 3% and 10% discount rates). '
+          source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+            copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.). | U.S. BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally adjusted. St.
+            Louis: FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL. Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+        gas:
+          status: OK
+          low: 59.17926453059444
+          central: 78.52465003315419
+          high: 108.30167705630636
+          unit: USD/MWh (2024 USD)
+          notes: 'D-47/D-48: new-build fossil LCOE, plant level (grid costs excluded), min / median / max of the rows of the sources (the low and high of IEANEA20 rows are the 3% and 10% discount rates). '
+          source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+            copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.). | U.S. BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally adjusted. St.
+            Louis: FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL. Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+      RUS:
+        coal:
+          status: AUTHOR_ASSUMPTION
+          low: 60.0
+          central: 96.45832835987326
+          high: 134.06220976943405
+          unit: USD/MWh (2024 USD)
+          notes: 'D-47/D-48: new-build fossil LCOE, plant level (grid costs excluded), min / median / max of the rows of the sources (the low and high of IEANEA20 rows are the 3% and 10% discount rates).
+            Regional proxy: the set of BRA, CHN and IND values (AUTHOR_ASSUMPTION, L-27).'
+        gas:
+          status: AUTHOR_ASSUMPTION
+          low: 59.17926453059444
+          central: 94.27232833199588
+          high: 108.30167705630636
+          unit: USD/MWh (2024 USD)
+          notes: 'D-47/D-48: new-build fossil LCOE, plant level (grid costs excluded), min / median / max of the rows of the sources (the low and high of IEANEA20 rows are the 3% and 10% discount rates).
+            Regional proxy: the set of BRA, CHN and IND values (AUTHOR_ASSUMPTION, L-27).'
+      IND:
+        coal:
+          status: OK
+          low: 60.0
+          central: 94.90919836160565
+          high: 131.81347267517458
+          unit: USD/MWh (2024 USD)
+          notes: 'D-47/D-48: new-build fossil LCOE, plant level (grid costs excluded), min / median / max of the rows of the sources (the low and high of IEANEA20 rows are the 3% and 10% discount rates). '
+          source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+            copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.). | INTERNATIONAL ENERGY AGENCY. World energy outlook 2025. Paris: IEA, 2025. Licence CC BY 4.0. Read from the author''s copy (file IEA_WEO_2025.pdf,
+            519 p.): Table 2.3 (fuel prices) and Annex B.4 (technology costs). | U.S. BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally
+            adjusted. St. Louis: FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL. Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+        gas:
+          status: OK
+          low: 85.0
+          central: 87.5
+          high: 90.0
+          unit: USD/MWh (2024 USD)
+          notes: 'D-47/D-48: new-build fossil LCOE, plant level (grid costs excluded), min / median / max of the rows of the sources (the low and high of IEANEA20 rows are the 3% and 10% discount rates). '
+          source_abnt: 'INTERNATIONAL ENERGY AGENCY. World energy outlook 2025. Paris: IEA, 2025. Licence CC BY 4.0. Read from the author''s copy (file IEA_WEO_2025.pdf, 519 p.): Table 2.3 (fuel prices)
+            and Annex B.4 (technology costs). | U.S. BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally adjusted. St. Louis: FRED, 2026.
+            Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL. Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+      CHN:
+        coal:
+          status: OK
+          low: 65.0
+          central: 90.74903473722567
+          high: 98.0074583581409
+          unit: USD/MWh (2024 USD)
+          notes: 'D-47/D-48: new-build fossil LCOE, plant level (grid costs excluded), min / median / max of the rows of the sources (the low and high of IEANEA20 rows are the 3% and 10% discount rates). '
+          source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+            copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.). | INTERNATIONAL ENERGY AGENCY. World energy outlook 2025. Paris: IEA, 2025. Licence CC BY 4.0. Read from the author''s copy (file IEA_WEO_2025.pdf,
+            519 p.): Table 2.3 (fuel prices) and Annex B.4 (technology costs). | U.S. BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally
+            adjusted. St. Louis: FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL. Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+        gas:
+          status: OK
+          low: 100.0
+          central: 103.36694843279258
+          high: 107.80195770202648
+          unit: USD/MWh (2024 USD)
+          notes: 'D-47/D-48: new-build fossil LCOE, plant level (grid costs excluded), min / median / max of the rows of the sources (the low and high of IEANEA20 rows are the 3% and 10% discount rates). '
+          source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+            copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.). | INTERNATIONAL ENERGY AGENCY. World energy outlook 2025. Paris: IEA, 2025. Licence CC BY 4.0. Read from the author''s copy (file IEA_WEO_2025.pdf,
+            519 p.): Table 2.3 (fuel prices) and Annex B.4 (technology costs). | U.S. BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally
+            adjusted. St. Louis: FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL. Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+      ZAF:
+        coal:
+          status: AUTHOR_ASSUMPTION
+          low: 60.0
+          central: 96.45832835987326
+          high: 134.06220976943405
+          unit: USD/MWh (2024 USD)
+          notes: 'D-47/D-48: new-build fossil LCOE, plant level (grid costs excluded), min / median / max of the rows of the sources (the low and high of IEANEA20 rows are the 3% and 10% discount rates).
+            Regional proxy: the set of BRA, CHN and IND values (AUTHOR_ASSUMPTION, L-27).'
+        gas:
+          status: AUTHOR_ASSUMPTION
+          low: 59.17926453059444
+          central: 94.27232833199588
+          high: 108.30167705630636
+          unit: USD/MWh (2024 USD)
+          notes: 'D-47/D-48: new-build fossil LCOE, plant level (grid costs excluded), min / median / max of the rows of the sources (the low and high of IEANEA20 rows are the 3% and 10% discount rates).
+            Regional proxy: the set of BRA, CHN and IND values (AUTHOR_ASSUMPTION, L-27).'
+    fuel_price:
+      coal_usd_per_t:
+        BRA:
+          status: OK
+          low: 41.0
+          central: 56.0
+          high: 63.71421767068433
+          unit: USD/t of 6,000 kcal/kg coal
+          notes: 'D-47. Basis: import-priced regional reference (proxy). The Brazilian prices are the import-priced references of the Americas (IEANEA20) and of the United States (WEO25): a regional proxy,
+            NOT a Brazilian domestic price. Brazilian gas is largely domestic and imported LNG at other levels, and the domestic coal (lignite) is priced at the mine. Pending: the ANEEL CVU table and the
+            CCEE documents.'
+          source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+            copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.). | INTERNATIONAL ENERGY AGENCY. World energy outlook 2025. Paris: IEA, 2025. Licence CC BY 4.0. Read from the author''s copy (file IEA_WEO_2025.pdf,
+            519 p.): Table 2.3 (fuel prices) and Annex B.4 (technology costs).'
+        RUS:
+          status: OK
+          low: 78.0
+          central: 92.84868946373848
+          high: 112.0
+          unit: USD/t of 6,000 kcal/kg coal
+          notes: 'D-47. Basis: import-priced regional reference (proxy).'
+          source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+            copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.). | INTERNATIONAL ENERGY AGENCY. World energy outlook 2025. Paris: IEA, 2025. Licence CC BY 4.0. Read from the author''s copy (file IEA_WEO_2025.pdf,
+            519 p.): Table 2.3 (fuel prices) and Annex B.4 (technology costs).'
+        IND:
+          status: OK
+          low: 20.259328775015117
+          central: 20.302570388651738
+          high: 107.84588300653725
+          unit: USD/t of 6,000 kcal/kg coal
+          notes: 'D-47. Basis: domestic (mine price, freight excluded: lower bound); high = import reference.'
+          source_abnt: 'COAL INDIA LIMITED. Revision in modulated price with WPI indexation applicable from 31.05.2023 for NRS linkage auction and single window mode agnostic e-auction. Kolkata: CIL, Marketing
+            and Sales Division, 31 maio 2023. Annexure A (raw non-coking coal). Available at: https://d3u7ubx0okog7j.cloudfront.net/documents/price_notification_31.05.2023_PBrg785.pdf. Accessed: 24 nov.
+            2026. | COAL INDIA LIMITED. Revision in modulated price with WPI indexation applicable from 01.04.2024. Kolkata: CIL, Marketing and Sales Division, 2024. Available at: https://d3u7ubx0okog7j.cloudfront.net/documents/Modulated_Price_2024_ZBjiFzZ.pdf.
+            Accessed: 24 nov. 2026. | WORLD BANK. Official exchange rate (LCU per US$, period average), indicator PA.NUS.FCRF. Washington, 2026. Available at: https://api.worldbank.org/v2/country/{ISO3}/indicator/PA.NUS.FCRF.
+            Accessed: 24 nov. 2026.'
+        CHN:
+          status: OK
+          low: 86.39363415327291
+          central: 101.55041207489974
+          high: 116.70718999652657
+          unit: USD/t of 6,000 kcal/kg coal
+          notes: 'D-47. Basis: domestic (long-term contract range at Qinhuangdao, VAT included).'
+          source_abnt: 'CHINA. Comissao Nacional de Desenvolvimento e Reforma; Administracao Nacional de Energia. Notice on further improving the coal market price formation mechanism (Fagai Jiage [2022]
+            No. 303). Beijing, 25 fev. 2022. Available at: https://www.ndrc.gov.cn/xxgk/zcfb/tz/202202/t20220225_1317003_ext.html. Accessed: 24 nov. 2026. | WORLD BANK. Official exchange rate (LCU per US$,
+            period average), indicator PA.NUS.FCRF. Washington, 2026. Available at: https://api.worldbank.org/v2/country/{ISO3}/indicator/PA.NUS.FCRF. Accessed: 24 nov. 2026.'
+        ZAF:
+          status: OK
+          low: 41.0
+          central: 63.606151483415225
+          high: 103.6917660130745
+          unit: USD/t of 6,000 kcal/kg coal
+          notes: 'D-47. Basis: domestic (Eskom own generation cost per tonne burnt: upper bound of the coal cost); low = mine-mouth United States (AUTHOR_ASSUMPTION); high = import reference.'
+          source_abnt: 'ESKOM HOLDINGS SOC LTD. Integrated report 2025. Sunninghill, 2025. Available at: https://www.eskom.co.za/wp-content/uploads/2025/10/Eskom-integrated-report-2025.pdf; and Annual financial
+            statements 2025, note 34 (primary energy). Accessed: 24 nov. 2026. | WORLD BANK. Official exchange rate (LCU per US$, period average), indicator PA.NUS.FCRF. Washington, 2026. Available at:
+            https://api.worldbank.org/v2/country/{ISO3}/indicator/PA.NUS.FCRF. Accessed: 24 nov. 2026. | INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020
+            edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.). | INTERNATIONAL ENERGY AGENCY. World energy outlook 2025. Paris:
+            IEA, 2025. Licence CC BY 4.0. Read from the author''s copy (file IEA_WEO_2025.pdf, 519 p.): Table 2.3 (fuel prices) and Annex B.4 (technology costs).'
+      gas_usd_per_mmbtu:
+        BRA:
+          status: OK
+          low: 2.2
+          central: 3.9488774171195082
+          high: 4.5
+          unit: USD/MBtu
+          notes: 'D-47. Basis: import-priced regional reference (proxy). The Brazilian prices are the import-priced references of the Americas (IEANEA20) and of the United States (WEO25): a regional proxy,
+            NOT a Brazilian domestic price. Brazilian gas is largely domestic and imported LNG at other levels, and the domestic coal (lignite) is priced at the mine. Pending: the ANEEL CVU table and the
+            CCEE documents.'
+          source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+            copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.). | INTERNATIONAL ENERGY AGENCY. World energy outlook 2025. Paris: IEA, 2025. Licence CC BY 4.0. Read from the author''s copy (file IEA_WEO_2025.pdf,
+            519 p.): Table 2.3 (fuel prices) and Annex B.4 (technology costs).'
+        RUS:
+          status: OK
+          low: 1.777855671785526
+          central: 3.0573932301196938
+          high: 9.54719354279877
+          unit: USD/MBtu
+          notes: 'D-47. Basis: domestic (regulated wholesale price, transport excluded; low = minimum level of the cheapest belt, central = median of the maximum levels of the 56 belts); high = import reference.'
+          source_abnt: 'RUSSIA. Federalnaia antimonopolnaia sluzhba. Prikaz N 1213/25, de 29 dez. 2025: wholesale gas prices used as minimum and maximum limits (valid from 1 Oct. 2026 to 1 Mar. 2029). Available
+            at: https://pravo.ppt.ru/prikaz/fas/n-1213-25-326387. Accessed: 24 nov. 2026. | WORLD BANK. Official exchange rate (LCU per US$, period average), indicator PA.NUS.FCRF. Washington, 2026. Available
+            at: https://api.worldbank.org/v2/country/{ISO3}/indicator/PA.NUS.FCRF. Accessed: 24 nov. 2026.'
+        IND:
+          status: OK
+          low: 8.4
+          central: 11.846491928498462
+          high: 13.5
+          unit: USD/MBtu
+          notes: 'D-47. Basis: import-priced regional reference (proxy).'
+          source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+            copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.). | INTERNATIONAL ENERGY AGENCY. World energy outlook 2025. Paris: IEA, 2025. Licence CC BY 4.0. Read from the author''s copy (file IEA_WEO_2025.pdf,
+            519 p.): Table 2.3 (fuel prices) and Annex B.4 (technology costs).'
+        CHN:
+          status: OK
+          low: 7.5
+          central: 10.100000000000001
+          high: 11.368615309867202
+          unit: USD/MBtu
+          notes: 'D-47. Basis: import-priced regional reference (proxy).'
+          source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+            copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.). | INTERNATIONAL ENERGY AGENCY. World energy outlook 2025. Paris: IEA, 2025. Licence CC BY 4.0. Read from the author''s copy (file IEA_WEO_2025.pdf,
+            519 p.): Table 2.3 (fuel prices) and Annex B.4 (technology costs).'
+        ZAF:
+          status: AUTHOR_ASSUMPTION
+          low: 2.2
+          central: 9.5
+          high: 13.5
+          unit: USD/MBtu
+          notes: 'D-47. Basis: import-priced regional reference (proxy).'
+    efficiency:
+      coal:
+        subcritical:
+          status: OK
+          low: 0.34
+          central: 0.36
+          high: 0.4
+          unit: fraction (net electrical efficiency)
+          notes: GEM technology 'subcritical'. pulverised rows 36%, 36% and 40% (Table 3.3) and Brazil lignite 34%.
+          source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+            copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.).'
+        supercritical:
+          status: OK
+          low: 0.4
+          central: 0.4
+          high: 0.42
+          unit: fraction (net electrical efficiency)
+          notes: GEM technology 'supercritical'. supercritical pulverised rows 40% (Australia), 42% and 40% (United States).
+          source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+            copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.).'
+        ultra_supercritical:
+          status: OK
+          low: 0.41
+          central: 0.43
+          high: 0.45
+          unit: fraction (net electrical efficiency)
+          notes: GEM technology 'ultra-supercritical'. ultra-supercritical rows 41% (Japan), 43% (Korea, United States), 45% (China, India).
+          source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+            copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.).'
+        igcc:
+          status: AUTHOR_ASSUMPTION
+          low: 0.4
+          central: 0.42
+          high: 0.45
+          unit: fraction (net electrical efficiency)
+          notes: 'GEM technology ''IGCC''. no IGCC row in the source: analogy with supercritical to ultra-supercritical.'
+        unknown:
+          status: OK
+          low: 0.34
+          central: 0.4
+          high: 0.45
+          unit: fraction (net electrical efficiency)
+          notes: GEM technology 'unknown'. minimum, median and maximum of the coal rows above (Table 3.3).
+          source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+            copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.).'
+      gas:
+        combined_cycle:
+          status: OK
+          low: 0.48
+          central: 0.58
+          high: 0.64
+          unit: fraction (net electrical efficiency)
+          notes: 'GEM technology ''combined cycle''. CCGT rows of Table 3.2a: minimum 48% (Australia), median 58%, maximum 64% (Belgium).'
+          source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+            copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.).'
+        iccc:
+          status: OK
+          low: 0.48
+          central: 0.58
+          high: 0.64
+          unit: fraction (net electrical efficiency)
+          notes: GEM technology 'ICCC'. integrated combined cycle mapped to CCGT.
+          source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+            copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.).'
+        gas_turbine:
+          status: OK
+          low: 0.31
+          central: 0.4
+          high: 0.44
+          unit: fraction (net electrical efficiency)
+          notes: 'GEM technology ''gas turbine''. OCGT rows of Table 3.2b: minimum 31% (Australia), median 40%, maximum 44% (Brazil).'
+          source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+            copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.).'
+        steam_turbine:
+          status: AUTHOR_ASSUMPTION
+          low: 0.31
+          central: 0.36
+          high: 0.44
+          unit: fraction (net electrical efficiency)
+          notes: 'GEM technology ''steam turbine''. no gas steam-cycle row in the source: analogy (low = OCGT minimum, central = subcritical coal central, high = OCGT maximum).'
+        internal_combustion:
+          status: AUTHOR_ASSUMPTION
+          low: 0.31
+          central: 0.36
+          high: 0.44
+          unit: fraction (net electrical efficiency)
+          notes: 'GEM technology ''internal combustion''. no row in the source: same analogy as the steam turbine.'
+        unknown:
+          status: AUTHOR_ASSUMPTION
+          low: 0.31
+          central: 0.4
+          high: 0.64
+          unit: fraction (net electrical efficiency)
+          notes: GEM technology 'unknown'. from the OCGT minimum to the CCGT maximum; central = OCGT median.
+    thermal_om_usd_per_mwh:
+      coal:
+        status: OK
+        low: 10.656515230018378
+        central: 14.722981475470878
+        high: 48.28538260729312
+        unit: USD/MWh (2024 USD), fixed plus variable
+        notes: Total O&M of the LCOE tables of IEANEA20 at 85% capacity factor; the source does not separate fixed and variable.
+        source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s copy
+          (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.). | U.S. BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally adjusted. St. Louis:
+          FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL. Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+      gas:
+        status: OK
+        low: 14.004634903693555
+        central: 16.853035223088852
+        high: 20.875776025041866
+        unit: USD/MWh (2024 USD), fixed plus variable
+        notes: Total O&M of the LCOE tables of IEANEA20 at 85% capacity factor; the source does not separate fixed and variable.
+        source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s copy
+          (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.). | U.S. BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally adjusted. St. Louis:
+          FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL. Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+    thermal_om_variable_share:
+      status: AUTHOR_ASSUMPTION
+      low: 0.0
+      central: 0.5
+      high: 1.0
+      unit: fraction
+      notes: 'AUTHOR_ASSUMPTION: share of the total thermal O&M that varies with generation; the source does not report it; wide range'
 stage_requirements:
   lcoe:
   - economics.capex_usd_per_kw.solar_pv.BRA
@@ -410,3 +741,73 @@ stage_requirements:
   - economics.poi_usd_per_kw.solar_pv
   - economics.poi_usd_per_kw.wind_onshore
   - economics.spur_usd_per_mw_km
+  competitiveness:
+  - economics.capex_usd_per_kw.solar_pv.BRA
+  - economics.capex_usd_per_kw.solar_pv.RUS
+  - economics.capex_usd_per_kw.solar_pv.IND
+  - economics.capex_usd_per_kw.solar_pv.CHN
+  - economics.capex_usd_per_kw.solar_pv.ZAF
+  - economics.capex_usd_per_kw.wind_onshore.BRA
+  - economics.capex_usd_per_kw.wind_onshore.RUS
+  - economics.capex_usd_per_kw.wind_onshore.IND
+  - economics.capex_usd_per_kw.wind_onshore.CHN
+  - economics.capex_usd_per_kw.wind_onshore.ZAF
+  - economics.fixed_om_usd_per_kw_year.solar_pv.BRA
+  - economics.fixed_om_usd_per_kw_year.solar_pv.RUS
+  - economics.fixed_om_usd_per_kw_year.solar_pv.IND
+  - economics.fixed_om_usd_per_kw_year.solar_pv.CHN
+  - economics.fixed_om_usd_per_kw_year.solar_pv.ZAF
+  - economics.fixed_om_usd_per_kw_year.wind_onshore.BRA
+  - economics.fixed_om_usd_per_kw_year.wind_onshore.RUS
+  - economics.fixed_om_usd_per_kw_year.wind_onshore.IND
+  - economics.fixed_om_usd_per_kw_year.wind_onshore.CHN
+  - economics.fixed_om_usd_per_kw_year.wind_onshore.ZAF
+  - economics.wacc_real.solar_pv.BRA
+  - economics.wacc_real.solar_pv.RUS
+  - economics.wacc_real.solar_pv.IND
+  - economics.wacc_real.solar_pv.CHN
+  - economics.wacc_real.solar_pv.ZAF
+  - economics.wacc_real.wind_onshore.BRA
+  - economics.wacc_real.wind_onshore.RUS
+  - economics.wacc_real.wind_onshore.IND
+  - economics.wacc_real.wind_onshore.CHN
+  - economics.wacc_real.wind_onshore.ZAF
+  - economics.life_years.solar_pv
+  - economics.life_years.wind_onshore
+  - economics.poi_usd_per_kw.solar_pv
+  - economics.poi_usd_per_kw.wind_onshore
+  - economics.spur_usd_per_mw_km
+  - economics.fossil_lcoe_usd_mwh.BRA.coal
+  - economics.fossil_lcoe_usd_mwh.BRA.gas
+  - economics.fossil_lcoe_usd_mwh.RUS.coal
+  - economics.fossil_lcoe_usd_mwh.RUS.gas
+  - economics.fossil_lcoe_usd_mwh.IND.coal
+  - economics.fossil_lcoe_usd_mwh.IND.gas
+  - economics.fossil_lcoe_usd_mwh.CHN.coal
+  - economics.fossil_lcoe_usd_mwh.CHN.gas
+  - economics.fossil_lcoe_usd_mwh.ZAF.coal
+  - economics.fossil_lcoe_usd_mwh.ZAF.gas
+  - economics.fuel_price.coal_usd_per_t.BRA
+  - economics.fuel_price.coal_usd_per_t.RUS
+  - economics.fuel_price.coal_usd_per_t.IND
+  - economics.fuel_price.coal_usd_per_t.CHN
+  - economics.fuel_price.coal_usd_per_t.ZAF
+  - economics.fuel_price.gas_usd_per_mmbtu.BRA
+  - economics.fuel_price.gas_usd_per_mmbtu.RUS
+  - economics.fuel_price.gas_usd_per_mmbtu.IND
+  - economics.fuel_price.gas_usd_per_mmbtu.CHN
+  - economics.fuel_price.gas_usd_per_mmbtu.ZAF
+  - economics.efficiency.coal.subcritical
+  - economics.efficiency.coal.supercritical
+  - economics.efficiency.coal.ultra_supercritical
+  - economics.efficiency.coal.igcc
+  - economics.efficiency.coal.unknown
+  - economics.efficiency.gas.combined_cycle
+  - economics.efficiency.gas.iccc
+  - economics.efficiency.gas.gas_turbine
+  - economics.efficiency.gas.steam_turbine
+  - economics.efficiency.gas.internal_combustion
+  - economics.efficiency.gas.unknown
+  - economics.thermal_om_usd_per_mwh.coal
+  - economics.thermal_om_usd_per_mwh.gas
+  - economics.thermal_om_variable_share

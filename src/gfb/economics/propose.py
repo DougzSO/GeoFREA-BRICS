@@ -110,6 +110,40 @@ def fossil_block(src: Dict[str, object]) -> Dict[str, object]:
     return out
 
 
+def domestic_fuel_prices(src: Dict[str, object], base: Dict[str, object]) -> Dict[str, object]:
+    """D-47: domestic prices as the central; the high is the import reference (the central of ``base``) when the source gives no upper value."""
+    d = src["domestic_fuel_prices"]
+    fx = d["fx_lcu_per_usd"]
+    conv = src["conversions"]
+    gj_per_t_ref = conv["coal_reference_kcal_per_kg"] * conv["kcal_it_to_kj"] / 1000.0          # GJ per tonne of 6,000 kcal/kg coal
+    out: Dict[str, object] = {}
+    ic = d["IND_coal"]                       # Coal India modulated price by grade, per tonne of 6,000 kcal/kg equivalent
+    vals = []
+    for g in ic["grades"]:
+        mid = sum(g["gcv_kcal_kg"]) / 2.0
+        vals.append(g["rs_per_t"] * ic["wpi_factor_2024"] / mid * conv["coal_reference_kcal_per_kg"] / fx["IND"][ic["price_year"]])
+    out["IND.coal"] = {"low": min(vals), "central": statistics.median(vals), "high": base["IND.coal"]["central"], "n_sources": 1, "tier": "PARTIAL", "sources": ["CIL23", "CIL24", "WB"],
+                       "basis": "domestic (mine price, freight excluded: lower bound); high = import reference", "grades_usd_per_t": dict(zip([g["grade"] for g in ic["grades"]], vals))}
+    cc = d["CHN_coal"]                       # NDRC range of the long-term contract price at Qinhuangdao (5,500 kcal)
+    f = conv["coal_reference_kcal_per_kg"] / cc["kcal_kg"] / fx["CHN"][cc["price_year"]]
+    out["CHN.coal"] = {"low": cc["cny_per_t"]["low"] * f, "central": cc["cny_per_t"]["central"] * f, "high": cc["cny_per_t"]["high"] * f, "n_sources": 1, "tier": "PARTIAL",
+                       "sources": ["NDRC22", "WB"], "basis": "domestic (long-term contract range at Qinhuangdao, VAT included)"}
+    zc = d["ZAF_coal"]                       # Eskom own generation cost per tonne burnt (upper bound of the coal cost)
+    r_per_t = zc["own_generation_cost_rm"] / zc["coal_burnt_mt"]
+    central = r_per_t * gj_per_t_ref / zc["gcv_mj_kg"] / fx["ZAF"][zc["price_year"]]
+    out["ZAF.coal"] = {"low": float(src["fuel_prices"]["weo25"]["coal_usd_per_tonne"]["united_states"]["steps_2035"]), "central": central,
+                       "high": deflate(src["fuel_prices"]["ieanea20"]["coal_usd_per_tonne"]["asia"], src["fuel_prices"]["ieanea20"]["usd_year"], src), "n_sources": 1, "tier": "PARTIAL",
+                       "sources": ["ESKOM25", "WB", "IEANEA20", "WEO25"],
+                       "basis": "domestic (Eskom own generation cost per tonne burnt: upper bound of the coal cost); low = mine-mouth United States (AUTHOR_ASSUMPTION); high = import reference",
+                       "eskom_r_per_t": r_per_t}
+    rg = d["RUS_gas"]                        # regulated wholesale gas price band by pricing belt
+    f = 1.0 / (rg["kj_m3"] * 1000.0 / conv["kj_per_mmbtu"]) / fx["RUS"][rg["price_year"]]
+    out["RUS.gas"] = {"low": min(rg["belts_min_rub_per_1000m3"]) * f, "central": statistics.median(rg["belts_max_rub_per_1000m3"]) * f, "high": base["RUS.gas"]["central"],
+                      "n_sources": 1, "tier": "PARTIAL", "sources": ["FAS25", "WB"],
+                      "basis": "domestic (regulated wholesale price, transport excluded; low = minimum level of the cheapest belt, central = median of the maximum levels of the 56 belts); high = import reference"}
+    return out
+
+
 def fuel_price_block(src: Dict[str, object]) -> Dict[str, object]:
     fp = src["fuel_prices"]
     out: Dict[str, object] = {}
@@ -122,6 +156,11 @@ def fuel_price_block(src: Dict[str, object]) -> Dict[str, object]:
             out[f"{iso}.{fuel}"] = lmh(pts) | {"n_sources": 2, "tier": "PARTIAL", "sources": ["IEANEA20", "WEO25"], "n_points": len(pts)}
     for fuel in ("coal", "gas"):
         out[f"ZAF.{fuel}"] = lmh(allpts[fuel]) | {"n_sources": 0, "tier": "AUTHOR_ASSUMPTION", "sources": ["proxy: all points of BRA, CHN, IND, RUS"], "n_points": len(allpts[fuel])}
+    out.update(domestic_fuel_prices(src, out))
+    for iso in ISO:
+        for fuel in FUELS:
+            out[f"{iso}.{fuel}"].setdefault("basis", "import-priced regional reference (proxy)")
+    out["BRA.coal"]["note"] = out["BRA.gas"]["note"] = src["domestic_fuel_prices"]["BRA"]["declaration"]
     out["units"] = {"coal": "USD/tonne of 6,000 kcal/kg coal (2024 USD)", "gas": "USD/MBtu (2024 USD)"}
     return out
 
@@ -208,12 +247,12 @@ def tables(prop: Dict[str, object]) -> str:
         for f in FUELS:
             e = prop["economics.fossil_lcoe_usd_mwh"][f"{iso}.{f}"]
             L.append(f"| {iso} | {f} | {_f(e['low'])} | {_f(e['central'])} | {_f(e['high'])} | {e['tier']} | {', '.join(e['sources'])} |")
-    L.append("\n### Fuel prices (2024 USD; every source, scenario and year point enters min / median / max)\n")
-    L.append("| Country | Coal USD/t (6,000 kcal/kg) | Gas USD/MBtu | Tier |\n|---|---|---|---|")
+    L.append("\n### Fuel prices (D-47: domestic price as the central where the source was read in full text; import-priced reference otherwise; 2024 USD or the price year of the source)\n")
+    L.append("| Country | Coal USD/t (6,000 kcal/kg) | Coal basis | Gas USD/MBtu | Gas basis | Tier (coal / gas) |\n|---|---|---|---|---|---|")
     fpz = prop["economics.fuel_price"]
     for iso in ISO:
         a, b = fpz[f"{iso}.coal"], fpz[f"{iso}.gas"]
-        L.append(f"| {iso} | {_f(a['low'])} / {_f(a['central'])} / {_f(a['high'])} | {_f(b['low'])} / {_f(b['central'])} / {_f(b['high'])} | {a['tier']} |")
+        L.append(f"| {iso} | {_f(a['low'])} / {_f(a['central'])} / {_f(a['high'])} | {a['basis']} | {_f(b['low'], 2)} / {_f(b['central'], 2)} / {_f(b['high'], 2)} | {b['basis']} | {a['tier']} / {b['tier']} |")
     L.append("\n### Efficiency by plant technology (IEANEA20; low / central / high)\n")
     L.append("| Fuel | GEM technology | Low | Central | High | Tier | Basis |\n|---|---|---|---|---|---|---|")
     for f in FUELS:

@@ -81,6 +81,28 @@ economics:                         # Command 12 (D-46): parametric Monte Carlo o
   validation_tolerance: 0.01       # Command 12 criterion: difference of the median below 1%
   map_decimation: 10               # PNG maps are read with this decimation
 
+competitiveness:                   # Command 13 (D-45, D-47, D-48, D-49)
+  capture_rates: [1.00, 0.85, 0.70]        # D-45
+  radii_km: [25, 50, 100, 150, 200, 300]   # AUTHOR_ASSUMPTION (D-48): range of the distance between a thermal unit and the renewable energy that could replace it
+  min_unit_mw: 100                          # operating GEM units screened
+  n_draws_units: 100                        # draws of the unit-level screening (the first draws of the joint Monte Carlo, paired by index)
+  cell_deg: 0.25                            # coarse cells of the renewable stock of the unit-level screening
+  lcoe_bin_usd_mwh: 2.0
+  lcoe_max_usd_mwh: 300.0
+  chunk_draws: 250
+  validation_draws: 50                      # D-49: pairing approximation versus full recomputation in ZAF
+  validation_tolerance: 0.02                # difference of the median below 2%
+  map_capture_rate: 0.85
+  map_radius_km: 100
+  ember_years: 3                            # latest years of the Ember capacity factor of the fossil fleet
+  constants:
+    kj_per_mmbtu: 1055056.0
+    kj_per_kwh: 3600.0
+    kcal_it_to_kj: 4.1868
+    coal_reference_kcal_per_kg: 6000.0
+    hours_per_year: 8760.0
+    earth_radius_km: 6371.0088
+
 roads:
   regions_file: grip_regions.yaml   # relative to this file
   # Fixed after observing the data (OQ-10, closed): RUS reaches 0.9802 with three regions; the rest is

@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_economics_yaml_loads_with_conventions_and_no_open():
     params, req = load_parameters(ROOT / "config" / "economics.yaml")
-    assert len(req["lcoe"]) == len(params) == 35
+    assert len(req["lcoe"]) == 35
+    assert len(params) == 69 and len(req["competitiveness"]) == 69
     assert not any(p.is_open for p in params.values())
     w = params["economics.wacc_real.wind_onshore.ZAF"]
     assert "real" in w.unit and "after tax" in w.unit and "USD" in w.unit

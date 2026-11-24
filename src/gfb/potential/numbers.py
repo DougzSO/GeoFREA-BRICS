@@ -114,6 +114,34 @@ def build(root: Path, settings) -> Dict[str, object]:
             add(f"{k}.lcoe.capacity_gw_central_rho", x["capacity_gw_central_rho"], "GW", f + ".capacity_gw_central_rho", "C12")
             if "validation_bins_vs_pixels" in x:
                 add(f"{k}.lcoe.validation_max_rel_diff", x["validation_bins_vs_pixels"]["max_rel_diff"], "fraction", f + ".validation_bins_vs_pixels.max_rel_diff", "C12")
+    for iso in ISO:
+        cp_ = qc / f"competitiveness_{iso}.json"
+        if not cp_.is_file():
+            continue
+        cj = json.loads(cp_.read_text(encoding="utf-8"))
+        for t in TECHS:
+            x, k = cj["techs"][t], f"{iso}.{t}"
+            f = f"outputs/qc/competitiveness_{iso}.json: techs.{t}"
+            a = x["level_a"]
+            for q in ("p05", "p50", "p95"):
+                add(f"{k}.competitive_a.technical_capacity_gw.{q}", a["technical_capacity_gw"][q], "GW", f"{f}.level_a.technical_capacity_gw.{q}", "C13")
+            for cr, d in a["by_capture_rate"].items():
+                for q in ("p05", "p50", "p95"):
+                    add(f"{k}.competitive_a.capture_{cr}.capacity_gw.{q}", d["capacity_gw"][q], "GW", f"{f}.level_a.by_capture_rate.{cr}.capacity_gw.{q}", "C13")
+                    add(f"{k}.competitive_a.capture_{cr}.energy_twh_yr.{q}", d["energy_twh_yr"][q], "TWh/yr", f"{f}.level_a.by_capture_rate.{cr}.energy_twh_yr.{q}", "C13")
+                    add(f"{k}.competitive_a.capture_{cr}.share_of_technical.{q}", d["capacity_share_of_technical"][q], "fraction", f"{f}.level_a.by_capture_rate.{cr}.capacity_share_of_technical.{q}", "C13")
+            b = x.get("level_b", {})
+            if b.get("n_units"):
+                add(f"{k}.thermal_b.units_screened", b["n_units"], "count", f + ".level_b.n_units", "C13")
+                add(f"{k}.thermal_b.fleet_capacity_gw", b["capacity_gw"], "GW", f + ".level_b.capacity_gw", "C13")
+                add(f"{k}.thermal_b.srmc_median_usd_mwh.p50", b["srmc_median_usd_mwh"]["p50"], "USD/MWh", f + ".level_b.srmc_median_usd_mwh.p50", "C13")
+                for r, byc in b["by_radius"].items():
+                    for cr, d in byc.items():
+                        for q in ("p05", "p50", "p95"):
+                            add(f"{k}.thermal_b.r{r}km.capture_{cr}.generation_share.{q}", d["generation_share"][q], "fraction", f"{f}.level_b.by_radius.{r}.{cr}.generation_share.{q}", "C13")
+                            add(f"{k}.thermal_b.r{r}km.capture_{cr}.capacity_share.{q}", d["capacity_share"][q], "fraction", f"{f}.level_b.by_radius.{r}.{cr}.capacity_share.{q}", "C13")
+            if "validation_d49" in x:
+                add(f"{k}.competitive_a.validation_worst_rel_diff", x["validation_d49"]["worst_rel_diff_median"], "fraction", f + ".validation_d49.worst_rel_diff_median", "C13")
     gem_p = qc / "gem_threshold.json"
     if gem_p.is_file():
         gem = json.loads(gem_p.read_text(encoding="utf-8"))

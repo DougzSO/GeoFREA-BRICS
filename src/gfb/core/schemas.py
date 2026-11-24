@@ -267,6 +267,38 @@ class EconomicsSettings(BaseModel):
     map_decimation: int = Field(gt=0)                          # decimation of the PNG maps
 
 
+class CompetitivenessConstants(BaseModel):
+    """Physical constants of Command 13 (units of the fuel prices and of the heat rate)."""
+
+    model_config = ConfigDict(extra="forbid")
+    kj_per_mmbtu: float = Field(gt=0)
+    kj_per_kwh: float = Field(gt=0)
+    kcal_it_to_kj: float = Field(gt=0)
+    coal_reference_kcal_per_kg: float = Field(gt=0)
+    hours_per_year: float = Field(gt=0)
+    earth_radius_km: float = Field(gt=0)
+
+
+class CompetitivenessSettings(BaseModel):
+    """Competitiveness and thermal screening (Command 13; D-45, D-47, D-48, D-49)."""
+
+    model_config = ConfigDict(extra="forbid")
+    capture_rates: List[float] = Field(min_length=1)           # D-45
+    radii_km: List[float] = Field(min_length=1)                # AUTHOR_ASSUMPTION (D-48)
+    min_unit_mw: float = Field(gt=0)                           # thermal units screened (GEM, operating)
+    n_draws_units: int = Field(gt=0)                           # draws of the unit-level screening (first draws of the joint Monte Carlo)
+    cell_deg: float = Field(gt=0)                              # coarse cell of the renewable energy stock of the unit-level screening
+    lcoe_bin_usd_mwh: float = Field(gt=0)
+    lcoe_max_usd_mwh: float = Field(gt=0)
+    chunk_draws: int = Field(gt=0)
+    validation_draws: int = Field(gt=0)                        # D-49: joint approximation versus full recomputation (ZAF)
+    validation_tolerance: float = Field(gt=0)
+    map_capture_rate: float = Field(gt=0)
+    map_radius_km: float = Field(gt=0)
+    ember_years: int = Field(gt=0)                             # years of the Ember fleet capacity factor (the latest ones)
+    constants: CompetitivenessConstants
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     paths: PathsSettings
@@ -280,6 +312,7 @@ class Settings(BaseModel):
     suitability: SuitabilitySettings
     potential: PotentialSettings
     economics: EconomicsSettings
+    competitiveness: CompetitivenessSettings
     gem: GemSettings
     masks: MaskSettings = Field(default_factory=MaskSettings)
     harmonize: HarmonizeSettings = Field(default_factory=HarmonizeSettings)

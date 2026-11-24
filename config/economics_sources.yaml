@@ -27,6 +27,18 @@ sources:
     abnt: "BOLINGER, M. et al. Utility-scale solar, 2025 edition (slides). Berkeley: Lawrence Berkeley National Laboratory, 2025. Available at: https://emp.lbl.gov/sites/default/files/2025-10/Utility%20Scale%20Solar%202025%20Edition%20Slides.pdf. Accessed: 24 nov. 2026."
   FRED:
     abnt: "U.S. BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally adjusted. St. Louis: FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL. Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values."
+  CIL23:
+    abnt: "COAL INDIA LIMITED. Revision in modulated price with WPI indexation applicable from 31.05.2023 for NRS linkage auction and single window mode agnostic e-auction. Kolkata: CIL, Marketing and Sales Division, 31 maio 2023. Annexure A (raw non-coking coal). Available at: https://d3u7ubx0okog7j.cloudfront.net/documents/price_notification_31.05.2023_PBrg785.pdf. Accessed: 24 nov. 2026."
+  CIL24:
+    abnt: "COAL INDIA LIMITED. Revision in modulated price with WPI indexation applicable from 01.04.2024. Kolkata: CIL, Marketing and Sales Division, 2024. Available at: https://d3u7ubx0okog7j.cloudfront.net/documents/Modulated_Price_2024_ZBjiFzZ.pdf. Accessed: 24 nov. 2026."
+  NDRC22:
+    abnt: "CHINA. Comissao Nacional de Desenvolvimento e Reforma; Administracao Nacional de Energia. Notice on further improving the coal market price formation mechanism (Fagai Jiage [2022] No. 303). Beijing, 25 fev. 2022. Available at: https://www.ndrc.gov.cn/xxgk/zcfb/tz/202202/t20220225_1317003_ext.html. Accessed: 24 nov. 2026."
+  ESKOM25:
+    abnt: "ESKOM HOLDINGS SOC LTD. Integrated report 2025. Sunninghill, 2025. Available at: https://www.eskom.co.za/wp-content/uploads/2025/10/Eskom-integrated-report-2025.pdf; and Annual financial statements 2025, note 34 (primary energy). Accessed: 24 nov. 2026."
+  FAS25:
+    abnt: "RUSSIA. Federalnaia antimonopolnaia sluzhba. Prikaz N 1213/25, de 29 dez. 2025: wholesale gas prices used as minimum and maximum limits (valid from 1 Oct. 2026 to 1 Mar. 2029). Available at: https://pravo.ppt.ru/prikaz/fas/n-1213-25-326387. Accessed: 24 nov. 2026."
+  WB:
+    abnt: "WORLD BANK. Official exchange rate (LCU per US$, period average), indicator PA.NUS.FCRF. Washington, 2026. Available at: https://api.worldbank.org/v2/country/{ISO3}/indicator/PA.NUS.FCRF. Accessed: 24 nov. 2026."
   CAL24:
     abnt: "CALCATERRA, M. et al. Reducing the cost of capital to finance the energy transition in developing countries. Nature Energy, 2024. Supplementary Information, Table 1. DOI: 10.1038/s41560-024-01606-7. Accessed: 24 nov. 2026."
 
@@ -252,3 +264,193 @@ thermal_om_usd_per_mwh:
   gas_ocgt: {BRA: [16.71]}
   locator: "Tables 3.11a, 3.11b and 3.12, O&M column, 7%"
   variable_share: {low: 0.0, central: 0.5, high: 1.0, tier: AUTHOR_ASSUMPTION, note: "share of the total O&M that varies with generation; not reported by the source; wide range"}
+
+# ---- D-47: domestic fuel prices ----
+domestic_fuel_prices:
+  note: 'D-47: domestic prices as the central of the fuel price when the source is read in full text; the high is the import reference already used (median of the import-priced points of fuel_prices); prices are converted at the average exchange rate of
+    the year shown (World Bank) and are not deflated.'
+  fx_lcu_per_usd:
+    IND:
+      2024: 83.669281580941
+    ZAF:
+      2024: 18.3287
+    CHN:
+      2024: 7.1975
+    RUS:
+      2025: 83.6525
+  fx_source: WB
+  IND_coal:
+    source: CIL23, CIL24
+    price_year: 2024
+    wpi_factor_2024: 1.0022
+    basis: Coal India modulated price of 31.05.2023 for raw non-coking coal, other companies (not WCL), without add-ons, at the mine (freight and taxes excluded), times the 0.22% WPI revision of 01.04.2024; the grades G9 to G13 cover the usual power-plant
+      range
+    grades:
+    - grade: G9
+      gcv_kcal_kg:
+      - 4601
+      - 4900
+      rs_per_t: 1488.0
+    - grade: G10
+      gcv_kcal_kg:
+      - 4301
+      - 4600
+      rs_per_t: 1344.0
+    - grade: G11
+      gcv_kcal_kg:
+      - 4001
+      - 4300
+      rs_per_t: 1170.0
+    - grade: G12
+      gcv_kcal_kg:
+      - 3701
+      - 4000
+      rs_per_t: 1087.0
+    - grade: G13
+      gcv_kcal_kg:
+      - 3401
+      - 3700
+      rs_per_t: 1003.0
+    freight: 'not included (no source read: Indian Railways coal freight tariff pending); the SRMC of Indian coal units is a lower bound'
+  CHN_coal:
+    source: NDRC22
+    price_year: 2024
+    kcal_kg: 5500
+    cny_per_t:
+      low: 570.0
+      central: 670.0
+      high: 770.0
+    basis: reasonable range of the medium and long-term contract price of coal at Qinhuangdao port, 5,500 kcal, VAT included (the notice gives the range 570-770; the central is its midpoint)
+  ZAF_coal:
+    source: ESKOM25
+    price_year: 2024
+    own_generation_cost_rm: 98011.0
+    coal_burnt_mt: 106.18
+    gcv_mj_kg: 19.89
+    low_usd_per_t: mine-mouth United States, WEO25 STEPS 2035 (41 USD/t), declared as the lowest reference (AUTHOR_ASSUMPTION for the low)
+    basis: 'own generation costs of Eskom (coal including logistics, uranium, water and liquid fuels; note 34) per tonne of coal burnt: an UPPER BOUND of the cost of coal, used as the central because the integrated report gives only the 2.9% increase of
+      the coal purchase price and not its level'
+  RUS_gas:
+    source: FAS25
+    price_year: 2025
+    kcal_m3: 7900
+    kj_m3: 33080.0
+    basis: regulated wholesale price band (minimum and maximum level) of the gas of Gazprom and affiliates at the outlet of the trunk system by pricing belt, RUB per 1,000 m3 at 7,900 kcal/m3, without VAT, in force from 2026-10-01 to 2029-03-01 (the latest
+      published order; the levels of 2024-2026 are lower); transport to the plant is not included
+    belts_min_rub_per_1000m3:
+    - 7396
+    - 7584
+    - 8285
+    - 6683
+    - 7642
+    - 7818
+    - 7507
+    - 7181
+    - 7642
+    - 7864
+    - 7067
+    - 6888
+    - 8618
+    - 8653
+    - 8141
+    - 8235
+    - 7660
+    - 8505
+    - 8086
+    - 8254
+    - 8618
+    - 7890
+    - 7440
+    - 8087
+    - 6732
+    - 8520
+    - 8207
+    - 8424
+    - 8508
+    - 7856
+    - 8215
+    - 7469
+    - 7203
+    - 7127
+    - 8618
+    - 7923
+    - 6939
+    - 8400
+    - 8316
+    - 7636
+    - 8087
+    - 7099
+    - 8262
+    - 8187
+    - 8023
+    - 7300
+    - 8501
+    - 6177
+    - 7771
+    - 7253
+    - 7840
+    - 8508
+    - 8207
+    - 5489
+    - 4663
+    - 8685
+    belts_max_rub_per_1000m3:
+    - 7528
+    - 7721
+    - 8434
+    - 6804
+    - 7781
+    - 7958
+    - 7641
+    - 7310
+    - 7781
+    - 8005
+    - 7194
+    - 7012
+    - 8773
+    - 8809
+    - 8288
+    - 8383
+    - 7798
+    - 8658
+    - 8232
+    - 8403
+    - 8773
+    - 8033
+    - 7573
+    - 8233
+    - 6853
+    - 8674
+    - 8355
+    - 8575
+    - 8662
+    - 7998
+    - 8362
+    - 7604
+    - 7332
+    - 7256
+    - 8773
+    - 8065
+    - 7064
+    - 8551
+    - 8467
+    - 7773
+    - 8233
+    - 7227
+    - 8411
+    - 8334
+    - 8167
+    - 7432
+    - 8654
+    - 6288
+    - 7911
+    - 7384
+    - 7981
+    - 8662
+    - 8355
+    - 5587
+    - 4748
+    - 8841
+  BRA:
+    declaration: 'The Brazilian prices are the import-priced references of the Americas (IEANEA20) and of the United States (WEO25): a regional proxy, NOT a Brazilian domestic price. Brazilian gas is largely domestic and imported LNG at other levels, and
+      the domestic coal (lignite) is priced at the mine. Pending: the ANEEL CVU table and the CCEE documents.'

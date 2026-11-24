@@ -70,6 +70,17 @@ potential:
     protected_scenario_probabilities: {permissive: 0.3333333333333333, central: 0.3333333333333334, restrictive: 0.3333333333333333}   # OQ-27
     percentiles: [5, 50, 95]
 
+economics:                         # Command 12 (D-46): parametric Monte Carlo of the LCOE over the bins of the joint CF x distance tables
+  n_draws: 20000
+  distribution: triangular         # as D-43: mode at the central value; the alternative is reported too
+  alternative_distribution: uniform
+  percentiles: [5, 50, 95]
+  chunk_draws: 200                 # draws per block
+  supply_curve_points: 101         # capacity share of the supply curve, 0 to 1
+  validation_draws: 200            # draws of the bins versus pixels comparison
+  validation_tolerance: 0.01       # Command 12 criterion: difference of the median below 1%
+  map_decimation: 10               # PNG maps are read with this decimation
+
 roads:
   regions_file: grip_regions.yaml   # relative to this file
   # Fixed after observing the data (OQ-10, closed): RUS reaches 0.9802 with three regions; the rest is

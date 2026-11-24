@@ -252,6 +252,21 @@ class PotentialSettings(BaseModel):
     mc: McSettings
 
 
+class EconomicsSettings(BaseModel):
+    """Parametric Monte Carlo of the LCOE (Command 12): independent draws per country x technology (D-17), D-46."""
+
+    model_config = ConfigDict(extra="forbid")
+    n_draws: int = Field(gt=0)
+    distribution: Literal["triangular", "uniform"]
+    alternative_distribution: Literal["triangular", "uniform"]
+    percentiles: List[float] = Field(min_length=3)
+    chunk_draws: int = Field(gt=0)                             # draws per block (memory bound)
+    supply_curve_points: int = Field(gt=10)                    # points of the supply curve (capacity share 0..1)
+    validation_draws: int = Field(gt=0)                        # bins versus pixels comparison (ZAF)
+    validation_tolerance: float = Field(gt=0)                  # relative difference of the median allowed (Command 12 criterion: 1%)
+    map_decimation: int = Field(gt=0)                          # decimation of the PNG maps
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     paths: PathsSettings
@@ -264,6 +279,7 @@ class Settings(BaseModel):
     roads: RoadsSettings
     suitability: SuitabilitySettings
     potential: PotentialSettings
+    economics: EconomicsSettings
     gem: GemSettings
     masks: MaskSettings = Field(default_factory=MaskSettings)
     harmonize: HarmonizeSettings = Field(default_factory=HarmonizeSettings)

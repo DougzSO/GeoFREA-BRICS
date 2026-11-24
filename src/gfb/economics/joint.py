@@ -36,7 +36,9 @@ def joint_path(settings, iso: str, tech: str) -> Path:
     return settings.data_dir("outputs") / "potential" / f"joint_{iso}_{tech}.npz"
 
 
-def build_joint(ctx: Ctx, params, tech: str, settings, log=print) -> Path:
+def domain_strips(ctx: Ctx, params, tech: str, settings, log=print):
+    """Strips of the domain at the central parameters: yields ``(r0, r1, ok, cf, dist_km, w)`` where ``ok`` is the boolean (rows x cols) mask of the pixels with
+    CF at or above the central minimum and the other values are the arrays of those pixels (CF, distance to the grid, available area km2 ``w``)."""
     pot = settings.potential
     grid = ctx.grid
     H_, W_ = grid.shape
@@ -50,13 +52,10 @@ def build_joint(ctx: Ctx, params, tech: str, settings, log=print) -> Path:
     L1 = int(np.clip(np.searchsorted(limits, slope, side="right"), 1, len(limits) - 1))
     L0 = L1 - 1
     tl = float(np.clip((slope - limits[L0]) / (limits[L1] - limits[L0]), 0.0, 1.0))
-    nb = int(round(pot.cf_bin_max / pot.cf_bin_step)) + 1
-    nd = int(np.ceil(pot.joint_dist_max_km / pot.joint_dist_step_km)) + 1
     names = {"mask": "country_mask.tif", "flags": "scope_masks.tif", "pvout": "pvout_kwh_kwp_day.tif", "wspd": "wind_speed_100m.tif", "cf1": "wind_cf_iec1.tif",
              "cf2": "wind_cf_iec2.tif", "cf3": "wind_cf_iec3.tif", "lc": "land_cover_fractions.tif", "terr": f"terrain_{tech}.tif", "fsc": f"fslope_{tech}.tif",
              "grp": "wdpa_fractions.tif", "fsg": f"fslope_grid_{tech}.tif", "dist": "dist_grid_km.tif", "w": f"water_exclusion_lakes_{water_km:g}km.tif"}
     srcs = {k: rasterio.open(ctx.path(f)) for k, f in names.items()}
-    hist = np.zeros(nb * nd)
     rows = max(16, pot.strip_pixels // W_)
     t0 = time.time()
     try:
@@ -84,15 +83,25 @@ def build_joint(ctx: Ctx, params, tech: str, settings, log=print) -> Path:
             dist = rd("dist", 1)[ok].astype(np.float64)
             if not np.isfinite(dist[w > 0]).all():
                 raise ValueError(f"{ctx.iso} {tech}: pixels of the domain without distance to the grid in rows {r0}-{r1}")
-            dist = np.nan_to_num(dist, nan=0.0)
-            b = np.minimum((cf / pot.cf_bin_step).astype(np.int64), nb - 1)
-            d = np.minimum((dist / pot.joint_dist_step_km).astype(np.int64), nd - 1)
-            hist += np.bincount(b * nd + d, weights=w, minlength=nb * nd)
+            yield r0, r1, ok, cf, np.nan_to_num(dist, nan=0.0), w
             if (r0 // rows) % 5 == 0:
-                log(f"    {ctx.iso} {tech} joint: strip {r0 // rows + 1}/{(H_ + rows - 1) // rows} ({time.time() - t0:.0f}s)")
+                log(f"    {ctx.iso} {tech}: strip {r0 // rows + 1}/{(H_ + rows - 1) // rows} ({time.time() - t0:.0f}s)")
     finally:
         for s_ in srcs.values():
             s_.close()
+
+
+def build_joint(ctx: Ctx, params, tech: str, settings, log=print) -> Path:
+    pot = settings.potential
+    theta = MC.param_ranges(params, tech)["theta"][1]
+    nb = int(round(pot.cf_bin_max / pot.cf_bin_step)) + 1
+    nd = int(np.ceil(pot.joint_dist_max_km / pot.joint_dist_step_km)) + 1
+    hist = np.zeros(nb * nd)
+    t0 = time.time()
+    for _, _, _, cf, dist, w in domain_strips(ctx, params, tech, settings, log):
+        b = np.minimum((cf / pot.cf_bin_step).astype(np.int64), nb - 1)
+        d = np.minimum((dist / pot.joint_dist_step_km).astype(np.int64), nd - 1)
+        hist += np.bincount(b * nd + d, weights=w, minlength=nb * nd)
     out = joint_path(settings, ctx.iso, tech)
     out.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(out, area=hist.reshape(nb, nd), cf_bin_step=pot.cf_bin_step, dist_step_km=pot.joint_dist_step_km, theta=theta)

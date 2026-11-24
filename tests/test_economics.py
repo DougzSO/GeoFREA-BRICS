@@ -87,7 +87,8 @@ def test_proxy_countries_use_the_set_of_other_countries(prop):
 def test_proposed_file_is_marked_not_active():
     text = (ROOT / "config" / "economics_proposed.yaml").read_text(encoding="utf-8")
     assert "NOT ACTIVE" in text.splitlines()[0]
-    assert not (ROOT / "config" / "economics.yaml").exists()
+    # Command 12 activates the accepted parameters in a separate, generated file
+    assert "GENERATED" in (ROOT / "config" / "economics.yaml").read_text(encoding="utf-8").splitlines()[0]
 
 
 def test_weighted_quantile_and_share():

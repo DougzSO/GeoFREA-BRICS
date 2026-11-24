@@ -95,6 +95,25 @@ def build(root: Path, settings) -> Dict[str, object]:
                     add(f"{k}.zone_{zn}.energy_twh_yr.{q}", z["energy_twh_yr_central_rho"][q], "TWh/yr", f"{f}.zones.{zn}.energy_twh_yr_central_rho.{q}", "C10")
                 add(f"{k}.zone_{zn}.stable_area_km2", z["stable_area_km2"], "km2", f"{f}.zones.{zn}.stable_area_km2", "C10")
                 add(f"{k}.zone_{zn}.stable_share_of_zone", z["stable_share_of_zone"], "fraction", f"{f}.zones.{zn}.stable_share_of_zone", "C10")
+    for iso in ISO:
+        lp = qc / f"lcoe_{iso}.json"
+        if not lp.is_file():
+            continue
+        lc = json.loads(lp.read_text(encoding="utf-8"))
+        for t in TECHS:
+            x, k = lc["techs"][t], f"{iso}.{t}"
+            f = f"outputs/qc/lcoe_{iso}.json: techs.{t}"
+            add(f"{k}.lcoe.central_median_usd_mwh", x["lcoe_central_median_usd_mwh"], "USD/MWh", f + ".lcoe_central_median_usd_mwh", "C12")
+            add(f"{k}.lcoe.central_median_without_connection_usd_mwh", x["lcoe_central_median_without_connection_usd_mwh"], "USD/MWh", f + ".lcoe_central_median_without_connection_usd_mwh", "C12")
+            for lab in ("main", "alternative"):
+                for q in ("p05", "p50", "p95"):
+                    add(f"{k}.lcoe.{lab}.median_usd_mwh.{q}", x[lab]["lcoe_median_usd_mwh"][q], "USD/MWh", f"{f}.{lab}.lcoe_median_usd_mwh.{q}", "C12")
+            for sh, d in x["lcoe_at_share_usd_mwh"].items():
+                for q in ("p05", "p50", "p95"):
+                    add(f"{k}.lcoe.at_capacity_share_{sh}.usd_mwh.{q}", d[q], "USD/MWh", f"{f}.lcoe_at_share_usd_mwh.{sh}.{q}", "C12")
+            add(f"{k}.lcoe.capacity_gw_central_rho", x["capacity_gw_central_rho"], "GW", f + ".capacity_gw_central_rho", "C12")
+            if "validation_bins_vs_pixels" in x:
+                add(f"{k}.lcoe.validation_max_rel_diff", x["validation_bins_vs_pixels"]["max_rel_diff"], "fraction", f + ".validation_bins_vs_pixels.max_rel_diff", "C12")
     gem_p = qc / "gem_threshold.json"
     if gem_p.is_file():
         gem = json.loads(gem_p.read_text(encoding="utf-8"))

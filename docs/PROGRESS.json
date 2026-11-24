@@ -16,6 +16,7 @@
     "C8c": {"title": "Literature reading and source closure; D-31..D-37", "status": "PARCIAL"},
     "C8d": {"title": "Paywalled PDFs and parameter closure; D-38", "status": "DONE"},
     "C9": {"title": "Deterministic suitability (median AHP + TOPSIS 4 criteria); D-39, D-40", "status": "DONE"},
+    "C10": {"title": "Weight uncertainty and probabilistic priority zones; D-41", "status": "DONE"},
     "C9": {"title": "Pairwise AHP, TOPSIS", "status": "PENDING"},
     "C10": {"title": "Weight uncertainty, probabilistic suitability", "status": "PENDING"},
     "C11": {"title": "Potential levels and sanity tests", "status": "PENDING"},

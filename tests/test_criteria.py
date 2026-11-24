@@ -154,3 +154,14 @@ def test_capacity_blocked_in_final_mode_with_open_fractions():
         C.technical_capacity_gw(1000.0, 48.0, "solar_pv", openp, final=True)
     okp = {"c20": Parameter(unit="dimensionless", low=0.1, central=0.2, high=0.3, source_abnt="S")}
     assert C.technical_capacity_gw(1000.0, 48.0, "solar_pv", okp, final=True) == pytest.approx(48.0)
+
+
+def test_resource_threshold_removes_pixels_from_f_avail():
+    cf = np.array([0.10, 0.30, 0.45, np.nan], dtype=np.float32)
+    fr = C.resource_pass(cf, 0.30)
+    assert fr[0] == 0 and fr[1] == 1 and fr[2] == 1 and np.isnan(fr[3])
+    one = np.ones(4, dtype=np.float32)
+    zero = np.zeros(4, dtype=np.float32)
+    fa = C.available_fraction(one, zero, one, zero, fr)
+    assert fa[0] == 0 and fa[1] == 1 and np.isnan(fa[3])
+    assert np.array_equal(C.available_fraction(one, zero, one, zero), one)       # without the filter nothing changes

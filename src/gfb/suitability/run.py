@@ -4,7 +4,7 @@
 
 Input: ``interim/<ISO>/criteria/<tech>/`` of Command 8 (``resource_norm``, ``terrain``, ``grid_norm``, ``road_norm``, ``f_avail``,
 ``domain``) with the active parameters. Output: ``cstar.tif`` and ``priority_zone.tif`` (0 outside the zones, 1 top 50%,
-2 top 25%, 3 top 10% of the available area, D-40) beside the inputs; ``outputs/qc/suitability_<ISO>.json``; maps in ``figures/c9``.
+2 top 25%, 3 top 10% of the available area, shares in ``settings.yaml`` ``suitability``, D-40) beside the inputs; ``outputs/qc/suitability_<ISO>.json``; maps in ``figures/c9``.
 Weights: principal eigenvector of ``config/ahp/<tech>.yaml`` (error if CR > 0.10). PIS/NIS are the national maxima and minima of the
 weighted values (D-15). Zone thresholds are area-weighted quantiles of C* with weights ``A x f_avail`` (D-16, D-36).
 """
@@ -16,7 +16,7 @@ import json
 import sys
 import time
 from pathlib import Path
-from typing import Dict, Tuple
+from typing import Dict, Sequence, Tuple
 
 import numpy as np
 import rasterio
@@ -31,7 +31,6 @@ from gfb.suitability import core as S
 CRITERIA = ("resource", "terrain", "grid", "road")
 COST = {"resource": False, "terrain": False, "grid": True, "road": True}
 FILES = {"resource": "resource_norm.tif", "terrain": "terrain.tif", "grid": "grid_norm.tif", "road": "road_norm.tif"}
-TOP_SHARES = (0.10, 0.25, 0.50)          # zones: top 10 / 25 / 50% of the available area (D-40)
 
 
 def _say(msg: str) -> None:
@@ -52,7 +51,7 @@ def _strips(h: int, w: int):
         yield r0, min(h, r0 + rows)
 
 
-def suitability_country(ctx: Ctx, root: Path, log=_say) -> Dict[str, object]:
+def suitability_country(ctx: Ctx, root: Path, shares: Sequence[float], log=_say) -> Dict[str, object]:
     out: Dict[str, object] = {"country": ctx.iso, "techs": {}}
     H_, W_ = ctx.grid.shape
     for t in TECHS:
@@ -108,8 +107,8 @@ def suitability_country(ctx: Ctx, root: Path, log=_say) -> Dict[str, object]:
             fin = np.isfinite(c_all)
             bad = int((~fin).sum())
             c_all, w_all = c_all[fin], w_all[fin]
-            q = geodesy.weighted_percentile(c_all, w_all, [100 * (1 - s) for s in TOP_SHARES])
-            thr = {f"top{int(round(s * 100))}": float(x) for s, x in zip(TOP_SHARES, q)}
+            q = geodesy.weighted_percentile(c_all, w_all, [100 * (1 - s) for s in shares])
+            thr = {f"top{int(round(s * 100))}": float(x) for s, x in zip(shares, q)}
             avail_total = float(w_all.sum(dtype=np.float64))
             zone_area = {k: float(w_all[c_all >= v].sum(dtype=np.float64)) for k, v in thr.items()}
             stats = {
@@ -127,9 +126,8 @@ def suitability_country(ctx: Ctx, root: Path, log=_say) -> Dict[str, object]:
                     c = cs_src.read(1, window=win)
                     z = np.zeros(c.shape, dtype=np.uint8)
                     with np.errstate(invalid="ignore"):
-                        z[c >= thr["top50"]] = 1
-                        z[c >= thr["top25"]] = 2
-                        z[c >= thr["top10"]] = 3
+                        for level, key in enumerate(sorted(thr, key=lambda k: -int(k[3:])), start=1):    # widest zone first
+                            z[c >= thr[key]] = level
                     zdst.write(z, 1, window=win)
         finally:
             for ds in list(srcs.values()) + [favail, dom]:
@@ -158,7 +156,7 @@ def render_maps(ctx: Ctx, fig_dir: Path) -> None:
     g = ctx.grid
     for t in TECHS:
         for name, label, cmap, vmax in (("cstar", "TOPSIS closeness C*", "viridis", 1.0),
-                                        ("priority_zone", "priority zone (1 top 50%, 2 top 25%, 3 top 10%)", "YlOrRd", 3.0)):
+                                        ("priority_zone", "priority zone (1 widest share ... 3 narrowest, D-40)", "YlOrRd", 3.0)):
             f = ctx.crit_dir / t / f"{name}.tif"
             if not f.is_file():
                 continue
@@ -192,7 +190,7 @@ def main(argv=None) -> int:
     for iso in isos:
         _say(f"== {iso}: suitability")
         ctx = Ctx(s, iso)
-        r = suitability_country(ctx, root)
+        r = suitability_country(ctx, root, s.suitability.priority_zone_shares)
         (qc / f"suitability_{iso}.json").write_text(json.dumps(r, indent=1, default=float), encoding="utf-8")
         if not a.no_maps:
             render_maps(ctx, s.data_dir("figures") / "c9")

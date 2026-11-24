@@ -54,3 +54,64 @@ def test_closeness_in_unit_interval_and_ordering():
     top = S.closeness([np.array([0.4], np.float32)], [0.4], [0.0])
     bot = S.closeness([np.array([0.0], np.float32)], [0.4], [0.0])
     assert top[0] == 1.0 and bot[0] == 0.0
+
+
+def _matrices():
+    import yaml as _y
+    d = _y.safe_load((REPO / "config" / "ahp" / "solar_pv.yaml").read_text(encoding="utf-8"))
+    return np.array(d["p10_matrix"]), np.array(d["p90_matrix"]), np.array(d["median_matrix"])
+
+
+def test_closeness_batch_equals_general_formula():
+    rng = np.random.default_rng(3)
+    x = rng.random((500, 4)).astype(np.float32)
+    x[0], x[1] = 0.0, 1.0                                  # reach the extremes
+    w = np.array([[0.5, 0.25, 0.15, 0.10], [0.3, 0.3, 0.2, 0.2]])
+    cb = S.closeness_batch(x, w ** 2, np.ones(4, np.float32), np.zeros(4, np.float32))
+    for j in range(2):
+        vals = [S.weighted_values(x[:, k], w[j, k], cost=False) for k in range(4)]
+        c = S.closeness(vals, w[j], [0.0] * 4)
+        assert np.allclose(cb[:, j], c, atol=1e-5)
+
+
+def test_perturbed_weights_are_reciprocal_consistent_and_reproducible():
+    p10, p90, med = _matrices()
+    a, st = S.sample_pairwise_weights(np.random.default_rng(1), p10, p90, 40)
+    b, _ = S.sample_pairwise_weights(np.random.default_rng(1), p10, p90, 40)
+    assert np.array_equal(a, b) and a.shape == (40, 4) and np.allclose(a.sum(axis=1), 1)
+    assert st["accepted"] == 40 and st["proposed"] >= 40
+    w0, _ = S.ahp_weights(med)
+    assert np.all(np.abs(np.median(a, axis=0) - w0) < 0.1)
+
+
+def test_zone_cut_returns_requested_area_share():
+    from gfb.suitability import uncertainty as U
+    rng = np.random.default_rng(5)
+    n, nb = 20000, 2000
+    x = rng.random((n, 4)).astype(np.float32)
+    x[0], x[1] = 0.0, 1.0
+    w = (rng.random(n) + 0.1).astype(np.float32)
+    cf = rng.random(n).astype(np.float32)
+    w2 = np.array([[0.5, 0.25, 0.15, 0.10], [0.25, 0.25, 0.25, 0.25]]) ** 2
+    one, zero = np.ones(4, np.float32), np.zeros(4, np.float32)
+    hA, hE = U.zone_histograms(x, w, cf, w2, nb, 7000, one, zero)
+    cut, area, en = U.zone_cut(hA, hE, [0.10, 0.25, 0.50])
+    total = float(w.sum(dtype=np.float64))
+    for j in range(2):
+        for k, sh in enumerate([0.10, 0.25, 0.50]):
+            assert area[j, k] >= sh * total - 1e-6 and area[j, k] < (sh + 0.01) * total
+            c = S.closeness_batch(x, w2[j:j + 1], one, zero)[:, 0]
+            b = np.minimum((c * nb).astype(np.int32), nb - 1)
+            assert abs(float(w[b >= cut[j, k]].sum(dtype=np.float64)) - area[j, k]) < 1e-3 * total
+    assert np.all(cut[:, 0] >= cut[:, 1]) and np.all(cut[:, 1] >= cut[:, 2])
+
+
+def test_closeness_batch_with_non_unit_extremes_matches_general_formula():
+    rng = np.random.default_rng(9)
+    x = (0.05 + 0.9 * rng.random((300, 4))).astype(np.float32)
+    xmax, xmin = x.max(axis=0), x.min(axis=0)
+    w = np.array([[0.4, 0.3, 0.2, 0.1]])
+    cb = S.closeness_batch(x, w ** 2, xmax, xmin)[:, 0]
+    vals = [S.weighted_values(x[:, k], w[0, k], cost=False) for k in range(4)]
+    c = S.closeness(vals, [v.max() for v in vals], [v.min() for v in vals])
+    assert np.allclose(cb, c, atol=1e-5)

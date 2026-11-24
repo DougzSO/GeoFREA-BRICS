@@ -560,6 +560,30 @@ TOPSIS defines priority zones as quantiles of C* weighted by available area in e
 P(pixel in the top 25%) and capacity in the zones with P5-P95. Conservative/optimistic scenarios are P5/P95 of the parametric
 uncertainty, not thresholds on C*. The tau threshold is removed (it was not present in `config` or in the code).
 
+## D-41 Minimum resource threshold for technical potential and priority zones. APPROVED (author, 2026-11-24)
+
+- **Statement:** a pixel whose annual capacity factor is below a minimum enters neither the technical potential nor the priority zones
+  (it leaves `f_avail`, so the domain, the weights A x f_avail and the P5-P95 normalization of D-15 use only pixels at or above it). Same
+  construction for solar and wind. Variable: annual CF per pixel (solar: PVOUT/24, DC basis, D-07; wind: CF of the IEC class of the pixel,
+  D-21). Range by the standard rule (min / median / max of one value per independent full-text source); a source without a cut enters as 0.
+  The parameter is part of the Monte Carlo of Command 11, and Command 11 outputs the curve technical potential (GW and TWh/yr) x minimum CF.
+- **Wind values read (CF):** LOPEZ et al. (2012), onshore wind defined as gross CF >= 30% at 80 m (net 25.5%; the gross figure is used because the
+  GWA capacity-factor layers carry no losses): 0.30. DENG et al. (2015), cut-off 6 m/s at hub height (pp. 241-242, resource cut-off table), about 0.301 CF.
+  RYBERG et al. (2018), Table 2 (p. 5): exclusion below 4.5 m/s in 45% of 53 studies, about 0.162 CF. MCKENNA et al. (2022), Table 2: no resource
+  threshold listed (wind speed is treated as technical potential), so no value. SHAO et al. (2020, supporting review): 5.5 m/s in a cited study, about 0.245 CF,
+  dependent on a cited study and not counted.
+- **Speed to CF conversion:** the CF of the IEC class chosen per pixel (D-21) in the GWA layers, which apply the turbine curves of DAVIS et al. (2023) to the local
+  wind distribution, median over pixels with mean speed within 0.1 m/s of the threshold; the medians of the five countries are within 0.14-0.18 (4.5 m/s)
+  and 0.29-0.32 (6 m/s) (`C:/dev/_audits` script 04_speed_cf, summarized in `docs/PARAMETER_SOURCES.md`).
+- **Wind range:** low 0.162 (Ryberg), central 0.30 (Lopez; median of 0.162, 0.30, 0.301), high 0.301 (Deng); n = 3.
+- **Solar values read:** DENG et al. (2015), pp. 241-242: no area excluded by PV resource (lowest GHI of the study about 800 kWh/m2/yr): 0. LOPEZ et al. (2012): utility PV with no
+  resource cut: 0. DUPONT et al. (2020): no resource cut (EROI limits, not a resource threshold): 0. RYBERG et al. (2018), Table 2 (p. 5): below 3.0 kWh/m2/day GHI
+  (17% of the studies; the text says studies suggest about 5 and that 5 is too strict for Europe). AL GARNI and AWASTHI (2017) and SANCHEZ-LOZANO et al. (2013) use
+  irradiation as a weighted criterion with no minimum: no value.
+- **Solar range:** low 0 and central 0 (three of four sources have no cut). The high (Ryberg, GHI 3.0 kWh/m2/day) needs the PVOUT/GHI ratio of the pixel in the Global Solar Atlas;
+  the GHI layer is not in the data root and the download was not reachable by code, so the high is OPEN (OQ-26) and the solar threshold is OPEN with the provisional central 0.
+- **Source:** values above; no ABNT reference is new except MCKENNA, R. et al. (arXiv:2103.09781) already listed (MCK22).
+
 ## Adopted by the author (2026-11-24)
 
 Slope limits (solar 1.72/6.43/16.7 deg; wind 8.5/13.15/19 deg), power density (solar 36.1/48/72.9 MWdc/km2; wind 2.8/3.5/5 MW/km2),

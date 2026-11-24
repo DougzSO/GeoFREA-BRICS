@@ -45,6 +45,8 @@ GATE = 0.95                 # D-24
 FINE_FACTOR = 10            # 0.001 degree for protected areas, lakes and setbacks (D-28)
 DIST_CAP_KM = 100.0
 SAMPLE_N = 200_000
+CF_HIST_STEP = 0.01          # reporting grid of the available-area histogram by capacity factor (D-41 curve)
+CF_HIST_BINS = 100
 CORR_COLS = ["resource", "terrain", "grid", "road"]  # D-31..D-35: final TOPSIS criteria
 PROTECTED_SCENARIOS = ("central", "permissive", "restrictive")
 WATER_LEVELS = ("low", "central", "high")
@@ -242,6 +244,7 @@ def criteria_pass(ctx: Ctx, params, log=_say) -> Dict[str, object]:
     gcodes = list(vectors.WDPA_GROUPS)
     usable = {t: lc_usable(params, t) for t in TECHS}
     wkm = water_buffer_km(params, ctx.water)
+    cf_min = {t: pv(params, f"resource.cf_min.{t}") for t in TECHS}      # D-41
     prot_file = ("wdpa_buffer_%gkm.tif" % float(params["protected.sensitivity_buffer_km"].high)) if ctx.protected == "restrictive" else "wdpa_fractions.tif"
     names = {"mask": "country_mask.tif", "flags": "scope_masks.tif", "pvout": "pvout_kwh_kwp_day.tif", "wspd": "wind_speed_100m.tif",
              "cf1": "wind_cf_iec1.tif", "cf2": "wind_cf_iec2.tif", "cf3": "wind_cf_iec3.tif",
@@ -260,7 +263,8 @@ def criteria_pass(ctx: Ctx, params, log=_say) -> Dict[str, object]:
         outs[(t, "domain")] = rasterio.open(d / "domain.tif", "w", dtype="uint8", predictor=2, **prof)
 
     acc = {t: dict(country_km2=0.0, dom_km2=0.0, nodata={k: 0.0 for k in MANDATORY}, valid_km2=0.0, avail_km2=0.0, zero_km2=0.0,
-                   vec={k: [] for k in CORR_COLS}, lat=[], area=[]) for t in TECHS}
+                   vec={k: [] for k in CORR_COLS}, lat=[], area=[], removed_km2=0.0, avail_cf_km2=0.0,
+                   cf_hist=np.zeros(CF_HIST_BINS + 1)) for t in TECHS}
     t0 = time.time()
     try:
         for r0 in range(0, H_, rows):
@@ -287,7 +291,9 @@ def criteria_pass(ctx: Ctx, params, log=_say) -> Dict[str, object]:
                 res = C.solar_cf(pvout) if t == "solar_pv" else C.wind_cf_by_class(wspd, *cfs)[0]
                 terr, fs = rd(f"terrain_{t}", 1), rd(f"fs_{t}", 1)
                 f_lc = C.usable_fraction(lcf, LC.CLASS_CODES, usable[t])
-                f_avail = C.available_fraction(f_lc, f_prot, fs, f_water)
+                f_pre = C.available_fraction(f_lc, f_prot, fs, f_water)
+                f_res = C.resource_pass(res, cf_min[t])
+                f_avail = C.available_fraction(f_lc, f_prot, fs, f_water, f_res)
                 layers_ok = {"resource": np.isfinite(res), "terrain": np.isfinite(terr), "fslope": np.isfinite(fs), "landcover": np.isfinite(f_lc)}
                 finite_all = np.ones_like(dom0)
                 for k in MANDATORY:
@@ -299,6 +305,13 @@ def criteria_pass(ctx: Ctx, params, log=_say) -> Dict[str, object]:
                 a["valid_km2"] += float(area[ok0].sum(dtype=np.float64))
                 a["zero_km2"] += float(area[ok0 & ~dom].sum(dtype=np.float64))
                 a["avail_km2"] += float((area * np.nan_to_num(f_avail, nan=0.0))[dom].sum(dtype=np.float64))
+                # D-41: area removed by the minimum CF, energy basis and the histogram behind the potential x threshold curve
+                pre = np.nan_to_num(f_pre, nan=0.0) * area
+                okp = ok0 & (f_pre > 0)
+                a["removed_km2"] += float(pre[okp & (f_res == 0)].sum(dtype=np.float64))
+                a["avail_cf_km2"] += float((np.where(dom, area * np.nan_to_num(f_avail, nan=0.0) * np.nan_to_num(res, nan=0.0), 0.0)).sum(dtype=np.float64))
+                b = np.clip((res[okp] / CF_HIST_STEP).astype(np.int64), 0, CF_HIST_BINS)
+                a["cf_hist"] += np.bincount(b, weights=pre[okp], minlength=CF_HIST_BINS + 1)[:CF_HIST_BINS + 1]
                 write = {"resource_raw": res, "terrain": terr, "grid_raw": dgrid, "road_raw": droad, "f_avail": f_avail}
                 for n, arr in write.items():
                     outs[(t, n)].write(np.where(dom, arr, np.nan).astype(np.float32), 1, window=win)
@@ -461,6 +474,9 @@ def run_country(settings: Settings, params, iso: str, force: bool, maps: bool, r
         report["techs"][t] = {
             "country_km2": a["country_km2"], "domain_after_explicit_masks_km2": a["dom_km2"], "nodata_km2": a["nodata"], "coverage": cov,
             "valid_km2": a["valid_km2"], "zero_f_avail_km2": a["zero_km2"], "available_km2": a["avail_km2"],
+            "cf_min": pv(params, f"resource.cf_min.{t}"), "removed_by_cf_min_km2": a["removed_km2"],
+            "available_before_cf_min_km2": a["avail_km2"] + a["removed_km2"],
+            "available_cf_weighted_km2": a["avail_cf_km2"], "cf_hist_available_km2": a["cf_hist"].tolist(), "cf_hist_step": CF_HIST_STEP,
             "available_share_of_country": a["avail_km2"] / a["country_km2"] if a["country_km2"] else float("nan"),
             "available_share_of_domain": a["avail_km2"] / a["dom_km2"] if a["dom_km2"] else float("nan"),
         }

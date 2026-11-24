@@ -4,7 +4,7 @@ available fraction (D-28, D-30) and the weighted Spearman correlation.
 
 from __future__ import annotations
 
-from typing import Dict, Mapping, Sequence, Tuple
+from typing import Dict, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -82,17 +82,28 @@ def normalize_p5_p95(raw: np.ndarray, weights: np.ndarray, domain: np.ndarray) -
     return out, (lo, hi)
 
 
-def available_fraction(f_lc: np.ndarray, f_protected: np.ndarray, f_slope: np.ndarray, f_water: np.ndarray) -> np.ndarray:
-    """``f_avail = f_landcover x (1 - f_protected) x f_slope<=limit x (1 - f_water)`` (D-28, D-30, D-31, D-33).
-    NaN if any factor is NaN."""
-    return (f_lc * (1.0 - f_protected) * f_slope * (1.0 - f_water)).astype(np.float32)
+def resource_pass(cf: np.ndarray, cf_min: float) -> np.ndarray:
+    """1 where the annual capacity factor reaches the minimum (D-41), 0 below it, NaN where the CF is missing."""
+    out = (cf >= cf_min).astype(np.float32)
+    out[~np.isfinite(cf)] = np.nan
+    return out
+
+
+def available_fraction(f_lc: np.ndarray, f_protected: np.ndarray, f_slope: np.ndarray, f_water: np.ndarray,
+                       f_resource: Optional[np.ndarray] = None) -> np.ndarray:
+    """``f_avail = f_landcover x (1 - f_protected) x f_slope<=limit x (1 - f_water) x f_resource`` (D-28, D-30, D-31, D-33,
+    D-41); ``f_resource`` is the 0/1 minimum-CF filter. NaN if any factor is NaN."""
+    out = f_lc * (1.0 - f_protected) * f_slope * (1.0 - f_water)
+    if f_resource is not None:
+        out = out * f_resource
+    return out.astype(np.float32)
 
 
 def technical_capacity_gw(available_km2: float, rho_mw_km2: float, technology: str, usable_params: Mapping[str, object], final: bool = False) -> float:
     """Technical capacity ``Cap = A x f_avail x rho`` in GW from the available area (D-30, D-37, D-38).
 
-    In final mode solar capacity is refused while any usable fraction of the technology is still OPEN (no source,
-    Command 8d, D-38): a draft number must never reach a report.
+    In final mode capacity is refused while any usable fraction or the minimum-CF threshold (``usable_params``, D-38, D-41) of the
+    technology is still OPEN (no source): a draft number must never reach a report.
     """
     if final:
         open_ = sorted(k for k, p in usable_params.items() if getattr(p, "status", "OK") == "OPEN")

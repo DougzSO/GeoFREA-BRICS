@@ -90,9 +90,13 @@ def test_reports_gate_and_correlation_matrices(S, iso):
         assert r["correlation"][t]["sample_size"] > 1000
 
 
-def test_draft_mode_is_required_because_parameters_are_open():
+def test_draft_mode_is_required_only_while_parameters_are_open():
     params, reqs = load_parameters(REPO / "config" / "parameters.yaml")
-    with pytest.raises(Exception):
+    any_open = any(params[n].is_open for n in reqs["criteria"])
+    if any_open:
+        with pytest.raises(Exception):
+            assert_stage_ready("criteria", params, reqs)
+    else:
         assert_stage_ready("criteria", params, reqs)
 
 

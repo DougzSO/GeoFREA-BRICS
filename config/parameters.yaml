@@ -56,6 +56,21 @@ parameters:
       source_abnt: MCKENNA, R. et al. Reviewing methods and assumptions for high-resolution large-scale onshore wind energy potential assessments. arXiv:2103.09781,
         Table 2 (protected areas, 0-2 km).
       notes: 'D-31. Buffer around WDPA polygons: 0 in the central and permissive scenarios, 2 km in the restrictive one.'
+  resource:
+    cf_min:
+      solar_pv:
+        status: OPEN
+        unit: dimensionless
+        low: 0.0
+        central: 0.0
+        notes: "D-41. Minimum annual DC capacity factor (PVOUT/24). Three of four sources have no resource cut (Deng 2015, Lopez 2012, Dupont 2020), so low = central = 0. The high is OPEN (OQ-26): Ryberg 2018 gives 3.0 kWh/m2/day of GHI and the GHI layer of the Global Solar Atlas, needed for the PVOUT/GHI ratio, is not in the data root."
+      wind_onshore:
+        low: 0.162
+        central: 0.30
+        high: 0.301
+        unit: dimensionless
+        source_abnt: "RYBERG, D. S.; ROBINIUS, M.; STOLTEN, D. Evaluating land eligibility constraints of renewable energy sources in Europe. Energies, v. 11, n. 5, art. 1246, 2018. Table 2 (below 4.5 m/s). | LOPEZ, A. et al. U.S. renewable energy technical potentials: a GIS-based analysis. Golden: NREL, 2012. (NREL/TP-6A20-51946), gross CF of 30% at 80 m. | DENG, Y. Y. et al. Quantifying a realistic, worldwide wind and solar electricity supply. Global Environmental Change, v. 31, p. 239-252, 2015. DOI: 10.1016/j.gloenvcha.2015.01.005, cut-off of 6 m/s at hub height."
+        notes: "D-41. Minimum annual capacity factor of the IEC class chosen per pixel (D-21). Speeds converted to CF with the GWA layers (Davis et al. 2023 curves): 4.5 m/s -> 0.162, 6 m/s -> 0.301; Lopez gives 0.30 directly (gross). McKenna 2022 (Table 2) has no threshold. n = 3."
   landcover:
     usable:
       solar_pv:
@@ -324,3 +339,7 @@ stage_requirements:
   - landcover.usable.wind_onshore.c90
   - landcover.usable.wind_onshore.c95
   - landcover.usable.wind_onshore.c100
+  - power_density.solar_pv
+  - power_density.wind_onshore
+  - resource.cf_min.solar_pv
+  - resource.cf_min.wind_onshore

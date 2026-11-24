@@ -40,6 +40,20 @@ layer_sources:
   roads: raw
   gem: manifest
 
+# D-40: priority zones are the top shares of the available area by C*; D-12 and Command 10: weight perturbation.
+suitability:
+  priority_zone_shares: [0.10, 0.25, 0.50]
+  perturbation:
+    batch: 50                 # realizations added per step
+    min_realizations: 100
+    max_realizations: 2000
+    convergence_tol: 0.01     # mean energy in the headline zone, N/2 versus N (Command 10)
+    convergence_hits: 2       # consecutive batches under the tolerance
+    convergence_share: 0.25   # the headline zone (top 25% of the available area)
+    cstar_hist_bins: 4000     # C* quantile resolution = 1 / bins
+    stable_probability: 0.9   # "stable priority": P(in zone) at or above this
+    block_pixels: 100000      # pixels per block (memory bound)
+
 roads:
   regions_file: grip_regions.yaml   # relative to this file
   # Fixed after observing the data (OQ-10, closed): RUS reaches 0.9802 with three regions; the rest is

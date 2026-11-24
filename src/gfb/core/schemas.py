@@ -188,6 +188,37 @@ class HarmonizeSettings(BaseModel):
     strip_rows: int = Field(default=1000, gt=0)  # row strips bound the memory of one read
 
 
+class PerturbationSettings(BaseModel):
+    """Weight perturbation of Command 10 (D-12, D-40). Convergence: the mean energy in the top-25% zone changes less than
+    ``convergence_tol`` between N/2 and N realizations, on ``convergence_hits`` consecutive batches."""
+
+    model_config = ConfigDict(extra="forbid")
+    batch: int = Field(gt=0)
+    min_realizations: int = Field(gt=0)
+    max_realizations: int = Field(gt=0)
+    convergence_tol: float = Field(gt=0, lt=1)
+    convergence_hits: int = Field(gt=0)
+    convergence_share: float = Field(gt=0, lt=1)        # the zone share whose energy is monitored
+    cstar_hist_bins: int = Field(gt=10)                 # resolution of the area-weighted C* quantile (1 / bins)
+    stable_probability: float = Field(gt=0, le=1)       # "stable priority": P at or above this value
+    block_pixels: int = Field(gt=0)                     # pixels per block in the per-pixel passes (memory bound)
+
+
+class SuitabilitySettings(BaseModel):
+    """Priority zones (D-40): shares of the available area taken from the top of the C* distribution."""
+
+    model_config = ConfigDict(extra="forbid")
+    priority_zone_shares: List[float] = Field(min_length=1)    # D-40: 0.10 / 0.25 / 0.50; the 0.25 share is the headline zone
+    perturbation: PerturbationSettings
+
+    @field_validator("priority_zone_shares")
+    @classmethod
+    def _shares(cls, v: List[float]) -> List[float]:
+        if any(not (0.0 < x < 1.0) for x in v) or any(b <= a for a, b in zip(v, v[1:])):
+            raise ValueError("priority_zone_shares must be strictly increasing values in (0, 1)")
+        return v
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     paths: PathsSettings
@@ -198,6 +229,7 @@ class Settings(BaseModel):
     rng: RngSettings
     layer_sources: LayerSources = Field(default_factory=LayerSources)
     roads: RoadsSettings
+    suitability: SuitabilitySettings
     gem: GemSettings
     masks: MaskSettings = Field(default_factory=MaskSettings)
     harmonize: HarmonizeSettings = Field(default_factory=HarmonizeSettings)

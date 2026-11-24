@@ -1,0 +1,97 @@
+technology: wind_onshore
+criteria:
+- resource
+- terrain
+- grid
+- road
+median_matrix:
+- - 1.0
+  - 2.1969
+  - 1.9729
+  - 2.2582
+- - 0.4552
+  - 1.0
+  - 0.9158
+  - 0.8476
+- - 0.5069
+  - 1.092
+  - 1.0
+  - 1.4907
+- - 0.4428
+  - 1.1798
+  - 0.6708
+  - 1.0
+p10_matrix:
+- - 1.0
+  - 1.9902
+  - 1.727
+  - 1.7743
+- - 0.4255
+  - 1.0
+  - 0.7377
+  - 0.2787
+- - 0.4437
+  - 0.8796
+  - 1.0
+  - 1.0831
+- - 0.228
+  - 0.4992
+  - 0.4874
+  - 1.0
+p90_matrix:
+- - 1.0
+  - 2.3503
+  - 2.2537
+  - 4.386
+- - 0.5025
+  - 1.0
+  - 1.1368
+  - 2.0034
+- - 0.579
+  - 1.3556
+  - 1.0
+  - 2.0517
+- - 0.5636
+  - 3.5884
+  - 0.9233
+  - 1.0
+n_per_criterion:
+  resource: 3
+  terrain: 4
+  grid: 2
+  road: 4
+n_pairs:
+- - 3
+  - 3
+  - 2
+  - 3
+- - 3
+  - 4
+  - 2
+  - 4
+- - 2
+  - 2
+  - 2
+  - 2
+- - 3
+  - 4
+  - 2
+  - 4
+consistency_ratio_median: 0.0078
+eigen_weights:
+  resource: 0.4135
+  terrain: 0.1811
+  grid: 0.2242
+  road: 0.1811
+studies:
+- ALQ26 (Frontiers 2026)
+- EGY26 (J. Eng. Appl. Sci. 2026)
+- Latinopoulos15 (geometric mean of 2 policy scenarios)
+- 'Panagiotidou16 (Resources 5, Table 9: slope, road)'
+source_codes: ALQ26; EGY26; LAT15; PAN16
+sources_abnt: 'Frontiers in Built Environment, 2026. A spatial GIS-AHP framework for integrating hybrid renewable energy suitability with urban growth planning in
+  arid regions (Al-Qassim, Arábia Saudita). DOI: 10.3389/fbuil.2026.1959364. | Optimal wind energy site selection in Egypt using a GIS-AHP and remote sensing-based
+  approach. Journal of Engineering and Applied Science, 2026. DOI: 10.1186/s44147-026-01283-1. | LATINOPOULOS, D.; KECHAGIA, K. A GIS-based multi-criteria evaluation
+  for wind farm site selection. A regional scale application in Greece. Renewable Energy, v. 78, p. 550-560, 2015. DOI: 10.1016/j.renene.2015.01.041. | PANAGIOTIDOU,
+  M.; XYDIS, G.; KORONEOS, C. Environmental siting framework for wind farms: a case study in the Dodecanese Islands. Resources, v. 5, n. 3, art. 24, 2016. DOI: 10.3390/resources5030024.'
+notes: Median (log space) and P10-P90 of the pairwise ratios of the studies that have both criteria (Command 8d); adopted by the author (Command 8d review).

@@ -48,7 +48,7 @@ never hardcoded in source.
 ## Scope decisions
 
 See `docs/METHODOLOGY.md` (D-01 to D-14). Do not reintroduce biomass, OWA, GHG/MACC, population,
-seismic, transport decarbonization, OAT sensitivity or the tau sweep.
+seismic, transport decarbonization, OAT sensitivity or any threshold sweep.
 
 ## Working agreements
 

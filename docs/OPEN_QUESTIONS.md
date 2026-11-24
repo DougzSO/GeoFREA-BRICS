@@ -8,7 +8,7 @@ Format: ID, status, question, linked decision, evidence needed, opened by.
 | OQ-01 | RESOLVED by D-21 (author, 2026-11-23) | IEC class per pixel by local mean wind speed at 100 m (IEC 61400-1 reference speeds). GWA class-to-speed statement still to be confirmed; stop and report if it differs. | D-07, D-21 | GWA documentation read in a browser | C3 |
 | OQ-02 | RESOLVED -> D-31 | Graded IUCN scores removed: protected areas are exclusion only. | D-31 | none | C8c |
 | OQ-03 | OPEN | Merge of grid and roads criteria. | D-10 | Weighted Spearman matrix (Command 8) | C3 |
-| OQ-04 | OPEN | Perturbation dispersion, accepted realizations N and tau for the pairwise-comparison uncertainty. | D-12 | Source or sensitivity of CR acceptance rate | C3 |
+| OQ-04 | OPEN | Perturbation dispersion, accepted realizations N for the pairwise-comparison uncertainty. | D-12 | Source or sensitivity of CR acceptance rate | C3 |
 | OQ-05 | OPEN | Suitability-probability levels (proposal P >= 0.9 / 0.5 / 0.1). | D-13 | Author verdict | C3 |
 | OQ-06 | OPEN | Effective wind power density (f_land x rho). Source A uses 0.18 MW/km2 effective for wind versus 2.25 MW/km2 for solar. | D-10 (R2.1) | Literature table compiled in Command 11 | C3 |
 | OQ-07 | OPEN | ZAF discount rate (11% vs 11.5%) and DOI/version inconsistency (20184266 vs 20344634) found in the Command 1 audit. | D-03 | Author check. Parameters become ranges in Command 12 | C3 |
@@ -29,5 +29,5 @@ Format: ID, status, question, linked decision, evidence needed, opened by.
 | OQ-22 | RESOLVED -> D-37 | rho is density per project area, f_avail the share of land that can host projects; no double counting. | D-37 | none | C8c |
 | OQ-23 | RESOLVED | Definition of the usable fraction of solar: see D-38 (share that can host projects considering competing uses, Hoogwijk; same for solar and wind; Lopez only as a ceiling; Korfiati not used). Values: two sources (Deng 2015, Dupont 2020), tier PARTIAL, for the author to settle (Command 8d). | D-30, D-37, D-38 | - | C8d |
 | OQ-24 | RESOLVED | Wind wetland c90 = STRUCTURAL 0 (Lopez 2012, Table A-5); active `parameters.yaml` corrected. | D-30, tier rule | - | C8d |
-| OQ-25 | OPEN | Command 8d read the supplied PDFs. Still missing: Uyan 2013 (not in the folder) and Watson and Hudson 2015 (the file `Karen_2022.pdf` is urban green infrastructure in Malaysia, with no siting weights, so it cannot replace it). Wind AHP: grid is covered by 2 full-text studies (target 3). Author: supply Uyan 2013 and a wind or solar AHP study with a grid criterion, or accept n = 2 for wind grid. | D-10 | Author supplies PDFs or accepts | C8d |
+| OQ-25 | PARTIAL (n = 2 accepted, L-19; update if Watson and Hudson 2015 is supplied) | Command 8d read the supplied PDFs. Still missing: Uyan 2013 (not in the folder) and Watson and Hudson 2015 (the file `Karen_2022.pdf` is urban green infrastructure in Malaysia, with no siting weights, so it cannot replace it). Wind AHP: grid is covered by 2 full-text studies (target 3). Author: supply Uyan 2013 and a wind or solar AHP study with a grid criterion, or accept n = 2 for wind grid. | D-10 | Author supplies PDFs or accepts | C8d |
 

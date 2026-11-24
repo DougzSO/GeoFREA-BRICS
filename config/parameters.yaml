@@ -6,88 +6,321 @@
 # Command 8c: D-31..D-37 removed the protected-area scores, the 22 land-cover class scores, the proximity caps,
 # the TRI and terrain weights, the slope score limit and f_min (see docs/PARAMETER_SOURCES.md, "removed by D-xx").
 # Land cover enters only through the usable fractions (D-30, D-32).
+#
+# Command 9 prelude (author review of Command 8d): slope, density, water and protection ranges adopted from the proposals;
+# usable fractions follow D-39 (central by technology source, low Deng 2015, high min(1.25 x central, 1)). AHP matrices: config/ahp/.
 
 parameters:
   terrain:
     slope_exclusion_limit_deg:
       solar_pv:
-        status: OPEN
+        low: 1.72
+        central: 6.43
+        high: 16.7
         unit: degree
-        central: 17.0
-        notes: "Slope above which the terrain is excluded (f_slope<=limit, D-28) and at which the terrain criterion reaches 0 (D-35). Provisional value of source A; proposed range in docs/PARAMETER_SOURCES.md (10 degrees, Owusu-Obeng 2025)."
+        source_abnt: 'LOPEZ, A.; ROBERTS, B.; HEIMILLER, D.; BLAIR, N.; PORRO, G. U.S. renewable energy technical potentials: a GIS-based analysis. Golden: NREL,
+          2012. (NREL/TP-6A20-51946). | KORFIATI, A. et al. Estimation of the global solar energy potential and photovoltaic cost with the use of open data. International
+          Journal of Sustainable Energy Planning and Management, v. 9, p. 17-30, 2016. DOI: 10.5278/ijsepm.2016.9.3. | Microgrid deployment framework to support drayage
+          electrification. arXiv:2410.01684. | OWUSU-OBENG, P. Y.; MILLER, S. R.; MILLS, S. B.; CRAIG, M. T. Optimizing utility-scale solar siting for local economic
+          benefits and regional decarbonization. arXiv:2504.12508, 2025. | DENG, Y. Y. et al. Quantifying a realistic, worldwide wind and solar electricity supply.
+          Global Environmental Change, v. 31, p. 239-252, 2015. DOI: 10.1016/j.gloenvcha.2015.01.005. | DUPONT, E.; KOPPELAAR, R.; JEANMART, H. Global available solar
+          energy under physical and energy return on investment constraints. Applied Energy, v. 257, art. 113968, 2020. DOI: 10.1016/j.apenergy.2019.113968.'
+        notes: D-28/D-35. Min/median/max of 6 independent sources (Command 8d); adopted by the author (Command 8d review).
       wind_onshore:
-        status: OPEN
+        low: 8.5
+        central: 13.15
+        high: 19
         unit: degree
-        central: 22.0
-        notes: "Provisional value of source A; proposed 8.5 / 11.3 / 19 degrees (docs/PARAMETER_SOURCES.md)."
+        source_abnt: 'RYBERG, D. S.; ROBINIUS, M.; STOLTEN, D. Evaluating land eligibility constraints of renewable energy sources in Europe. Energies, v. 11, n.
+          5, art. 1246, 2018. DOI: 10.3390/en11051246. | LOPEZ, A.; ROBERTS, B.; HEIMILLER, D.; BLAIR, N.; PORRO, G. U.S. renewable energy technical potentials: a
+          GIS-based analysis. Golden: NREL, 2012. (NREL/TP-6A20-51946). | EUREK, K. et al. An improved global wind resource estimate for integrated assessment models.
+          Energy Economics, v. 64, p. 552-567, 2017 (manuscrito aceito). | OWUSU-OBENG, P. Y.; MILLER, S. R.; MILLS, S. B.; CRAIG, M. T. Optimizing utility-scale
+          solar siting for local economic benefits and regional decarbonization. arXiv:2504.12508, 2025. | DENG, Y. Y. et al. Quantifying a realistic, worldwide wind
+          and solar electricity supply. Global Environmental Change, v. 31, p. 239-252, 2015. DOI: 10.1016/j.gloenvcha.2015.01.005.'
+        notes: D-28/D-35. Min/median/max of 4 independent sources (Command 8d); adopted by the author (Command 8d review).
   water:
     exclusion_buffer_km:
       low: 0.0
       central: 0.5
       high: 1.0
       unit: km
-      source_abnt: "MCKENNA, R. et al. Reviewing methods and assumptions for high-resolution large-scale onshore wind energy potential assessments. arXiv:2103.09781, Table 2 (water bodies, 0-1 km)."
-      notes: "D-33. Central = midpoint of the reported range (rule for n < 3)."
+      source_abnt: MCKENNA, R. et al. Reviewing methods and assumptions for high-resolution large-scale onshore wind energy potential assessments. arXiv:2103.09781,
+        Table 2 (water bodies, 0-1 km).
+      notes: 'D-33 (corrected): buffer on water bodies (HydroLAKES) only. Central = midpoint of the reported range (rule for n < 3).'
   protected:
     sensitivity_buffer_km:
       low: 0.0
       central: 0.0
       high: 2.0
       unit: km
-      source_abnt: "MCKENNA, R. et al. Reviewing methods and assumptions for high-resolution large-scale onshore wind energy potential assessments. arXiv:2103.09781, Table 2 (protected areas, 0-2 km)."
-      notes: "D-31. Buffer around WDPA polygons: 0 in the central and permissive scenarios, 2 km in the restrictive one."
+      source_abnt: MCKENNA, R. et al. Reviewing methods and assumptions for high-resolution large-scale onshore wind energy potential assessments. arXiv:2103.09781,
+        Table 2 (protected areas, 0-2 km).
+      notes: 'D-31. Buffer around WDPA polygons: 0 in the central and permissive scenarios, 2 km in the restrictive one.'
   landcover:
     usable:
       solar_pv:
-        c10: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Tree cover. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
-        c20: {status: OPEN, unit: dimensionless, central: 1.0, notes: "Shrubland. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
-        c30: {status: OPEN, unit: dimensionless, central: 1.0, notes: "Grassland. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
-        c40: {status: OPEN, unit: dimensionless, central: 1.0, notes: "Cropland. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
-        c50: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Built-up. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
-        c60: {status: OPEN, unit: dimensionless, central: 1.0, notes: "Bare / sparse vegetation. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
-        c70: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Snow and ice. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
-        c80: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Permanent water. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
-        c90: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Herbaceous wetland. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
-        c95: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Mangroves. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
-        c100: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Moss and lichen. Provisional: usable 1 where the source-A score is above 0, else 0 (no class-level solar source, Command 8b)."}
+        c10:
+          status: STRUCTURAL
+          low: 0.0
+          central: 0.0
+          high: 0.0
+          unit: dimensionless
+          source_abnt: 'DENG, Y. Y. et al. Quantifying a realistic, worldwide wind and solar electricity supply. Global Environmental Change, v. 31, p. 239-252, 2015.
+            DOI: 10.1016/j.gloenvcha.2015.01.005. | DUPONT, E.; KOPPELAAR, R.; JEANMART, H. Global available solar energy under physical and energy return on investment
+            constraints. Applied Energy, v. 257, art. 113968, 2020. DOI: 10.1016/j.apenergy.2019.113968.'
+          notes: 'Tree cover: structural exclusion by the sources listed.'
+        c20:
+          low: 0.01
+          central: 0.1
+          high: 0.125
+          unit: dimensionless
+          source_abnt: 'DUPONT, E.; KOPPELAAR, R.; JEANMART, H. Global available solar energy under physical and energy return on investment constraints. Applied
+            Energy, v. 257, art. 113968, 2020. DOI: 10.1016/j.apenergy.2019.113968. | LOW: DENG, Y. Y. et al. Quantifying a realistic, worldwide wind and solar electricity
+            supply. Global Environmental Change, v. 31, p. 239-252, 2015. DOI: 10.1016/j.gloenvcha.2015.01.005.'
+          notes: 'Shrubland. D-39: central by source of the technology (wind: Hoogwijk 2004; solar: Dupont 2020); low = Deng 2015 medium case; high = min(1.25 x central,
+            1), +/-25% sensitivity of Hoogwijk (2004, thesis). Table values read in Command 8d (see docs/PARAMETER_SOURCES.md, correspondence table).'
+        c30:
+          low: 0.01
+          central: 0.1
+          high: 0.125
+          unit: dimensionless
+          source_abnt: 'DUPONT, E.; KOPPELAAR, R.; JEANMART, H. Global available solar energy under physical and energy return on investment constraints. Applied
+            Energy, v. 257, art. 113968, 2020. DOI: 10.1016/j.apenergy.2019.113968. | LOW: DENG, Y. Y. et al. Quantifying a realistic, worldwide wind and solar electricity
+            supply. Global Environmental Change, v. 31, p. 239-252, 2015. DOI: 10.1016/j.gloenvcha.2015.01.005.'
+          notes: 'Grassland. D-39: central by source of the technology (wind: Hoogwijk 2004; solar: Dupont 2020); low = Deng 2015 medium case; high = min(1.25 x central,
+            1), +/-25% sensitivity of Hoogwijk (2004, thesis). Table values read in Command 8d (see docs/PARAMETER_SOURCES.md, correspondence table).'
+        c40:
+          low: 0.005
+          central: 0.1
+          high: 0.125
+          unit: dimensionless
+          source_abnt: 'DUPONT, E.; KOPPELAAR, R.; JEANMART, H. Global available solar energy under physical and energy return on investment constraints. Applied
+            Energy, v. 257, art. 113968, 2020. DOI: 10.1016/j.apenergy.2019.113968. | LOW: DENG, Y. Y. et al. Quantifying a realistic, worldwide wind and solar electricity
+            supply. Global Environmental Change, v. 31, p. 239-252, 2015. DOI: 10.1016/j.gloenvcha.2015.01.005.'
+          notes: 'Cropland. D-39: central by source of the technology (wind: Hoogwijk 2004; solar: Dupont 2020); low = Deng 2015 medium case; high = min(1.25 x central,
+            1), +/-25% sensitivity of Hoogwijk (2004, thesis). Table values read in Command 8d (see docs/PARAMETER_SOURCES.md, correspondence table).'
+        c50:
+          status: STRUCTURAL
+          low: 0.0
+          central: 0.0
+          high: 0.0
+          unit: dimensionless
+          source_abnt: 'DENG, Y. Y. et al. Quantifying a realistic, worldwide wind and solar electricity supply. Global Environmental Change, v. 31, p. 239-252, 2015.
+            DOI: 10.1016/j.gloenvcha.2015.01.005. | DUPONT, E.; KOPPELAAR, R.; JEANMART, H. Global available solar energy under physical and energy return on investment
+            constraints. Applied Energy, v. 257, art. 113968, 2020. DOI: 10.1016/j.apenergy.2019.113968. | LOPEZ, A.; ROBERTS, B.; HEIMILLER, D.; BLAIR, N.; PORRO,
+            G. U.S. renewable energy technical potentials: a GIS-based analysis. Golden: NREL, 2012. (NREL/TP-6A20-51946).'
+          notes: 'Built-up: structural exclusion by the sources listed.'
+        c60:
+          low: 0.03
+          central: 0.1
+          high: 0.125
+          unit: dimensionless
+          source_abnt: 'DUPONT, E.; KOPPELAAR, R.; JEANMART, H. Global available solar energy under physical and energy return on investment constraints. Applied
+            Energy, v. 257, art. 113968, 2020. DOI: 10.1016/j.apenergy.2019.113968. | LOW: DENG, Y. Y. et al. Quantifying a realistic, worldwide wind and solar electricity
+            supply. Global Environmental Change, v. 31, p. 239-252, 2015. DOI: 10.1016/j.gloenvcha.2015.01.005.'
+          notes: 'Bare / sparse vegetation. D-39: central by source of the technology (wind: Hoogwijk 2004; solar: Dupont 2020); low = Deng 2015 medium case; high
+            = min(1.25 x central, 1), +/-25% sensitivity of Hoogwijk (2004, thesis). Table values read in Command 8d (see docs/PARAMETER_SOURCES.md, correspondence
+            table).'
+        c70:
+          status: STRUCTURAL
+          low: 0.0
+          central: 0.0
+          high: 0.0
+          unit: dimensionless
+          source_abnt: 'DENG, Y. Y. et al. Quantifying a realistic, worldwide wind and solar electricity supply. Global Environmental Change, v. 31, p. 239-252, 2015.
+            DOI: 10.1016/j.gloenvcha.2015.01.005.'
+          notes: 'Snow and ice: structural exclusion by the sources listed.'
+        c80:
+          status: STRUCTURAL
+          low: 0.0
+          central: 0.0
+          high: 0.0
+          unit: dimensionless
+          source_abnt: 'DENG, Y. Y. et al. Quantifying a realistic, worldwide wind and solar electricity supply. Global Environmental Change, v. 31, p. 239-252, 2015.
+            DOI: 10.1016/j.gloenvcha.2015.01.005. | DUPONT, E.; KOPPELAAR, R.; JEANMART, H. Global available solar energy under physical and energy return on investment
+            constraints. Applied Energy, v. 257, art. 113968, 2020. DOI: 10.1016/j.apenergy.2019.113968. | LOPEZ, A.; ROBERTS, B.; HEIMILLER, D.; BLAIR, N.; PORRO,
+            G. U.S. renewable energy technical potentials: a GIS-based analysis. Golden: NREL, 2012. (NREL/TP-6A20-51946).'
+          notes: 'Permanent water: structural exclusion by the sources listed.'
+        c90:
+          status: STRUCTURAL
+          low: 0.0
+          central: 0.0
+          high: 0.0
+          unit: dimensionless
+          source_abnt: 'LOPEZ, A.; ROBERTS, B.; HEIMILLER, D.; BLAIR, N.; PORRO, G. U.S. renewable energy technical potentials: a GIS-based analysis. Golden: NREL,
+            2012. (NREL/TP-6A20-51946).'
+          notes: 'Herbaceous wetland: structural exclusion by the sources listed.'
+        c95:
+          status: AUTHOR_ASSUMPTION
+          unit: dimensionless
+          low: 0
+          central: 0
+          high: 0.5
+          notes: 'Mangroves: no source; declared range 0-0.5 (author, Command 8d review of the proposals); mandatory in the sensitivity analysis.'
+        c100:
+          status: AUTHOR_ASSUMPTION
+          unit: dimensionless
+          low: 0
+          central: 0
+          high: 0.5
+          notes: 'Moss and lichen: no source; declared range 0-0.5 (author, Command 8d review of the proposals); mandatory in the sensitivity analysis.'
       wind_onshore:
-        c10: {low: 0.0, central: 0.1, high: 0.5, unit: dimensionless, source_abnt: "HOOGWIJK, M.; DE VRIES, B.; TURKENBURG, W. Assessment of the global and regional geographical, technical and economic potential of onshore wind energy. Energy Economics, v. 26, p. 889-919, 2004. Table 1.", notes: "Tree cover: forest 0.1 (boreal and temperate), tropical 0, up to 0.5 (US and UK ranges). One independent source (Eurek 2017 adopts it)."}
-        c20: {status: OPEN, unit: dimensionless, central: 0.5, notes: "Shrubland: Hoogwijk 0.5, no range in the source."}
-        c30: {low: 0.1, central: 0.8, high: 0.9, unit: dimensionless, source_abnt: "HOOGWIJK, M.; DE VRIES, B.; TURKENBURG, W. Assessment of the global and regional geographical, technical and economic potential of onshore wind energy. Energy Economics, v. 26, p. 889-919, 2004. Table 1.", notes: "Grassland: grassland 0.8, range 0.1-0.9. One independent source (Eurek 2017 adopts it)."}
-        c40: {low: 0.0, central: 0.7, high: 0.7, unit: dimensionless, source_abnt: "HOOGWIJK, M.; DE VRIES, B.; TURKENBURG, W. Assessment of the global and regional geographical, technical and economic potential of onshore wind energy. Energy Economics, v. 26, p. 889-919, 2004. Table 1.", notes: "Cropland: agricultural land 0.7, UK range 0-0.7. One independent source (Eurek 2017 adopts it)."}
-        c50: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Built-up: structural exclusion (Eurek 2017); a single value, kept OPEN until the author decides how to carry structural zeros."}
-        c60: {low: 0.9, central: 0.95, high: 1.0, unit: dimensionless, source_abnt: "HOOGWIJK, M.; DE VRIES, B.; TURKENBURG, W. Assessment of the global and regional geographical, technical and economic potential of onshore wind energy. Energy Economics, v. 26, p. 889-919, 2004. Table 1.", notes: "Bare / sparse vegetation: hot desert 1.0, barren 0.9; central = median of two values. One independent source (Eurek 2017 adopts it)."}
-        c70: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Snow and ice: structural exclusion (Eurek 2017); a single value, kept OPEN until the author decides how to carry structural zeros."}
-        c80: {status: OPEN, unit: dimensionless, central: 0.0, notes: "Permanent water: structural exclusion (Eurek 2017); a single value, kept OPEN until the author decides how to carry structural zeros."}
-        c90: {status: STRUCTURAL, low: 0.0, central: 0.0, high: 0.0, unit: dimensionless, source_abnt: "LOPEZ, A. et al. U.S. renewable energy technical potentials: a GIS-based analysis. Golden: NREL, 2012. (NREL/TP-6A20-51946), Table A-5.", notes: "Herbaceous wetland: structural exclusion (Lopez 2012 excludes wetlands); closes OQ-24 (author, 2026-11-23). Not an AUTHOR_ASSUMPTION."}
-        c95: {status: AUTHOR_ASSUMPTION, unit: dimensionless, low: 0.0, central: 0.0, high: 0.5, notes: "Mangroves: no source; 0 (conservative) by the author (D-30 addendum, 2026-11-23); high 0.5 is the declared range of the assumption."}
-        c100: {status: AUTHOR_ASSUMPTION, unit: dimensionless, low: 0.5, central: 0.8, high: 0.9, notes: "Moss and lichen: no source; analogy with the tundra of Hoogwijk (0.8), range 0.5-0.9 declared by the author (2026-11-23)."}
-
+        c10:
+          low: 0.01
+          central: 0.1
+          high: 0.125
+          unit: dimensionless
+          source_abnt: 'HOOGWIJK, M.; DE VRIES, B.; TURKENBURG, W. Assessment of the global and regional geographical, technical and economic potential of onshore
+            wind energy. Energy Economics, v. 26, p. 889-919, 2004. | LOW: DENG, Y. Y. et al. Quantifying a realistic, worldwide wind and solar electricity supply.
+            Global Environmental Change, v. 31, p. 239-252, 2015. DOI: 10.1016/j.gloenvcha.2015.01.005.'
+          notes: 'Tree cover. D-39: central by source of the technology (wind: Hoogwijk 2004; solar: Dupont 2020); low = Deng 2015 medium case; high = min(1.25 x
+            central, 1), +/-25% sensitivity of Hoogwijk (2004, thesis). Table values read in Command 8d (see docs/PARAMETER_SOURCES.md, correspondence table).'
+        c20:
+          low: 0.06
+          central: 0.5
+          high: 0.625
+          unit: dimensionless
+          source_abnt: 'HOOGWIJK, M.; DE VRIES, B.; TURKENBURG, W. Assessment of the global and regional geographical, technical and economic potential of onshore
+            wind energy. Energy Economics, v. 26, p. 889-919, 2004. | LOW: DENG, Y. Y. et al. Quantifying a realistic, worldwide wind and solar electricity supply.
+            Global Environmental Change, v. 31, p. 239-252, 2015. DOI: 10.1016/j.gloenvcha.2015.01.005.'
+          notes: 'Shrubland. D-39: central by source of the technology (wind: Hoogwijk 2004; solar: Dupont 2020); low = Deng 2015 medium case; high = min(1.25 x central,
+            1), +/-25% sensitivity of Hoogwijk (2004, thesis). Table values read in Command 8d (see docs/PARAMETER_SOURCES.md, correspondence table).'
+        c30:
+          low: 0.06
+          central: 0.8
+          high: 1.0
+          unit: dimensionless
+          source_abnt: 'HOOGWIJK, M.; DE VRIES, B.; TURKENBURG, W. Assessment of the global and regional geographical, technical and economic potential of onshore
+            wind energy. Energy Economics, v. 26, p. 889-919, 2004. | LOW: DENG, Y. Y. et al. Quantifying a realistic, worldwide wind and solar electricity supply.
+            Global Environmental Change, v. 31, p. 239-252, 2015. DOI: 10.1016/j.gloenvcha.2015.01.005.'
+          notes: 'Grassland. D-39: central by source of the technology (wind: Hoogwijk 2004; solar: Dupont 2020); low = Deng 2015 medium case; high = min(1.25 x central,
+            1), +/-25% sensitivity of Hoogwijk (2004, thesis). Table values read in Command 8d (see docs/PARAMETER_SOURCES.md, correspondence table).'
+        c40:
+          low: 0.06
+          central: 0.7
+          high: 0.875
+          unit: dimensionless
+          source_abnt: 'HOOGWIJK, M.; DE VRIES, B.; TURKENBURG, W. Assessment of the global and regional geographical, technical and economic potential of onshore
+            wind energy. Energy Economics, v. 26, p. 889-919, 2004. | LOW: DENG, Y. Y. et al. Quantifying a realistic, worldwide wind and solar electricity supply.
+            Global Environmental Change, v. 31, p. 239-252, 2015. DOI: 10.1016/j.gloenvcha.2015.01.005.'
+          notes: 'Cropland. D-39: central by source of the technology (wind: Hoogwijk 2004; solar: Dupont 2020); low = Deng 2015 medium case; high = min(1.25 x central,
+            1), +/-25% sensitivity of Hoogwijk (2004, thesis). Table values read in Command 8d (see docs/PARAMETER_SOURCES.md, correspondence table).'
+        c50:
+          status: STRUCTURAL
+          low: 0.0
+          central: 0.0
+          high: 0.0
+          unit: dimensionless
+          source_abnt: 'EUREK, K. et al. An improved global wind resource estimate for integrated assessment models. Energy Economics, v. 64, p. 552-567, 2017 (manuscrito
+            aceito). | LOPEZ, A.; ROBERTS, B.; HEIMILLER, D.; BLAIR, N.; PORRO, G. U.S. renewable energy technical potentials: a GIS-based analysis. Golden: NREL,
+            2012. (NREL/TP-6A20-51946). | DENG, Y. Y. et al. Quantifying a realistic, worldwide wind and solar electricity supply. Global Environmental Change, v.
+            31, p. 239-252, 2015. DOI: 10.1016/j.gloenvcha.2015.01.005.'
+          notes: 'Built-up: structural exclusion by the sources listed.'
+        c60:
+          low: 0.06
+          central: 0.95
+          high: 1.0
+          unit: dimensionless
+          source_abnt: 'HOOGWIJK, M.; DE VRIES, B.; TURKENBURG, W. Assessment of the global and regional geographical, technical and economic potential of onshore
+            wind energy. Energy Economics, v. 26, p. 889-919, 2004. | LOW: DENG, Y. Y. et al. Quantifying a realistic, worldwide wind and solar electricity supply.
+            Global Environmental Change, v. 31, p. 239-252, 2015. DOI: 10.1016/j.gloenvcha.2015.01.005.'
+          notes: 'Bare / sparse vegetation. D-39: central by source of the technology (wind: Hoogwijk 2004; solar: Dupont 2020); low = Deng 2015 medium case; high
+            = min(1.25 x central, 1), +/-25% sensitivity of Hoogwijk (2004, thesis). Table values read in Command 8d (see docs/PARAMETER_SOURCES.md, correspondence
+            table).'
+        c70:
+          status: STRUCTURAL
+          low: 0.0
+          central: 0.0
+          high: 0.0
+          unit: dimensionless
+          source_abnt: 'EUREK, K. et al. An improved global wind resource estimate for integrated assessment models. Energy Economics, v. 64, p. 552-567, 2017 (manuscrito
+            aceito). | DENG, Y. Y. et al. Quantifying a realistic, worldwide wind and solar electricity supply. Global Environmental Change, v. 31, p. 239-252, 2015.
+            DOI: 10.1016/j.gloenvcha.2015.01.005.'
+          notes: 'Snow and ice: structural exclusion by the sources listed.'
+        c80:
+          status: STRUCTURAL
+          low: 0.0
+          central: 0.0
+          high: 0.0
+          unit: dimensionless
+          source_abnt: 'EUREK, K. et al. An improved global wind resource estimate for integrated assessment models. Energy Economics, v. 64, p. 552-567, 2017 (manuscrito
+            aceito). | LOPEZ, A.; ROBERTS, B.; HEIMILLER, D.; BLAIR, N.; PORRO, G. U.S. renewable energy technical potentials: a GIS-based analysis. Golden: NREL,
+            2012. (NREL/TP-6A20-51946). | DENG, Y. Y. et al. Quantifying a realistic, worldwide wind and solar electricity supply. Global Environmental Change, v.
+            31, p. 239-252, 2015. DOI: 10.1016/j.gloenvcha.2015.01.005.'
+          notes: 'Permanent water: structural exclusion by the sources listed.'
+        c90:
+          status: STRUCTURAL
+          low: 0.0
+          central: 0.0
+          high: 0.0
+          unit: dimensionless
+          source_abnt: 'LOPEZ, A.; ROBERTS, B.; HEIMILLER, D.; BLAIR, N.; PORRO, G. U.S. renewable energy technical potentials: a GIS-based analysis. Golden: NREL,
+            2012. (NREL/TP-6A20-51946).'
+          notes: 'Herbaceous wetland: structural exclusion by the sources listed.'
+        c95:
+          status: AUTHOR_ASSUMPTION
+          unit: dimensionless
+          low: 0
+          central: 0
+          high: 0.5
+          notes: 'Mangroves: no source; 0 (conservative) by the author (D-30 addendum, 2026-11-23); high 0.5 is the declared range of the assumption.'
+        c100:
+          status: AUTHOR_ASSUMPTION
+          unit: dimensionless
+          low: 0.5
+          central: 0.8
+          high: 0.9
+          notes: 'Moss and lichen: no source; analogy with the tundra of Hoogwijk (0.8), range 0.5-0.9 declared by the author (2026-11-23).'
+  power_density:
+    solar_pv:
+      low: 36.1
+      central: 48
+      high: 72.9
+      unit: MWdc/km2
+      source_abnt: 'ONG, S.; CAMPBELL, C.; DENHOLM, P.; MARGOLIS, R.; HEATH, G. Land-use requirements for solar power plants in the United States. Golden: NREL, 2013.
+        (NREL/TP-6A20-56290). | LOPEZ, A.; ROBERTS, B.; HEIMILLER, D.; BLAIR, N.; PORRO, G. U.S. renewable energy technical potentials: a GIS-based analysis. Golden:
+        NREL, 2012. (NREL/TP-6A20-51946). | BOLINGER, M.; BOLINGER, G. Land requirements for utility-scale PV: an empirical update on power and energy density. IEEE
+        Journal of Photovoltaics, 2022. DOI: 10.1109/JPHOTOV.2021.3136805.'
+      notes: D-37. Installed capacity per area of project (MW/km2 as in the source unit). Adopted by the author (Command 8d review).
+    wind_onshore:
+      low: 2.8
+      central: 3.5
+      high: 5
+      unit: MW/km2
+      source_abnt: 'MILLER, L. M.; KEITH, D. W. Observation-based solar and wind power capacity factors and power densities. Environmental Research Letters, v. 13,
+        n. 10, art. 104008, 2018. DOI: 10.1088/1748-9326/aae102. Corrigendum: Environ. Res. Lett., v. 14, art. 079501, 2019. DOI: 10.1088/1748-9326/aaf9cf. | DENHOLM,
+        P.; HAND, M.; JACKSON, M.; ONG, S. Land-use requirements of modern wind power plants in the United States. Golden: NREL, 2009. (NREL/TP-6A2-45834). | HOOGWIJK,
+        M.; DE VRIES, B.; TURKENBURG, W. Assessment of the global and regional geographical, technical and economic potential of onshore wind energy. Energy Economics,
+        v. 26, p. 889-919, 2004. | EUREK, K. et al. An improved global wind resource estimate for integrated assessment models. Energy Economics, v. 64, p. 552-567,
+        2017 (manuscrito aceito). | LOPEZ, A.; ROBERTS, B.; HEIMILLER, D.; BLAIR, N.; PORRO, G. U.S. renewable energy technical potentials: a GIS-based analysis.
+        Golden: NREL, 2012. (NREL/TP-6A20-51946). | RUIZ, P. et al. ENSPRESO: an open, EU-28 wide, transparent and coherent database of wind, solar and biomass energy
+        potentials. Energy Strategy Reviews, v. 26, art. 100379, 2019. DOI: 10.1016/j.esr.2019.100379.'
+      notes: D-37. Installed capacity per area of project (MW/km2 as in the source unit). Adopted by the author (Command 8d review).
 stage_requirements:
   criteria:
-    - terrain.slope_exclusion_limit_deg.solar_pv
-    - terrain.slope_exclusion_limit_deg.wind_onshore
-    - water.exclusion_buffer_km
-    - protected.sensitivity_buffer_km
-    - landcover.usable.solar_pv.c10
-    - landcover.usable.solar_pv.c20
-    - landcover.usable.solar_pv.c30
-    - landcover.usable.solar_pv.c40
-    - landcover.usable.solar_pv.c50
-    - landcover.usable.solar_pv.c60
-    - landcover.usable.solar_pv.c70
-    - landcover.usable.solar_pv.c80
-    - landcover.usable.solar_pv.c90
-    - landcover.usable.solar_pv.c95
-    - landcover.usable.solar_pv.c100
-    - landcover.usable.wind_onshore.c10
-    - landcover.usable.wind_onshore.c20
-    - landcover.usable.wind_onshore.c30
-    - landcover.usable.wind_onshore.c40
-    - landcover.usable.wind_onshore.c50
-    - landcover.usable.wind_onshore.c60
-    - landcover.usable.wind_onshore.c70
-    - landcover.usable.wind_onshore.c80
-    - landcover.usable.wind_onshore.c90
-    - landcover.usable.wind_onshore.c95
-    - landcover.usable.wind_onshore.c100
+  - terrain.slope_exclusion_limit_deg.solar_pv
+  - terrain.slope_exclusion_limit_deg.wind_onshore
+  - water.exclusion_buffer_km
+  - protected.sensitivity_buffer_km
+  - landcover.usable.solar_pv.c10
+  - landcover.usable.solar_pv.c20
+  - landcover.usable.solar_pv.c30
+  - landcover.usable.solar_pv.c40
+  - landcover.usable.solar_pv.c50
+  - landcover.usable.solar_pv.c60
+  - landcover.usable.solar_pv.c70
+  - landcover.usable.solar_pv.c80
+  - landcover.usable.solar_pv.c90
+  - landcover.usable.solar_pv.c95
+  - landcover.usable.solar_pv.c100
+  - landcover.usable.wind_onshore.c10
+  - landcover.usable.wind_onshore.c20
+  - landcover.usable.wind_onshore.c30
+  - landcover.usable.wind_onshore.c40
+  - landcover.usable.wind_onshore.c50
+  - landcover.usable.wind_onshore.c60
+  - landcover.usable.wind_onshore.c70
+  - landcover.usable.wind_onshore.c80
+  - landcover.usable.wind_onshore.c90
+  - landcover.usable.wind_onshore.c95
+  - landcover.usable.wind_onshore.c100

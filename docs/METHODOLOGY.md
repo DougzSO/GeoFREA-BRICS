@@ -160,14 +160,14 @@ primary-source entry yet and must not be cited in the manuscript until completed
 ## D-12 Sensitivity. PROPOSED
 
 - **Statement:** (i) Weight uncertainty by perturbation of pairwise comparisons, rejecting CR > 0.10,
-  producing P(C* >= tau) per pixel; (ii) parametric uncertainty by Monte Carlo with independent
+  producing P(pixel in the top 25%) per pixel (D-40); (ii) parametric uncertainty by Monte Carlo with independent
   draws per country x technology (correlations declared in config); (iii) Sobol indices (SALib) on
-  country aggregates to rank uncertainty vectors. OAT (SA-1) and the tau sweep (SA-3) are removed
+  country aggregates to rank uncertainty vectors. OAT (SA-1) and the threshold sweep (SA-3) are removed
   because they duplicated the scenarios.
-- **OPEN part:** perturbation dispersion, number of accepted realizations N, tau.
+- **OPEN part:** perturbation dispersion, number of accepted realizations N (tau removed by D-40).
 - **Source:** Reviewer comments R2.6, R2.7. Sobol/Saltelli method reference [ABNT pending].
 
-## D-13 Scenarios. PROPOSED, values OPEN
+## D-13 Scenarios. SUPERSEDED by D-40 (author, 2026-11-24)
 
 - **Statement:** Scenarios stop being tau +/- 0.10 and become suitability-probability levels
   (proposal: P >= 0.9 / 0.5 / 0.1). The values are `OPEN`.
@@ -543,6 +543,29 @@ A parameter without a source after Command 8c gets a declared wide range, enters
 listed in LIMITATIONS. The tier is forbidden for a parameter that has a source (enforced in `gfb.core.schemas.Parameter`).
 Wind usable fractions without a source: wetland (c90) and mangrove (c95) = 0 (conservative); moss and lichen (c100) = 0.8 by
 analogy with the tundra of Hoogwijk, range 0.5-0.9.
+
+## D-39 Usable fractions by source of the technology. APPROVED (author, 2026-11-24)
+
+Replaces the median rule of D-1x for this group of parameters. Both technologies keep the same conceptual basis (D-38).
+Central: wind = Hoogwijk et al. (2004); solar = Dupont et al. (2020). Low: Deng et al. (2015), medium case (the more restrictive
+"realistic" concept). High: min(1.25 x central, 1), the +/-25% sensitivity of Hoogwijk (2004, thesis). STRUCTURAL and
+AUTHOR_ASSUMPTION entries are unchanged. Rationale: the median of two sources with different concepts estimates neither and
+creates different bases between technologies. With D-39 applied no usable fraction is OPEN, so solar capacity is unblocked for
+reporting (D-38 safeguard released). Active file: `config/parameters.yaml`.
+
+## D-40 TOPSIS does not size potential. APPROVED (author, 2026-11-24). Supersedes D-13
+
+Technical potential = sum(A x f_avail x rho). Competitive potential = capacity with LCOE <= benchmark (probabilistic, C12-C13).
+TOPSIS defines priority zones as quantiles of C* weighted by available area in each realization (top 10/25/50%). Main output:
+P(pixel in the top 25%) and capacity in the zones with P5-P95. Conservative/optimistic scenarios are P5/P95 of the parametric
+uncertainty, not thresholds on C*. The tau threshold is removed (it was not present in `config` or in the code).
+
+## Adopted by the author (2026-11-24)
+
+Slope limits (solar 1.72/6.43/16.7 deg; wind 8.5/13.15/19 deg), power density (solar 36.1/48/72.9 MWdc/km2; wind 2.8/3.5/5 MW/km2),
+water buffer 0/0.5/1 km on lakes, protection buffer 0/0/2 km, and the median AHP matrices (solar CR 0.0016; wind CR 0.0078;
+`config/ahp/*.yaml`, with n per criterion and P10-P90). Wind AHP grid criterion with n = 2 accepted (L-19); update if Watson and
+Hudson (2015) is supplied.
 
 ---
 

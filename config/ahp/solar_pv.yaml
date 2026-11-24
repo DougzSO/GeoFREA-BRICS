@@ -1,0 +1,98 @@
+technology: solar_pv
+criteria:
+- resource
+- terrain
+- grid
+- road
+median_matrix:
+- - 1.0
+  - 2.0487
+  - 2.9129
+  - 6.2313
+- - 0.4881
+  - 1.0
+  - 1.1964
+  - 2.5093
+- - 0.3433
+  - 0.8358
+  - 1.0
+  - 2.111
+- - 0.1605
+  - 0.3985
+  - 0.4737
+  - 1.0
+p10_matrix:
+- - 1.0
+  - 1.8322
+  - 1.0626
+  - 4.4977
+- - 0.3428
+  - 1.0
+  - 0.4741
+  - 2.3454
+- - 0.2741
+  - 0.5693
+  - 1.0
+  - 1.6845
+- - 0.1294
+  - 0.3093
+  - 0.186
+  - 1.0
+p90_matrix:
+- - 1.0
+  - 2.917
+  - 3.6483
+  - 7.7254
+- - 0.5458
+  - 1.0
+  - 1.7566
+  - 3.2332
+- - 0.9411
+  - 2.1094
+  - 1.0
+  - 5.3776
+- - 0.2223
+  - 0.4264
+  - 0.5936
+  - 1.0
+n_per_criterion:
+  resource: 4
+  terrain: 4
+  grid: 4
+  road: 4
+n_pairs:
+- - 4
+  - 4
+  - 4
+  - 4
+- - 4
+  - 4
+  - 4
+  - 4
+- - 4
+  - 4
+  - 4
+  - 4
+- - 4
+  - 4
+  - 4
+  - 4
+consistency_ratio_median: 0.0016
+eigen_weights:
+  resource: 0.5073
+  terrain: 0.226
+  grid: 0.181
+  road: 0.0856
+studies:
+- ALQ26 (Frontiers 2026)
+- SYR26 (Springer 2026)
+- 'AlGarni17 (Appl. Energy 206, Fig. 7: C1, C3, C7, C6)'
+- 'SanchezLozano13 (RSER 24, Table 3: irradiation, slope, power lines, main roads)'
+source_codes: ALQ26; SYR26; ALG17; SLZ13
+sources_abnt: 'Frontiers in Built Environment, 2026. A spatial GIS-AHP framework for integrating hybrid renewable energy suitability with urban growth planning in
+  arid regions (Al-Qassim, Arábia Saudita). DOI: 10.3389/fbuil.2026.1959364. | Springer, 2026. GIS-based spatial modeling and mapping for assessing the suitability
+  of PV solar farm sites in Syria (Social/Applied Sciences). | AL GARNI, H. Z.; AWASTHI, A. Solar PV power plant site selection using a GIS-AHP based approach with
+  application in Saudi Arabia. Applied Energy, v. 206, p. 1225-1240, 2017. DOI: 10.1016/j.apenergy.2017.10.024. | SANCHEZ-LOZANO, J. M.; TERUEL-SOLANO, J.; SOTO-ELVIRA,
+  P. L.; GARCIA-CASCALES, M. S. Geographical Information Systems (GIS) and Multi-Criteria Decision Making (MCDM) methods for the evaluation of solar farms locations:
+  case study in south-eastern Spain. Renewable and Sustainable Energy Reviews, v. 24, p. 544-556, 2013. DOI: 10.1016/j.rser.2013.03.019.'
+notes: Median (log space) and P10-P90 of the pairwise ratios of the studies that have both criteria (Command 8d); adopted by the author (Command 8d review).

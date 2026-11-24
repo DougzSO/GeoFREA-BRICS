@@ -13,6 +13,20 @@ sources:
     abnt: "DAMODARAN, A. Implied equity risk premium, Jan. 2026. Available at: https://pages.stern.nyu.edu/~adamodar/pc/implprem/ERPJan26.xlsx. Accessed: 24 nov. 2026."
   FRI26:
     abnt: "FRILINGOU, N. et al. Regional impacts on decarbonisation under evolving financing conditions. Nature Communications, 2026. Supplementary Information, Table S1. DOI: 10.1038/s41467-026-73522-1. Accessed: 24 nov. 2026."
+  IEANEA20:
+    abnt: "INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author's copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.)."
+  WEO25:
+    abnt: "INTERNATIONAL ENERGY AGENCY. World energy outlook 2025. Paris: IEA, 2025. Licence CC BY 4.0. Read from the author's copy (file IEA_WEO_2025.pdf, 519 p.): Table 2.3 (fuel prices) and Annex B.4 (technology costs)."
+  HIR13:
+    abnt: "HIRTH, L. The market value of variable renewables: the effect of solar wind power variability on their relative price. Energy Economics, v. 38, p. 218-236, 2013. Read from the author's copy (Hirth_2013.pdf)."
+  FCE17:
+    abnt: "UNIVERSITY OF TEXAS AT AUSTIN. Energy Institute. The full cost of electricity (FCe-): estimation of transmission costs for new generation. Austin, jan. 2017. Read from the author's copy (file NREL_ReEDS_Documentation.pdf: the file is this white paper, not the NREL ReEDS documentation; it reuses the NREL (2011) ReEDS grid connection costs and ERCOT and WECC line costs)."
+  LBL19:
+    abnt: "WISER, R.; BOLINGER, M. Benchmarking anticipated wind project lifetimes: results from a survey of U.S. wind industry professionals. Berkeley: Lawrence Berkeley National Laboratory, 2019. Available at: https://eta-publications.lbl.gov/sites/default/files/wind_useful_life_report.pdf. Accessed: 24 nov. 2026."
+  LBL25:
+    abnt: "BOLINGER, M. et al. Utility-scale solar, 2025 edition (slides). Berkeley: Lawrence Berkeley National Laboratory, 2025. Available at: https://emp.lbl.gov/sites/default/files/2025-10/Utility%20Scale%20Solar%202025%20Edition%20Slides.pdf. Accessed: 24 nov. 2026."
+  FRED:
+    abnt: "U.S. BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally adjusted. St. Louis: FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL. Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values."
   CAL24:
     abnt: "CALCATERRA, M. et al. Reducing the cost of capital to finance the energy transition in developing countries. Nature Energy, 2024. Supplementary Information, Table 1. DOI: 10.1038/s41560-024-01606-7. Accessed: 24 nov. 2026."
 
@@ -108,7 +122,133 @@ irena_lcoe_2024_usd_kwh:
     ZAF: [0.043, 0.051, 0.058]
   locator: "Table 2.4 (onshore wind) and Table 3.3 (utility-scale solar PV), 2024: 5th percentile, weighted average, 95th percentile"
 
-economic_life_years:
-  value: 25
-  source: "IRENA24C Annex I, Table A1: economic life of wind power and solar PV, 25 years (LCOE convention)."
-  note: "Single source and no range: OPEN until IEA/NEA 2020 or NREL ATB (30 years) are read (pending list)."
+
+# =====================================================================================================================================
+# Command 12a-closure: lifetime, connection, value adjustment, fossil benchmarks, SRMC inputs
+# =====================================================================================================================================
+deflator:
+  base_year: 2024
+  cpi_annual_mean: {2010: 218.0762, 2011: 224.9230, 2018: 251.0995, 2024: 313.6982}     # FRED CPIAUCSL, mean of the 12 monthly values
+  source: "FRED"
+  note: "US CPI used to bring USD of the source year to 2024 USD, the base year of the IRENA capital costs. The sources are in USD of the year shown; where the source does not state the year, the year of the latest dataset it cites is used (declared)."
+
+conversions:
+  kcal_it_to_kj: 4.1868                  # International Table calorie
+  kj_per_mmbtu: 1055056                  # MMBtu = 1e6 Btu (IT), Btu = 1055.056 J
+  coal_reference_kcal_per_kg: 6000       # IEA/NEA 2020 and WEO 2025: steam coal prices adjusted to 6,000 kcal/kg
+  mile_to_km: 1.609344
+  hours_per_year: 8760
+  kj_per_kwh: 3600
+  source: "International Table definitions; coal reference quality from IEANEA20 section 2 and the notes of WEO25 Table 2.3."
+
+# ---- economic life (years); one representative value per source -----------------------------------------------------------------------
+economic_life_years_by_source:
+  solar_pv:
+    - {source: IRENA24C, value: 25, locator: "Annex I, Table A1"}
+    - {source: IEANEA20, value: 25, locator: "Chapter 2, Lifetimes: solar PV, onshore and offshore wind 25 years (harmonised by consensus)"}
+    - {source: WEO25, value: 25, locator: "Annex B.4 general note: economic lifetime 25 years for solar PV and onshore wind"}
+    - {source: LBL25, value: 35, locator: "Methodology slide: project design life increases from 21.5 years in 2007 to 35 years in 2021 and thereafter"}
+  wind_onshore:
+    - {source: IRENA24C, value: 25, locator: "Annex I, Table A1"}
+    - {source: IEANEA20, value: 25, locator: "Chapter 2, Lifetimes"}
+    - {source: WEO25, value: 25, locator: "Annex B.4 general note"}
+    - {source: LBL19, value: 29.6, locator: "Summary: current assumptions range from 25 to 40 years, average 29.6 years (twelve of the sources cite 30 years)"}
+  coal: [{source: IEANEA20, value: 40, locator: "Chapter 2, Lifetimes: coal-fired power plants 40 years"}]
+  gas: [{source: IEANEA20, value: 30, locator: "Chapter 2, Lifetimes: gas-fired power plants 30 years"}]
+
+# ---- grid connection ---------------------------------------------------------------------------------------------------------------------
+connection:
+  source: FCE17
+  spur:
+    # Table 3: spur line cost by voltage, ERCOT (ERCOT 2006/2010 reports); single-circuit cost per kW of plant capacity and per mile. Wind and central PV use one circuit
+    # (reliability multiplier 1, Table 1). USD of the latest ERCOT report cited (2010, declared).
+    usd_year: 2010
+    classes:
+      - {kv: 345, capacity_mw: 1500, usd_per_kw_mile: 0.93}
+      - {kv: 138, capacity_mw: 230, usd_per_kw_mile: 4.5}
+      - {kv: 69, capacity_mw: 110, usd_per_kw_mile: 9.6}
+    reliability_multiplier: {wind_onshore: 1, solar_pv: 1}
+    terrain_multipliers_wecc: {desert: 1.05, scrub_flat: 1.00, farmland: 1.00, forested: 2.25, rolling_hill_2_8pct: 1.40, mountain_gt_8pct: 1.75, wetland: 1.20, suburban: 1.27, urban: 1.59}
+  poi:
+    # Table 5: grid connection cost (point of interconnection) by technology, NREL (2011) ReEDS, reused by the white paper; origin not explained there and not validated for ERCOT.
+    usd_year: 2011
+    usd_per_kw: {wind_onshore: 114, solar_pv: 114, class_high_coal_hydro_nuclear: 227}
+    low_factor: 0.5
+    bounds_note: "Central is the source value; high is the source's other cost class (227: coal, hydro, nuclear); low = 0.5 x central is a declared sensitivity bound (AUTHOR_ASSUMPTION for the bound only)."
+
+# ---- value adjustment (D-45): break-even capture rate; scenarios of the competitiveness report -------------------------------------------
+value_adjustment:
+  scenarios_capture_rate: [1.00, 0.85, 0.70]
+  anchors:
+    - {source: HIR13, locator: "Abstract: the value of wind falls from 110% of the average power price to 50-80% as wind penetration goes from zero to 30% of consumption; for solar, similarly low levels are reached already at 15% penetration"}
+    - {source: WEO25, locator: "Annex B.4b (STEPS), LCOE / VALCOE, USD/MWh 2024: China solar 45 / 65, wind 40 / 45; India solar 30 / 35, wind 55 / 60 (LCOE/VALCOE, rounded to 5 USD in the source: China solar 0.69, wind 0.89; India solar 0.86, wind 0.92). 2035: China solar 30 / 65 (0.46), wind 35 / 45 (0.78); India solar 20 / 30 (0.67), wind 45 / 50 (0.90)"}
+  note: "No country capture rate is estimated or invented; LCOE/VALCOE is a system-cost ratio and is used only as an anchor of the range 0.70 to 1.00."
+
+# ---- fossil benchmarks -------------------------------------------------------------------------------------------------------------------
+# New-build LCOE, USD/MWh: IEANEA20 at the real discount rate of 7% (Tables 3.11a, 3.11b and 3.12: 85% capacity factor, 30% for OCGT, 2018 USD, no grid
+# costs, carbon USD 30/t) and WEO25 STEPS 2024 (2024 USD, WACC 8-9%, capacity factors of Annex B.4b). One entry per source and plant row; for IEANEA20 the low and high are the LCOE at the real discount rates of 3% and 10% of the same row.
+fossil_lcoe:
+  coal:
+    BRA: [{source: IEANEA20, usd_year: 2018, low: 85.88, value: 96.94, high: 107.31, locator: "Table 3.12, Brazil, other coal (lignite), 900 MW, 34%, 7%"}]
+    CHN: [{source: IEANEA20, usd_year: 2018, low: 70.62, value: 74.66, high: 78.45, locator: "Table 3.12, China, ultra-supercritical, 347 MW, 45%, 7%"},
+          {source: WEO25, usd_year: 2024, value: 65, locator: "Table B.4b, China coal, 2024 LCOE (capacity factor 50%)"}]
+    IND: [{source: IEANEA20, usd_year: 2018, low: 64.72, value: 70.53, high: 75.97, locator: "Table 3.12, India, ultra-supercritical, 400 MW, 45%, 7% (first of two rows)"},
+          {source: IEANEA20, usd_year: 2018, low: 94.61, value: 100.24, high: 105.51, locator: "Table 3.12, India, ultra-supercritical, 400 MW, 45%, 7% (second row)"},
+          {source: WEO25, usd_year: 2024, value: 60, locator: "Table B.4b, India coal, 2024 LCOE (capacity factor 70%)"}]
+  gas:
+    BRA: [{source: IEANEA20, usd_year: 2018, low: 47.37, value: 51.65, high: 55.57, locator: "Table 3.11a, Brazil, CCGT, 980 MW, 58%, 7%"},
+          {source: IEANEA20, usd_year: 2018, low: 70.14, value: 78.88, high: 86.69, locator: "Table 3.11b, Brazil, OCGT, 980 MW, 44%, 7%, 30% capacity factor"}]
+    CHN: [{source: IEANEA20, usd_year: 2018, low: 81.48, value: 84.00, high: 86.29, locator: "Table 3.11a, China, CCGT, 475 MW, 58%, 7%"},
+          {source: WEO25, usd_year: 2024, value: 100, locator: "Table B.4b, China gas CCGT, 2024 LCOE (capacity factor 25%)"}]
+    IND: [{source: WEO25, usd_year: 2024, value: 90, locator: "Table B.4b (STEPS), India gas CCGT, 2024 LCOE (capacity factor 30%)"},
+          {source: WEO25, usd_year: 2024, value: 85, locator: "Table B.4a (CPS), India gas CCGT, 2024 LCOE (capacity factor 30%)"}]
+  proxy_rule: "RUS and ZAF have no row in IEANEA20 or WEO25 for coal and gas: the proxy is the set of values of the other three countries (minimum, median, maximum), declared; tier AUTHOR_ASSUMPTION (regional proxy, wide range)."
+
+# ---- SRMC inputs ---------------------------------------------------------------------------------------------------------------------------
+fuel_prices:
+  # coal USD/tonne (6,000 kcal/kg), gas USD/MBtu. IEANEA20 Table 2.1 is in 2018 USD; WEO25 Table 2.3 is in 2024 USD (MER). Every (source, scenario, year) point enters min/median/max.
+  mapping: {BRA: [americas, united_states], CHN: [china, china], IND: [asia, japan], RUS: [europe, european_union]}
+  proxy_note: "India: WEO25 has no India price; Japan (import-priced) is the Asian import reference (declared). Russia: Europe region and the EU (declared); domestic regulated prices in Russia are lower and are not covered (limitation). South Africa: no region; all points of the other countries (wide range, AUTHOR_ASSUMPTION)."
+  ieanea20:
+    usd_year: 2018
+    coal_usd_per_tonne: {asia: 83, americas: 51, china: 88, europe: 75}
+    gas_usd_per_mmbtu: {asia: 10, americas: 3.2, china: 9.1, europe: 8}
+    locator: "Table 2.1 (assumptions comparable with the WEO 2019 STEPS)"
+  weo25:
+    usd_year: 2024
+    gas_usd_per_mmbtu:
+      united_states: {cps_2024: 2.2, cps_2035: 4.5, steps_2035: 3.9}
+      european_union: {cps_2024: 10.3, cps_2035: 9.1, steps_2035: 6.5}
+      china: {cps_2024: 10.3, cps_2035: 9.9, steps_2035: 7.5}
+      japan: {cps_2024: 13.5, cps_2035: 11.2, steps_2035: 8.4}
+    coal_usd_per_tonne:
+      united_states: {cps_2024: 56, cps_2035: 56, steps_2035: 41}
+      european_union: {cps_2024: 112, cps_2035: 92, steps_2035: 78}
+      japan: {cps_2024: 151, cps_2035: 112, steps_2035: 100}
+      china: {cps_2024: 131, cps_2035: 115, steps_2035: 99}
+    locator: "Table 2.3 (the 2024 column is common to the scenarios)"
+
+# Net electrical efficiency (IEANEA20 Tables 3.2a, 3.2b, 3.3). Heat rate = 3600 kJ per kWh / efficiency; the basis (LHV or HHV) is not stated (limitation).
+efficiency:
+  coal:
+    subcritical:         {low: 0.34, central: 0.36, high: 0.40, tier: PARTIAL, basis: "pulverised rows 36%, 36% and 40% (Table 3.3) and Brazil lignite 34%"}
+    supercritical:       {low: 0.40, central: 0.40, high: 0.42, tier: PARTIAL, basis: "supercritical pulverised rows 40% (Australia), 42% and 40% (United States)"}
+    ultra-supercritical: {low: 0.41, central: 0.43, high: 0.45, tier: PARTIAL, basis: "ultra-supercritical rows 41% (Japan), 43% (Korea, United States), 45% (China, India)"}
+    IGCC:                {low: 0.40, central: 0.42, high: 0.45, tier: AUTHOR_ASSUMPTION, basis: "no IGCC row in the source: analogy with supercritical to ultra-supercritical"}
+    unknown:             {low: 0.34, central: 0.40, high: 0.45, tier: PARTIAL, basis: "minimum, median and maximum of the coal rows above (Table 3.3)"}
+  gas:
+    combined cycle:      {low: 0.48, central: 0.58, high: 0.64, tier: PARTIAL, basis: "CCGT rows of Table 3.2a: minimum 48% (Australia), median 58%, maximum 64% (Belgium)"}
+    ICCC:                {low: 0.48, central: 0.58, high: 0.64, tier: PARTIAL, basis: "integrated combined cycle mapped to CCGT"}
+    gas turbine:         {low: 0.31, central: 0.40, high: 0.44, tier: PARTIAL, basis: "OCGT rows of Table 3.2b: minimum 31% (Australia), median 40%, maximum 44% (Brazil)"}
+    steam turbine:       {low: 0.31, central: 0.36, high: 0.44, tier: AUTHOR_ASSUMPTION, basis: "no gas steam-cycle row in the source: analogy (low = OCGT minimum, central = subcritical coal central, high = OCGT maximum)"}
+    internal combustion: {low: 0.31, central: 0.36, high: 0.44, tier: AUTHOR_ASSUMPTION, basis: "no row in the source: same analogy as the steam turbine"}
+    unknown:             {low: 0.31, central: 0.40, high: 0.64, tier: AUTHOR_ASSUMPTION, basis: "from the OCGT minimum to the CCGT maximum; central = OCGT median"}
+
+# O&M of the thermal plants (USD/MWh, 2018 USD, IEANEA20 LCOE tables at 85% capacity factor): fixed plus variable; the source does not separate them.
+thermal_om_usd_per_mwh:
+  usd_year: 2018
+  coal: {BRA: [8.60], CHN: [14.97], IND: [8.53, 38.65]}
+  gas_ccgt: {BRA: [11.21], CHN: [13.49]}
+  gas_ocgt: {BRA: [16.71]}
+  locator: "Tables 3.11a, 3.11b and 3.12, O&M column, 7%"
+  variable_share: {low: 0.0, central: 0.5, high: 1.0, tier: AUTHOR_ASSUMPTION, note: "share of the total O&M that varies with generation; not reported by the source; wide range"}

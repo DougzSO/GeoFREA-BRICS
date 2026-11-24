@@ -629,6 +629,23 @@ CHN 36.4% (20.2%), ZAF 7.0% (6.2%), RUS 5.8% (0.0%), BRA 3.6% (3.7%); utility-sc
 calibrated on 80-100 m hubs is conservative for the present Indian and Chinese fleets (L-21: the layers are at 100 m, while recent turbines have taller hubs and larger rotors).
 No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS_C10.md`.
 
+## D-44 Reading of the WACC of FRI26 and IRENACOC23. APPROVED (author, 2026-11-24). Closes OQ-30
+
+- **Statement:** the country WACC of Frilingou et al. (2026) and the regional survey values of IRENA (2023) are read as **nominal** in the central: they are converted to real USD with the Fisher relation and the expected inflation of 2.39% (IRENA, 2024, Annex I). The **high** of each WACC range also admits the value as printed (the "real" reading), so the ambiguity about the basis of the sources is covered by the range. The Damodaran value is the IRENA minimum-WACC floor (nominal, converted in the same way). All WACC are real, after-tax and in USD; the exchange-rate risk of a project paid in local currency is not included (L-23).
+- **Rationale:** the IRENA benchmark tool produces nominal values (IRENA, 2024, Annex I), the survey of IRENA (2023) states nominal, and the supplements of FRI26 and CAL24 derive from that benchmark without stating the basis.
+- **Source:** INTERNATIONAL RENEWABLE ENERGY AGENCY. *Renewable power generation costs in 2024*. Abu Dhabi: IRENA, 2025 (Annex I); INTERNATIONAL RENEWABLE ENERGY AGENCY. *The cost of financing for renewable power*. Abu Dhabi: IRENA, 2023.
+
+## D-45 Value adjustment by break-even capture rate. APPROVED (author, 2026-11-24). Closes the value-adjustment OPEN of Command 12a (OQ-32)
+
+- **Statement:** no capture rate is estimated per country. For every pixel the **break-even capture rate** is `LCOE / benchmark` (the cheaper of the new-build coal and gas LCOE of the country, central); the competitiveness is reported at capture rates of 1.00, 0.85 and 0.70 of the benchmark price (share of the available area whose LCOE is at or below `capture rate x benchmark`). The range is anchored in Hirth (2013), who reports the value of wind falling from 110% of the average price to 50-80% at 30% penetration (solar: similarly low levels at 15%), and in the value-adjusted LCOE of the IEA World Energy Outlook 2025 for China and India (LCOE/VALCOE of 0.69 (solar) and 0.89 (wind) for China and 0.86 and 0.92 for India in 2024; lower in 2035). The ratio LCOE/VALCOE is a system-cost ratio and is only an anchor of the range.
+- **Source:** HIRTH, L. The market value of variable renewables. *Energy Economics*, v. 38, p. 218-236, 2013; INTERNATIONAL ENERGY AGENCY. *World energy outlook 2025*. Paris: IEA, 2025 (Annex B.4).
+
+## Lifetime, connection and fossil benchmarks (Command 12a-closure): author decisions of 2026-11-24
+
+- **Fixed O&M (OQ-29):** the wide wind range (minimum and maximum of the IRENA table) is accepted as PARTIAL; the Monte Carlo of Command 12 covers it.
+- **Capital cost of Russia and South Africa (proxy):** the regions Eurasia and Africa of IRENA (2025) are accepted as proxies (L-24).
+- **Lifetime:** min / median / max of one value per source (IRENA, IEA and NEA, WEO 2025, LBNL): solar 25 / 25 / 35 years, wind 25 / 25 / 29.6 years (PROPOSED, 4 sources).
+
 ## Adopted by the author (2026-11-24)
 
 Slope limits (solar 1.72/6.43/16.7 deg; wind 8.5/13.15/19 deg), power density (solar 36.1/48/72.9 MWdc/km2; wind 2.8/3.5/5 MW/km2),

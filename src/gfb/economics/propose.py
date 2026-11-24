@@ -1,9 +1,11 @@
-"""Command 12a: turns ``config/economics_sources.yaml`` into ``config/economics_proposed.yaml`` (NOT ACTIVE) and the tables of docs/ECONOMIC_SOURCES.md.
+"""Commands 12a and 12a-closure: turns ``config/economics_sources.yaml`` into ``config/economics_proposed.yaml`` (NOT ACTIVE) and the tables of docs/ECONOMIC_SOURCES.md.
 
 ``python -m gfb.economics.propose``
 
-Rule (same as Command 8b): low / central / high = minimum / median / maximum of the representative value of each independent source. WACC is converted to
-real USD with the Fisher relation and the declared inflation; the Damodaran value is the minimum-WACC floor of IRENA (Box A.2), a lower bound.
+Rule (same as Command 8b): low / central / high = minimum / median / maximum of the representative values of the independent sources. WACC (D-44): the
+sources FRI26 and IRENACOC23 are read as nominal in the central (Fisher conversion with the declared inflation); the high also admits the value as printed
+(the "real" reading); the Damodaran value is the minimum-WACC floor of IRENA (Box A.2), a lower bound. USD of other years are brought to the base year with the
+declared deflator. Value adjustment (D-45) is a set of capture-rate scenarios, not an estimated parameter.
 """
 
 from __future__ import annotations
@@ -17,15 +19,8 @@ import yaml
 
 ISO = ("BRA", "RUS", "IND", "CHN", "ZAF")
 TECHS = ("solar_pv", "wind_onshore")
+FUELS = ("coal", "gas")
 MARK_BEGIN, MARK_END = "<!-- TABLES BEGIN -->", "<!-- TABLES END -->"
-OPEN_KEYS = ("economics.connection_cost_usd_per_mw_km", "economics.interconnection_fixed_usd_per_kw", "economics.value_adjustment_capture_rate",
-             "economics.fossil_lcoe_and_srmc_inputs")
-OPEN_WHY = {
-    "economics.connection_cost_usd_per_mw_km": "NREL ATB, ReEDS and reV spur-line documentation: the host is not reachable from the execution environment (DNS); PDF to be supplied by the author",
-    "economics.interconnection_fixed_usd_per_kw": "same as above",
-    "economics.value_adjustment_capture_rate": "IEA WEO 2025 (VALCOE) and country studies: IEA pages return HTTP 403 to automated access; no capture-rate study for the five countries was read in full text",
-    "economics.fossil_lcoe_and_srmc_inputs": "IEA/NEA 2020 (PDF blocked), IEA WEO 2025 free dataset (blocked), fuel price series (World Bank Pink Sheet not located): not read",
-}
 
 
 def real_from_nominal(nominal: float, inflation: float) -> float:
@@ -39,10 +34,18 @@ def damodaran_floor(rf: float, debt_share: float, margin: float, spread: float, 
     return debt_share * cod + (1.0 - debt_share) * coe
 
 
-def build(src: Dict[str, object]) -> Dict[str, object]:
+def deflate(value: float, year: int, src: Dict[str, object]) -> float:
+    cpi = src["deflator"]["cpi_annual_mean"]
+    return float(value) * cpi[src["deflator"]["base_year"]] / cpi[int(year)]
+
+
+def lmh(values: List[float]) -> Dict[str, float]:
+    return {"low": min(values), "central": statistics.median(values), "high": max(values)}
+
+
+def wacc_block(src: Dict[str, object]) -> Dict[str, object]:
     infl = float(src["fisher"]["expected_inflation"])
     dm = src["damodaran_floor"]
-    out: Dict[str, object] = {}
     wacc: Dict[str, object] = {}
     for iso in ISO:
         for t in TECHS:
@@ -55,10 +58,85 @@ def build(src: Dict[str, object]) -> Dict[str, object]:
             f = damodaran_floor(dm["risk_free_usd_adjusted"], dm["debt_share"], dm["lender_margin"], c["default_spread"], c["tax"], c["total_erp"])
             vals.append({"source": "DAM26 floor", "nominal": f, "real": real_from_nominal(f, infl)})
             reals = [x["real"] for x in vals]
-            wacc[f"{iso}.{t}"] = {"low": round(min(reals), 4), "central": round(statistics.median(reals), 4), "high": round(max(reals), 4),
-                                  "unit": "real after-tax USD, fraction", "n_sources": len(vals), "tier": "PARTIAL",
+            as_printed = [x["nominal"] for x in vals if x["source"] != "DAM26 floor"]
+            wacc[f"{iso}.{t}"] = {"low": round(min(reals), 4), "central": round(statistics.median(reals), 4), "high": round(max(reals + as_printed), 4),
+                                  "unit": "real after-tax USD, fraction", "n_sources": len(vals), "tier": "PARTIAL", "decision": "D-44",
                                   "values": [{k: (round(v, 4) if isinstance(v, float) else v) for k, v in x.items()} for x in vals]}
-    out["economics.wacc_real"] = wacc
+    return wacc
+
+
+def life_block(src: Dict[str, object]) -> Dict[str, object]:
+    out: Dict[str, object] = {}
+    for t in TECHS:
+        rows = src["economic_life_years_by_source"][t]
+        out[t] = lmh([float(r["value"]) for r in rows]) | {"n_sources": len(rows), "tier": "PROPOSED" if len(rows) >= 3 else "PARTIAL", "sources": [r["source"] for r in rows]}
+    for f in FUELS:
+        rows = src["economic_life_years_by_source"][f]
+        v = float(rows[0]["value"])
+        out[f] = {"low": None, "central": v, "high": None, "n_sources": 1, "tier": "PARTIAL", "sources": [rows[0]["source"]],
+                  "note": "single harmonised value; no range in the sources read (informs C13 only)"}
+    return out
+
+
+def connection_block(src: Dict[str, object]) -> Dict[str, object]:
+    c = src["connection"]
+    km = float(src["conversions"]["mile_to_km"])
+    defl = deflate(1.0, c["spur"]["usd_year"], src)
+    per_mw_km = [x["usd_per_kw_mile"] * 1000.0 / km * defl for x in c["spur"]["classes"]]
+    out: Dict[str, object] = {"spur_usd_per_mw_km": lmh(per_mw_km) | {"n_sources": 1, "tier": "PARTIAL", "source": "FCE17",
+                                                                     "note": f"single-circuit cost per kW and mile of three ERCOT voltage classes (345, 138, 69 kV; plant capacity 1,500, 230, 110 MW), USD {c['spur']['usd_year']} x {defl:.4f} to {src['deflator']['base_year']} USD; low is the large plant, high the small plant"},
+                                "terrain_multipliers": c["spur"]["terrain_multipliers_wecc"]}
+    dp = deflate(1.0, c["poi"]["usd_year"], src)
+    poi: Dict[str, object] = {}
+    for t in TECHS:
+        v = c["poi"]["usd_per_kw"][t] * dp
+        poi[t] = {"low": c["poi"]["low_factor"] * v, "central": v, "high": c["poi"]["usd_per_kw"]["class_high_coal_hydro_nuclear"] * dp, "n_sources": 1, "tier": "PARTIAL",
+                  "source": "FCE17", "note": c["poi"]["bounds_note"] + f" USD {c['poi']['usd_year']} x {dp:.4f}."}
+    out["poi_usd_per_kw"] = poi
+    return out
+
+
+def fossil_block(src: Dict[str, object]) -> Dict[str, object]:
+    out: Dict[str, object] = {}
+    pool: Dict[str, List[float]] = {f: [] for f in FUELS}
+    for f in FUELS:
+        for iso, rows in src["fossil_lcoe"][f].items():
+            vals = [deflate(r[k], r["usd_year"], src) for r in rows for k in ("low", "value", "high") if k in r]
+            pool[f] += vals
+            out[f"{iso}.{f}"] = lmh(vals) | {"n_sources": len({r["source"] for r in rows}), "tier": "PARTIAL", "sources": sorted({r["source"] for r in rows}), "unit": "USD/MWh (2024 USD)"}
+    for iso in ("RUS", "ZAF"):
+        for f in FUELS:
+            out[f"{iso}.{f}"] = lmh(pool[f]) | {"n_sources": 0, "tier": "AUTHOR_ASSUMPTION", "sources": ["proxy: set of BRA, CHN, IND values"], "unit": "USD/MWh (2024 USD)"}
+    return out
+
+
+def fuel_price_block(src: Dict[str, object]) -> Dict[str, object]:
+    fp = src["fuel_prices"]
+    out: Dict[str, object] = {}
+    allpts: Dict[str, List[float]] = {"coal": [], "gas": []}
+    for iso in ("BRA", "CHN", "IND", "RUS"):
+        reg, weo = fp["mapping"][iso]
+        for fuel, key in (("coal", "coal_usd_per_tonne"), ("gas", "gas_usd_per_mmbtu")):
+            pts = [deflate(fp["ieanea20"][key][reg], fp["ieanea20"]["usd_year"], src)] + [float(v) for v in fp["weo25"][key][weo].values()]
+            allpts[fuel] += pts
+            out[f"{iso}.{fuel}"] = lmh(pts) | {"n_sources": 2, "tier": "PARTIAL", "sources": ["IEANEA20", "WEO25"], "n_points": len(pts)}
+    for fuel in ("coal", "gas"):
+        out[f"ZAF.{fuel}"] = lmh(allpts[fuel]) | {"n_sources": 0, "tier": "AUTHOR_ASSUMPTION", "sources": ["proxy: all points of BRA, CHN, IND, RUS"], "n_points": len(allpts[fuel])}
+    out["units"] = {"coal": "USD/tonne of 6,000 kcal/kg coal (2024 USD)", "gas": "USD/MBtu (2024 USD)"}
+    return out
+
+
+def thermal_om_block(src: Dict[str, object]) -> Dict[str, object]:
+    om = src["thermal_om_usd_per_mwh"]
+    y = om["usd_year"]
+    coal = [deflate(v, y, src) for vs in om["coal"].values() for v in vs]
+    gas = [deflate(v, y, src) for k in ("gas_ccgt", "gas_ocgt") for vs in om[k].values() for v in vs]
+    return {"coal_total": lmh(coal) | {"tier": "PARTIAL", "n_sources": 1, "source": "IEANEA20"}, "gas_total": lmh(gas) | {"tier": "PARTIAL", "n_sources": 1, "source": "IEANEA20"},
+            "variable_share": dict(om["variable_share"])}
+
+
+def build(src: Dict[str, object]) -> Dict[str, object]:
+    out: Dict[str, object] = {"economics.wacc_real": wacc_block(src)}
     for key, label in (("capex", "economics.capex_usd_per_kw"), ("fixed_om", "economics.fixed_om_usd_per_kw_year")):
         d: Dict[str, object] = {}
         for t in TECHS:
@@ -68,11 +146,20 @@ def build(src: Dict[str, object]) -> Dict[str, object]:
                 if key == "capex":
                     d[f"{iso}.{t}"] |= {"basis": e["unit_basis"], "scope": e["scope"]}
         out[label] = d
-    out["economics.economic_life_years"] = {"low": None, "central": src["economic_life_years"]["value"], "high": None, "n_sources": 1, "tier": "OPEN",
-                                            "source": "IRENA24C", "note": src["economic_life_years"]["note"]}
-    for k in OPEN_KEYS:
-        out[k] = {"low": None, "central": None, "high": None, "n_sources": 0, "tier": "OPEN", "note": OPEN_WHY[k]}
+    out["economics.economic_life_years"] = life_block(src)
+    out["economics.connection"] = connection_block(src)
+    out["economics.value_adjustment"] = {"capture_rate_scenarios": src["value_adjustment"]["scenarios_capture_rate"], "decision": "D-45", "tier": "SCENARIO",
+                                         "anchors": [a["source"] for a in src["value_adjustment"]["anchors"]], "note": src["value_adjustment"]["note"]}
+    out["economics.fossil_lcoe_usd_mwh"] = fossil_block(src)
+    out["economics.fuel_price"] = fuel_price_block(src)
+    out["economics.efficiency"] = src["efficiency"]
+    out["economics.thermal_om_usd_per_mwh"] = thermal_om_block(src)
+    out["economics.conversions"] = src["conversions"]
     return out
+
+
+def _f(x: float, nd: int = 1) -> str:
+    return f"{x:.{nd}f}"
 
 
 def tables(prop: Dict[str, object]) -> str:
@@ -82,22 +169,63 @@ def tables(prop: Dict[str, object]) -> str:
     for iso in ISO:
         s, w = prop["economics.capex_usd_per_kw"][f"{iso}.solar_pv"], prop["economics.capex_usd_per_kw"][f"{iso}.wind_onshore"]
         L.append(f"| {iso} | {s['low']} / {s['central']} / {s['high']} | {s['scope']} | {w['low']} / {w['central']} / {w['high']} | {w['scope']} | PARTIAL (n=1) |")
-    L.append("\n### Fixed O&M, USD/kW/year (IRENA24C Tables A3 and A4)\n")
+    L.append("\n### Fixed O&M, USD/kW/year (IRENA24C Tables A3 and A4; wide range accepted, OQ-29)\n")
     L.append("| Country | Solar PV | Wind onshore | Tier |\n|---|---|---|---|")
     for iso in ISO:
         s, w = prop["economics.fixed_om_usd_per_kw_year"][f"{iso}.solar_pv"], prop["economics.fixed_om_usd_per_kw_year"][f"{iso}.wind_onshore"]
         L.append(f"| {iso} | {s['low']} / {s['central']} / {s['high']} | {w['low']} / {w['central']} / {w['high']} | PARTIAL (n=1) |")
-    L.append("\n### WACC, real after-tax USD (low / central / high; min / median / max of the sources converted with Fisher)\n")
+    L.append("\n### WACC, real after-tax USD (D-44: sources read as nominal in the central; the high also admits the printed value; min / median / max)\n")
     L.append("| Country | Tech | Low | Central | High | n | Tier | Sources (nominal as printed -> real) |\n|---|---|---|---|---|---|---|---|")
     for iso in ISO:
         for t in TECHS:
             e = prop["economics.wacc_real"][f"{iso}.{t}"]
             det = "; ".join(f"{v['source']} {v['nominal'] * 100:.1f}% -> {v['real'] * 100:.1f}%" for v in e["values"])
             L.append(f"| {iso} | {t} | {e['low'] * 100:.1f}% | {e['central'] * 100:.1f}% | {e['high'] * 100:.1f}% | {e['n_sources']} | {e['tier']} | {det} |")
-    L.append("\n### Economic life\n\nCentral 25 years (IRENA24C Table A1), single source, no range: OPEN.\n")
-    L.append("### Parameters without a readable source (OPEN)\n\n| Parameter | Reason |\n|---|---|")
-    for k in OPEN_KEYS:
-        L.append(f"| `{k}` | {prop[k]['note']} |")
+    L.append("\n### Economic life, years (min / median / max of one value per source)\n")
+    L.append("| Technology | Low | Central | High | Sources | Tier |\n|---|---|---|---|---|---|")
+    life = prop["economics.economic_life_years"]
+    for t in TECHS:
+        e = life[t]
+        L.append(f"| {t} | {_f(e['low'])} | {_f(e['central'])} | {_f(e['high'])} | {', '.join(e['sources'])} | {e['tier']} |")
+    for f in FUELS:
+        e = life[f]
+        L.append(f"| {f} (thermal, Command 13) | - | {_f(e['central'])} | - | {', '.join(e['sources'])} | {e['tier']} (no range) |")
+    c = prop["economics.connection"]
+    s = c["spur_usd_per_mw_km"]
+    L.append("\n### Grid connection (FCE17; 2024 USD)\n")
+    L.append("| Parameter | Low | Central | High | Tier | Note |\n|---|---|---|---|---|---|")
+    L.append(f"| Spur line, USD/MW/km | {_f(s['low'], 0)} | {_f(s['central'], 0)} | {_f(s['high'], 0)} | {s['tier']} | {s['note']} |")
+    for t in TECHS:
+        p = c["poi_usd_per_kw"][t]
+        L.append(f"| Interconnection fixed (POI), USD/kW, {t} | {_f(p['low'], 0)} | {_f(p['central'], 0)} | {_f(p['high'], 0)} | {p['tier']} | {p['note']} |")
+    L.append("\nTerrain multipliers of the spur line (WECC, FCE17 Table 4): " + ", ".join(f"{k} {v}" for k, v in c["terrain_multipliers"].items()) + ".\n")
+    va = prop["economics.value_adjustment"]
+    L.append("### Value adjustment (D-45)\n")
+    L.append(f"Capture-rate scenarios {', '.join(f'{x:.2f}' for x in va['capture_rate_scenarios'])} of the benchmark price, anchored in {', '.join(va['anchors'])}; {va['note']}\n")
+    L.append("### Fossil new-build LCOE, USD/MWh (2024 USD)\n")
+    L.append("| Country | Fuel | Low | Central | High | Tier | Sources |\n|---|---|---|---|---|---|---|")
+    for iso in ISO:
+        for f in FUELS:
+            e = prop["economics.fossil_lcoe_usd_mwh"][f"{iso}.{f}"]
+            L.append(f"| {iso} | {f} | {_f(e['low'])} | {_f(e['central'])} | {_f(e['high'])} | {e['tier']} | {', '.join(e['sources'])} |")
+    L.append("\n### Fuel prices (2024 USD; every source, scenario and year point enters min / median / max)\n")
+    L.append("| Country | Coal USD/t (6,000 kcal/kg) | Gas USD/MBtu | Tier |\n|---|---|---|---|")
+    fpz = prop["economics.fuel_price"]
+    for iso in ISO:
+        a, b = fpz[f"{iso}.coal"], fpz[f"{iso}.gas"]
+        L.append(f"| {iso} | {_f(a['low'])} / {_f(a['central'])} / {_f(a['high'])} | {_f(b['low'])} / {_f(b['central'])} / {_f(b['high'])} | {a['tier']} |")
+    L.append("\n### Efficiency by plant technology (IEANEA20; low / central / high)\n")
+    L.append("| Fuel | GEM technology | Low | Central | High | Tier | Basis |\n|---|---|---|---|---|---|---|")
+    for f in FUELS:
+        for tech, e in prop["economics.efficiency"][f].items():
+            L.append(f"| {f} | {tech} | {e['low']:.2f} | {e['central']:.2f} | {e['high']:.2f} | {e['tier']} | {e['basis']} |")
+    om = prop["economics.thermal_om_usd_per_mwh"]
+    L.append("\n### Thermal O&M, USD/MWh (2024 USD, total of fixed and variable) and the variable share\n")
+    L.append("| Fuel | Low | Central | High | Tier |\n|---|---|---|---|---|")
+    for f in ("coal_total", "gas_total"):
+        L.append(f"| {f} | {_f(om[f]['low'])} | {_f(om[f]['central'])} | {_f(om[f]['high'])} | {om[f]['tier']} |")
+    vs = om["variable_share"]
+    L.append(f"| variable share of the total | {vs['low']} | {vs['central']} | {vs['high']} | {vs['tier']} |")
     return "\n".join(L) + "\n"
 
 
@@ -105,8 +233,8 @@ def main(argv=None) -> int:
     root = Path(__file__).resolve().parents[3]
     src = yaml.safe_load((root / "config" / "economics_sources.yaml").read_text(encoding="utf-8"))
     prop = build(src)
-    head = ("# Proposed economic parameters (Command 12a). NOT ACTIVE: no stage reads this file. Generated by `python -m gfb.economics.propose` from config/economics_sources.yaml.\n"
-            "# Rule: low/central/high = min/median/max of independent sources read in full text; null = not derivable (OPEN).\n")
+    head = ("# Proposed economic parameters (Commands 12a and 12a-closure). NOT ACTIVE: no stage reads this file. Generated by `python -m gfb.economics.propose` from config/economics_sources.yaml.\n"
+            "# Rule: low/central/high = min/median/max of independent sources read in full text; AUTHOR_ASSUMPTION = declared proxy or range (wide).\n")
     (root / "config" / "economics_proposed.yaml").write_text(head + yaml.safe_dump({"proposed": prop}, sort_keys=False, allow_unicode=True), encoding="utf-8")
     md = root / "docs" / "ECONOMIC_SOURCES.md"
     text = md.read_text(encoding="utf-8")

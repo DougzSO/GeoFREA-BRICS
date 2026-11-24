@@ -61,6 +61,8 @@ potential:
   cf_bin_max: 0.8
   curve_step: 0.01              # step of the potential x minimum-CF curve
   strip_pixels: 400000          # pixels per strip in the table pass
+  joint_dist_step_km: 2.0       # distance-to-grid bin of the joint CF x distance tables (draft LCOE with connection)
+  joint_dist_max_km: 600.0      # the last bin collects every larger distance
   mc:
     n_draws: 20000
     distribution: triangular            # OQ-27: shape between low and high (mode at the central); the alternative is reported too

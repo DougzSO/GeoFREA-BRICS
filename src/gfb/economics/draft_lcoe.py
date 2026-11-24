@@ -63,8 +63,7 @@ def main(argv=None) -> int:
     params, _ = load_parameters(root / "config" / "parameters.yaml")
     prop = yaml.safe_load((root / "config" / "economics_proposed.yaml").read_text(encoding="utf-8"))["proposed"]
     src = yaml.safe_load((root / "config" / "economics_sources.yaml").read_text(encoding="utf-8"))
-    years = float(prop["economics.economic_life_years"]["central"])
-    res: Dict[str, object] = {"economic_life_years": years, "countries": {}}
+    res: Dict[str, object] = {"economic_life_years": {t: prop["economics.economic_life_years"][t]["central"] for t in TECHS}, "countries": {}}
     rows: List[str] = []
     for iso in ISO:
         res["countries"][iso] = {}
@@ -74,6 +73,7 @@ def main(argv=None) -> int:
             ranges = MC.param_ranges(params, t)
             q = cf_quantiles(tab, cum, ranges, [0.25, 0.5, 0.75])
             k = f"{iso}.{t}"
+            years = float(prop["economics.economic_life_years"][t]["central"])
             cx, om, w = prop["economics.capex_usd_per_kw"][k], prop["economics.fixed_om_usd_per_kw_year"][k], prop["economics.wacc_real"][k]
             central = {p: lcoe_usd_mwh(cx["central"], om["central"], w["central"], years, q[p]) for p in ("0.25", "0.5", "0.75")}
             # LCOE falls with the CF: the 25th percentile of the CF gives the highest LCOE
@@ -89,7 +89,7 @@ def main(argv=None) -> int:
     (s.data_dir("outputs") / "qc" / "economics_draft.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
     block = ("\n## DRAFT LCOE (order of magnitude only; nothing is active)\n\n"
              "Pixels above the central minimum CF of D-41, central parameters of Command 11 (available area as in the table). LCOE = (CAPEX x CRF + fixed O&M) / (CF x 8.76), real WACC, "
-             f"{years:g} years. Central economics of `config/economics_proposed.yaml`; the range in parentheses is the LCOE at the CF of the 75th and 25th percentile of the area; "
+             "the central economic life of each technology. Central economics of `config/economics_proposed.yaml`; the range in parentheses is the LCOE at the CF of the 75th and 25th percentile of the area; "
              "the corners combine low (or high) CAPEX, WACC and O&M at the median CF and are not a probability statement. IRENA 2024: 5th percentile / weighted average / 95th percentile "
              "of the projects commissioned in 2024 (country row, or region Eurasia for RUS and Africa for ZAF).\n\n"
              "| Country | Tech | Available area (km2) | CF P25 / P50 / P75 | LCOE USD/MWh at median CF (range) | Corners USD/MWh | IRENA 2024 USD/MWh |\n|---|---|---|---|---|---|---|\n"

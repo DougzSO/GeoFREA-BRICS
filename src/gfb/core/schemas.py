@@ -247,6 +247,8 @@ class PotentialSettings(BaseModel):
     cf_bin_max: float = Field(gt=0, le=1.0)
     curve_step: float = Field(gt=0)                            # step of the potential x minimum-CF curve
     strip_pixels: int = Field(gt=0)                            # pixels per strip in the table pass (memory bound)
+    joint_dist_step_km: float = Field(gt=0)                    # distance-to-grid bin of the joint CF x distance tables (Command 12a-closure)
+    joint_dist_max_km: float = Field(gt=0)                     # last bin collects every larger distance
     mc: McSettings
 
 

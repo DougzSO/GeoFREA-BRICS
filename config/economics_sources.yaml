@@ -1,0 +1,114 @@
+# Raw inputs of Command 12a (sources read in full text). NOT ACTIVE: no pipeline stage reads this file; `python -m gfb.economics.propose`
+# turns it into config/economics_proposed.yaml and docs/ECONOMIC_SOURCES.md. Numbers are copied as printed in the source; conversions are
+# done by code and declared here. Country codes: BRA, RUS, IND, CHN, ZAF. Technologies: solar_pv, wind_onshore.
+
+sources:
+  IRENA24C:
+    abnt: "INTERNATIONAL RENEWABLE ENERGY AGENCY (IRENA). Renewable power generation costs in 2024. Abu Dhabi: IRENA, 2025. Available at: https://www.irena.org/-/media/Files/IRENA/Agency/Publication/2025/Jul/IRENA_TEC_RPGC_in_2024_2025.pdf. Accessed: 24 nov. 2026."
+  IRENACOC23:
+    abnt: "INTERNATIONAL RENEWABLE ENERGY AGENCY (IRENA). The cost of financing for renewable power. Abu Dhabi: IRENA, 2023. Available at: https://www.irena.org/-/media/Files/IRENA/Agency/Publication/2023/May/IRENA_The_cost_of_financing_renewable_power_2023.pdf. Accessed: 24 nov. 2026."
+  DAM26:
+    abnt: "DAMODARAN, A. Country default spreads and risk premiums (update of Jan. 2026; sovereign ratings updated 16 Feb. 2026). New York: Stern School of Business, 2026. Available at: https://www.stern.nyu.edu/~adamodar/pc/datasets/ctryprem.xlsx. Accessed: 24 nov. 2026."
+  DAMERP26:
+    abnt: "DAMODARAN, A. Implied equity risk premium, Jan. 2026. Available at: https://pages.stern.nyu.edu/~adamodar/pc/implprem/ERPJan26.xlsx. Accessed: 24 nov. 2026."
+  FRI26:
+    abnt: "FRILINGOU, N. et al. Regional impacts on decarbonisation under evolving financing conditions. Nature Communications, 2026. Supplementary Information, Table S1. DOI: 10.1038/s41467-026-73522-1. Accessed: 24 nov. 2026."
+  CAL24:
+    abnt: "CALCATERRA, M. et al. Reducing the cost of capital to finance the energy transition in developing countries. Nature Energy, 2024. Supplementary Information, Table 1. DOI: 10.1038/s41560-024-01606-7. Accessed: 24 nov. 2026."
+
+# ---- financial conversion -------------------------------------------------------------------------------------------------------------
+fisher:
+  expected_inflation: 0.0239
+  source: "IRENA24C Annex I: the benchmark tool creates nominal WACC values; 2.39% inflation (roughly the United States over the last decade) turns them into real values."
+  note: "All WACC are in USD terms. A project paid in local currency adds exchange-rate risk that is not in these numbers (declared limitation; R2.3)."
+
+damodaran_floor:
+  # IRENA24C Box A.2 minimum WACC floor: 80% debt; cost of debt = (rf + default spread + lender margin) x (1 - tax); cost of equity = rf + total ERP;
+  # WACC floor = 0.8 CoD + 0.2 CoE, without technology premia. The lender margin is not given by IRENA and is set to 0, so the result is a LOWER BOUND.
+  risk_free_usd_adjusted: 0.0395          # DAMERP26, 'default-risk adjusted US dollar riskfree rate' (10-year T-bond 4.18% minus US default spread 0.23%)
+  debt_share: 0.8
+  lender_margin: 0.0
+  countries:
+    BRA: {default_spread: 0.0212748888802989, tax: 0.34, total_erp: 0.07470970047279439, basis: "Moody's Ba1 (ERPs by country)"}
+    CHN: {default_spread: 0.005992926445154621, tax: 0.25, total_erp: 0.051429493090927994, basis: "Moody's A1 (ERPs by country)"}
+    IND: {default_spread: 0.018677954087398564, tax: 0.30, total_erp: 0.07075358680005893, basis: "Moody's Baa3 (ERPs by country)"}
+    ZAF: {default_spread: 0.025569819499326372, tax: 0.27, total_erp: 0.08125250385462612, basis: "Moody's Ba2 (ERPs by country)"}
+    RUS: {default_spread: 0.025569819499326376, tax: 0.20, total_erp: 0.08125250385462612, basis: "no rating; PRS worksheet alternative (PRS score 70.25), which Damodaran provides for unrated countries; no CDS-based or rating-based value exists"}
+
+# Nominal WACC (fraction) by source; the representative value of each source enters the min/median/max (D-39 rule).
+wacc_nominal:
+  FRI26:
+    note: "Table S1, 2024 'inflated' column (2018 baseline from Calcaterra et al. 2024 and IRENA 2022, raised for 2024 interest rates). Basis (nominal/real, pre/post-tax) not stated in the supplement; read as nominal after IRENA24C Annex I (benchmark output is nominal), to confirm in the main text (pending list)."
+    values:
+      BRA: {solar_pv: 0.101, wind_onshore: 0.089}
+      CHN: {solar_pv: 0.064, wind_onshore: 0.066}
+      IND: {solar_pv: 0.083, wind_onshore: 0.085}
+      RUS: {solar_pv: 0.101, wind_onshore: 0.103}
+      ZAF: {solar_pv: 0.089, wind_onshore: 0.106}
+    baseline_2018: {BRA: {solar_pv: 0.080, wind_onshore: 0.068}, CHN: {solar_pv: 0.044, wind_onshore: 0.045}, IND: {solar_pv: 0.062, wind_onshore: 0.064}, RUS: {solar_pv: 0.080, wind_onshore: 0.083}, ZAF: {solar_pv: 0.069, wind_onshore: 0.086}}
+  IRENACOC23:
+    note: "Section 2: simple average of the survey cost of capital by region, 2019-2021, NOMINAL (stated in the report). Regional, not country values; the country map values are not readable in the text. Mapping: BRA = Latin America; CHN = China; IND = other Asia-Pacific; ZAF = Africa (solar: Middle East and Africa); RUS = Eastern Europe (solar only; no wind value for it)."
+    values:
+      BRA: {solar_pv: 0.066, wind_onshore: 0.064}
+      CHN: {solar_pv: 0.039, wind_onshore: 0.030}
+      IND: {solar_pv: 0.061, wind_onshore: 0.072}
+      RUS: {solar_pv: 0.077}
+      ZAF: {solar_pv: 0.087, wind_onshore: 0.072}
+  # CAL24 reproduces the 2018 baseline of FRI26 rounded to two decimals (same IRENA benchmark ancestry): it is listed, not counted again.
+  CAL24_listed_not_counted:
+    BRA: {solar_pv: 0.08, wind_onshore: 0.07}
+    CHN: {solar_pv: 0.04, wind_onshore: 0.05}
+    IND: {solar_pv: 0.06, wind_onshore: 0.06}
+    RUS: {solar_pv: 0.08, wind_onshore: 0.08}
+    ZAF: {solar_pv: 0.07, wind_onshore: 0.09}
+
+# ---- capital cost (IRENA24C Tables 2.1 and 3.1, 2024 USD/kW): 5th percentile / weighted average / 95th percentile of projects commissioned in 2024 ----
+# Solar: per kW of DIRECT current (IRENA24C section 3: 'TIC data ... are expressed as per kW of direct current (DC) for solar PV only'), the same basis as the
+# PVOUT-based CF of the pipeline (D-07, OQ-17): no DC/AC conversion is needed. Wind: per kW AC (turbine rating).
+capex:
+  solar_pv:
+    BRA: {low: 503, central: 724, high: 1152, unit_basis: "USD/kW DC", scope: "Brazil", locator: "Table 3.1, row Brazil, 2024"}
+    CHN: {low: 438, central: 591, high: 867, unit_basis: "USD/kW DC", scope: "China", locator: "Table 3.1, row China, 2024"}
+    IND: {low: 415, central: 525, high: 831, unit_basis: "USD/kW DC", scope: "India", locator: "Table 3.1, row India, 2024"}
+    RUS: {low: 671, central: 1030, high: 2861, unit_basis: "USD/kW DC", scope: "region Eurasia (proxy: no Russian row)", locator: "Table 3.1, row Eurasia, 2024"}
+    ZAF: {low: 861, central: 1093, high: 1630, unit_basis: "USD/kW DC", scope: "region Africa (proxy: no South African row)", locator: "Table 3.1, row Africa, 2024"}
+  wind_onshore:
+    BRA: {low: 1015, central: 1307, high: 1628, unit_basis: "USD/kW AC", scope: "Brazil", locator: "Table 2.1, row Brazil, 2024"}
+    CHN: {low: 626, central: 856, high: 1315, unit_basis: "USD/kW AC", scope: "China", locator: "Table 2.1, row China, 2024"}
+    IND: {low: 984, central: 1110, high: 1270, unit_basis: "USD/kW AC", scope: "India", locator: "Table 2.1, row India, 2024"}
+    RUS: {low: 960, central: 1425, high: 1977, unit_basis: "USD/kW AC", scope: "region Eurasia (proxy)", locator: "Table 2.1, row Eurasia, 2024"}
+    ZAF: {low: 1238, central: 1333, high: 1435, unit_basis: "USD/kW AC", scope: "region Africa (proxy)", locator: "Table 2.1, row Africa, 2024"}
+
+# ---- fixed O&M (IRENA24C Annex I, Tables A3 and A4, 2024 USD/kW/year). One value per country in the source; the range is the range of the table. ----
+fixed_om:
+  solar_pv:
+    # Table A4: non-OECD 2024 = 11.0; OECD 2024 = 20.7; non-OECD assumption of 2020-2023 = 9.6 (lowest year of the non-OECD series since 2020)
+    all: {low: 9.6, central: 11.0, high: 20.7, locator: "Table A4: non-OECD 2020-2023 9.6 / non-OECD 2024 11.0 / OECD 2024 20.7", scope: "BRA, RUS, IND, CHN, ZAF are non-OECD"}
+  wind_onshore:
+    # Table A3: Brazil 29, China 29, India 23, 'Other non-OECD' 38 (RUS, ZAF); low = minimum of the table (India 23), high = maximum of the table (Japan 100)
+    BRA: {low: 23, central: 29, high: 100, locator: "Table A3, row Brazil; range = minimum (India) and maximum (Japan) of the table"}
+    CHN: {low: 23, central: 29, high: 100, locator: "Table A3, row China"}
+    IND: {low: 23, central: 23, high: 100, locator: "Table A3, row India (central = low = table minimum)"}
+    RUS: {low: 23, central: 38, high: 100, locator: "Table A3, row Other non-OECD (proxy)"}
+    ZAF: {low: 23, central: 38, high: 100, locator: "Table A3, row Other non-OECD (proxy)"}
+
+# ---- IRENA24C regional/country LCOE 2024 (USD/kWh), only for the order-of-magnitude comparison of the draft diagnostic (not an input) ----
+irena_lcoe_2024_usd_kwh:
+  solar_pv:
+    BRA: [0.036, 0.048, 0.077]
+    CHN: [0.028, 0.033, 0.052]
+    IND: [0.032, 0.038, 0.059]
+    RUS: [0.068, 0.087, 0.256]      # region Eurasia
+    ZAF: [0.049, 0.074, 0.186]      # region Africa
+  wind_onshore:
+    BRA: [0.024, 0.030, 0.037]
+    CHN: [0.023, 0.029, 0.048]
+    IND: [0.043, 0.048, 0.053]
+    RUS: [0.050, 0.070, 0.101]
+    ZAF: [0.043, 0.051, 0.058]
+  locator: "Table 2.4 (onshore wind) and Table 3.3 (utility-scale solar PV), 2024: 5th percentile, weighted average, 95th percentile"
+
+economic_life_years:
+  value: 25
+  source: "IRENA24C Annex I, Table A1: economic life of wind power and solar PV, 25 years (LCOE convention)."
+  note: "Single source and no range: OPEN until IEA/NEA 2020 or NREL ATB (30 years) are read (pending list)."

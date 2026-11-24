@@ -615,6 +615,20 @@ carry that information. Tables: `docs/RESULTS_C10.md`.
   P50 within one order of magnitude of the published national potentials listed in `config/published_potentials.yaml` (OQ-28 for the countries without one). A failure stops the command after the report is written.
 - **Source:** none required (method); parameter ranges as in D-28 to D-41.
 
+## D-43 Monte Carlo distribution and protection-scenario probabilities. APPROVED (author, 2026-11-24). Closes OQ-27
+
+- **Statement:** the main Monte Carlo (D-42) draws each parameter from a triangular distribution on (low, central, high) with the mode at the central value. The uniform distribution
+  on (low, high) is a sensitivity analysis and is reported for the technical potential next to the main result. The three protection scenarios (permissive, central, restrictive) have
+  probability 1/3 each (AUTHOR_ASSUMPTION, L-22).
+- **Source:** none (AUTHOR_ASSUMPTION); the effect of the shape is bounded by the reported main/alternative pair (`docs/RESULTS_C11.md`).
+
+## D-41 finding for the Discussion: operating wind capacity below the central minimum CF (C10/C11 diagnostic)
+
+Share of the operating onshore wind capacity (GEM) located in pixels whose annual CF is below the central threshold of D-41 (0.30): IND 58.8% (41.7% with exact coordinates only),
+CHN 36.4% (20.2%), ZAF 7.0% (6.2%), RUS 5.8% (0.0%), BRA 3.6% (3.7%); utility-scale solar is at or near 0% for all countries at the high threshold (CHN 1%). Interpretation: a threshold
+calibrated on 80-100 m hubs is conservative for the present Indian and Chinese fleets (L-21: the layers are at 100 m, while recent turbines have taller hubs and larger rotors).
+No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS_C10.md`.
+
 ## Adopted by the author (2026-11-24)
 
 Slope limits (solar 1.72/6.43/16.7 deg; wind 8.5/13.15/19 deg), power density (solar 36.1/48/72.9 MWdc/km2; wind 2.8/3.5/5 MW/km2),

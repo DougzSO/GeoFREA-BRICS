@@ -149,12 +149,15 @@ def country_tech(settings, params, root: Path, iso: str, tech: str, rng: RunRng,
     pub = [e for e in published["potentials"] if e["country"] == iso and e["technology"] == tech]
     comp = []
     for e in pub:
-        lo, hi = e["gw_low"], e["gw_high"]
-        c = out["main"]["gw"]["p50"]
+        # an entry gives its range either in GW of capacity (gw_low/gw_high) or in TWh/yr of energy (twh_low/twh_high)
+        unit, key = ("GW", "gw") if "gw_low" in e else ("TWh/yr", "twh_yr")
+        lo, hi = (e["gw_low"], e["gw_high"]) if unit == "GW" else (e["twh_low"], e["twh_high"])
+        c = out["main"][key]["p50"]
         dev = float(np.log10(c / np.sqrt(lo * hi)))
-        comp.append({"source": e["source_key"], "kind": e["kind"], "gw_low": lo, "gw_high": hi, "p50_over_low": c / lo, "p50_over_high": c / hi, "log10_p50_over_geometric_mean": dev})
+        comp.append({"source": e["source_key"], "kind": e["kind"], "unit": unit, "low": lo, "high": hi, "p50": c, "p50_over_low": c / lo, "p50_over_high": c / hi,
+                     "log10_p50_over_geometric_mean": dev})
         if abs(dev) > published["tolerance_log10"]:
-            failures.append(f"P50 {c:,.0f} GW is more than {published['tolerance_log10']:g} order of magnitude from {e['source_key']} ({lo:g}-{hi:g} GW)")
+            failures.append(f"P50 {c:,.0f} {unit} is more than {published['tolerance_log10']:g} order of magnitude from {e['source_key']} ({lo:g}-{hi:g} {unit})")
     checks["published"] = comp
     out["sanity"] = checks | {"failures": failures}
     log(f"   {iso} {tech}: central {out['central']['gw']:,.0f} GW / {out['central']['twh']:,.0f} TWh; MC P5-P50-P95 "

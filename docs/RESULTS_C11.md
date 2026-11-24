@@ -54,8 +54,10 @@ Curves potential x minimum CF: `figures/c11/curve_<ISO>_<tech>.png` (data in `ou
 | Country | Tech | Source (kind) | Published GW | MC P50 GW | P50 over geometric mean |
 |---|---|---|---|---|---|
 | IND | wind | PIB26 (gross (hub heights 120 m and 150 m, before land exclusions)) | 696-1,164 | 504 | 0.56x |
+| IND | solar | NISE25 (technical, ground-mounted DC; wasteland only, state cap 10%) | 3,343 | 7,010 | 2.09x |
+| RUS | wind | IRENA17 (technical energy, hub height not stated; TWh/yr) | 50,000 TWh/yr | 40,204 TWh/yr | 0.80x |
 | CHN | solar | WAN22 (technical) | 41,880-41,880 | 23,908 | 0.57x |
 | CHN | wind | WAN22 (technical) | 8,690-8,690 | 9,169 | 1.06x |
 | ZAF | wind | CSIR16 (technical (all land except exclusion areas)) | 6,700-6,700 | 1,302 | 0.19x |
 
-No published value could be read for BRA and RUS (both technologies) nor for solar in IND and ZAF (OQ-28).
+No published value could be read in full text for BRA (both technologies), RUS solar and ZAF solar (OQ-28). Brazil: press reports give 880 GW above 100 m (INCT-Clima, Agencia FAPESP, 2016, technical plus expanded economic areas) and 246 GW at 100 m (EPE NT PR 04/18, seen only in a search snippet); neither is used because the primary report was not read (CEPEL blocks automated access; the MME slides are images).

@@ -35,3 +35,19 @@ potentials:
     source_key: PIB26
     source_abnt: "INDIA. Press Information Bureau. Global Wind Day 2026: charting India's path to 100 GW and beyond. New Delhi, 14 jun. 2026. Available at: https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/jun/doc2026614892601.pdf. Accessed: 24 nov. 2026."
     locator: "p. 1-2: estimated gross wind power potential 695.5 GW at 120 m and 1,163.9 GW at 150 m above ground level"
+  - country: RUS
+    technology: wind_onshore
+    twh_low: 50000
+    twh_high: 50000
+    kind: technical (annual energy; hub height and exclusions not stated in the paper, which cites APREN 2016)
+    source_key: IRENA17
+    source_abnt: "INTERNATIONAL RENEWABLE ENERGY AGENCY (IRENA). REmap 2030: renewable energy prospects for the Russian Federation. Working paper. Abu Dhabi, apr. 2017. Available at: https://www.irena.org/-/media/Files/IRENA/Agency/Publication/2017/Apr/IRENA_REmap_Russia_paper_2017.pdf. Accessed: 24 nov. 2026."
+    locator: "Section 2.4 (Renewables potential): 'the technical potential of Russia's wind energy is estimated at more than 50 000 TWh per year (APREN, 2016)'; GW estimates range from 90 GW to 20 000 GW depending on definition and grid access (not used). Secondary figure, cited by IRENA."
+  - country: IND
+    technology: solar_pv
+    gw_low: 3343.37
+    gw_high: 3343.37
+    kind: technical (ground-mounted, DC; wasteland only, at most 10% of the wasteland of each state)
+    source_key: NISE25
+    source_abnt: "NATIONAL INSTITUTE OF SOLAR ENERGY (NISE). Solar PV potential of India: ground mounted. Gurugram: NISE; Ministry of New and Renewable Energy, Government of India, set. 2025. Available at: https://cdnbbsr.s3waas.gov.in/s3716e1b8c6cd17b771da77391355749f3/uploads/2025/09/1759223689.pdf. Accessed: 24 nov. 2026."
+    locator: "Executive summary and Section on results: total ground-mounted potential 3343.37 GWp (DC) from 27,571.39 km2 of wasteland (6.69% of 412,458 km2), state cap of 10% of wasteland; the study excludes land that is not wasteland, so it is a lower bound of the all-land definition used here"

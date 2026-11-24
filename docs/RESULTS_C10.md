@@ -14,3 +14,20 @@ Pairwise log-ratios uniform between the P10 and P90 of the studies, reciprocity 
 | CHN | wind | 150 (91.5%) | 2,312 | 9,137 (9,114-9,157) | 629,700 (95%) | 8,724 | 0.002 | 0.1% |
 | ZAF | solar | 150 (100.0%) | 1,153 | 2,278 (2,268-2,290) | 19,197 (80%) | 1,826 | 0.009 | 1.9% |
 | ZAF | wind | 150 (90.4%) | 294 | 1,087 (1,080-1,092) | 73,919 (88%) | 962 | 0.005 | 0.7% |
+
+## D-41 diagnostic: operating capacity (GEM) in pixels below the minimum CF
+
+Share of the operating capacity (GEM, onshore wind and utility-scale solar) located in pixels whose annual CF is below the low, central and high minimum CF of D-41 (wind 0.162 / 0.300 / 0.301; solar 0.000 / 0.000 / 0.1115). The CF is the one of the layers of Command 8 (wind at 100 m hub height, L-21). The diagnostic does not change any parameter; it is an input of Command 15 and of the Discussion. The last columns give the central-threshold share using exact coordinates only, the capacity share without a CF value (outside the raster) and the capacity share with approximate coordinates.
+
+| Country | Tech | Facilities | Operating GW | Below low | Below central | Below high | Below central (exact coordinates) | Without CF | Approximate coordinates |
+|---|---|---|---|---|---|---|---|---|---|
+| BRA | solar | 3951 | 24.9 | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 21% |
+| BRA | wind | 1145 | 36.0 | 0.0% | 3.6% | 3.7% | 3.7% | 0.0% | 1% |
+| RUS | solar | 113 | 2.3 | 0.0% | 0.0% | 0.0% | 0.0% | 2.8% | 16% |
+| RUS | wind | 33 | 2.6 | 5.8% | 5.8% | 5.8% | 0.0% | 0.0% | 6% |
+| IND | solar | 3743 | 99.4 | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 47% |
+| IND | wind | 679 | 38.9 | 11.6% | 58.8% | 58.8% | 41.7% | 0.0% | 91% |
+| CHN | solar | 13618 | 614.6 | 0.0% | 0.0% | 1.0% | 0.0% | 0.0% | 88% |
+| CHN | wind | 5853 | 497.0 | 9.3% | 36.4% | 36.7% | 20.2% | 0.0% | 64% |
+| ZAF | solar | 251 | 5.4 | 0.0% | 0.0% | 0.0% | 0.0% | 0.0% | 4% |
+| ZAF | wind | 42 | 4.3 | 0.0% | 7.0% | 7.0% | 6.2% | 0.0% | 20% |

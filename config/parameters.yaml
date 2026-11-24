@@ -59,11 +59,12 @@ parameters:
   resource:
     cf_min:
       solar_pv:
-        status: OPEN
-        unit: dimensionless
         low: 0.0
         central: 0.0
-        notes: "D-41. Minimum annual DC capacity factor (PVOUT/24). Three of four sources have no resource cut (Deng 2015, Lopez 2012, Dupont 2020), so low = central = 0. The high is OPEN (OQ-26): Ryberg 2018 gives 3.0 kWh/m2/day of GHI and the GHI layer of the Global Solar Atlas, needed for the PVOUT/GHI ratio, is not in the data root."
+        high: 0.1115
+        unit: dimensionless
+        source_abnt: "DENG, Y. Y. et al. Quantifying a realistic, worldwide wind and solar electricity supply. Global Environmental Change, v. 31, p. 239-252, 2015 (no PV resource cut). | LOPEZ, A. et al. U.S. renewable energy technical potentials: a GIS-based analysis. Golden: NREL, 2012. (NREL/TP-6A20-51946) (no PV resource cut). | DUPONT, E.; KOPPELAAR, R.; JEANMART, H. Global available solar energy under physical and energy return on investment constraints. Applied Energy, v. 257, art. 113968, 2020 (no resource cut). | RYBERG, D. S.; ROBINIUS, M.; STOLTEN, D. Evaluating land eligibility constraints of renewable energy sources in Europe. Energies, v. 11, n. 5, art. 1246, 2018. Table 2 (3.0 kWh/m2/day of GHI)."
+        notes: "D-41, closes OQ-26. Tier PARTIAL: n = 4 sources, three without a resource cut (value 0) and one conversion. High = 3.0 kWh/m2/day (Ryberg) x PVOUT/GHI / 24 with the median of the five country medians of the pixel ratio of the Global Solar Atlas country packages (0.892; countries 0.80 to 1.08, which gives 0.100 to 0.135); see outputs/qc/ghi_conversion.json. The PVOUT of the package differs from the global PVOUT used elsewhere by 0.4% to 1.4% on average."
       wind_onshore:
         low: 0.162
         central: 0.30

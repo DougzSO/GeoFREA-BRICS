@@ -1,0 +1,37 @@
+# Published national potentials used in the sanity test of Command 11 (full text or page read; GW of installed capacity).
+# Only values that could be read are listed; Brazil and Russia have none verified (OQ-28). The comparison is by order of magnitude
+# (tolerance_log10): the studies differ in exclusions, hub height and power density, so it is a plausibility test, not a validation.
+tolerance_log10: 1.0
+potentials:
+  - country: CHN
+    technology: wind_onshore
+    gw_low: 8690
+    gw_high: 8690
+    kind: technical
+    source_key: WAN22
+    source_abnt: "WANG, Y.; CHAO, Q.; ZHAO, L.; CHANG, R. Assessment of wind and photovoltaic power potential in China. Carbon Neutrality, v. 1, art. 15, 2022. DOI: 10.1007/s43979-022-00020-w."
+    locator: "Section 3.2 and Table 5: technical potential of onshore wind at 100 m, 8.69 billion kW"
+  - country: CHN
+    technology: solar_pv
+    gw_low: 41880
+    gw_high: 41880
+    kind: technical
+    source_key: WAN22
+    source_abnt: "WANG, Y.; CHAO, Q.; ZHAO, L.; CHANG, R. Assessment of wind and photovoltaic power potential in China. Carbon Neutrality, v. 1, art. 15, 2022. DOI: 10.1007/s43979-022-00020-w."
+    locator: "Section 3.3 and Table 5: technical potential of land centralized PV, 41.88 billion kW"
+  - country: ZAF
+    technology: wind_onshore
+    gw_low: 6700
+    gw_high: 6700
+    kind: technical (all land except exclusion areas)
+    source_key: CSIR16
+    source_abnt: "COUNCIL FOR SCIENTIFIC AND INDUSTRIAL RESEARCH (CSIR). Wind and solar PV resource aggregation study for South Africa. Pretoria, 2016. Summary page: https://www.csir.co.za/wind-power-potential-south-africa-par-solar-recent-csir-study-shows. Accessed: 24 nov. 2026."
+    locator: "Summary page: total technical wind power potential 6700 GW if wind farms were installed across the country except in exclusion areas"
+  - country: IND
+    technology: wind_onshore
+    gw_low: 695.5
+    gw_high: 1163.9
+    kind: gross (hub heights 120 m and 150 m, before land exclusions)
+    source_key: PIB26
+    source_abnt: "INDIA. Press Information Bureau. Global Wind Day 2026: charting India's path to 100 GW and beyond. New Delhi, 14 jun. 2026. Available at: https://static.pib.gov.in/WriteReadData/specificdocs/documents/2026/jun/doc2026614892601.pdf. Accessed: 24 nov. 2026."
+    locator: "p. 1-2: estimated gross wind power potential 695.5 GW at 120 m and 1,163.9 GW at 150 m above ground level"

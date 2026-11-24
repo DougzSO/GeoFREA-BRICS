@@ -219,6 +219,37 @@ class SuitabilitySettings(BaseModel):
         return v
 
 
+class McSettings(BaseModel):
+    """Parametric Monte Carlo of Command 11 (D-17 streams per country x technology)."""
+
+    model_config = ConfigDict(extra="forbid")
+    n_draws: int = Field(gt=0)
+    distribution: Literal["triangular", "uniform"]            # OQ-27: shape between low and high; both are reported
+    alternative_distribution: Literal["triangular", "uniform"]
+    protected_scenario_probabilities: Dict[str, float]         # permissive / central / restrictive, categorical (D-31); OQ-27
+    percentiles: List[float] = Field(min_length=3)             # reported percentiles (P5, P50, P95)
+
+    @model_validator(mode="after")
+    def _check(self) -> "McSettings":
+        if set(self.protected_scenario_probabilities) != {"permissive", "central", "restrictive"}:
+            raise ValueError("protected_scenario_probabilities needs permissive, central and restrictive")
+        if abs(sum(self.protected_scenario_probabilities.values()) - 1.0) > 1e-9:
+            raise ValueError("protected_scenario_probabilities must sum to 1")
+        if self.distribution == self.alternative_distribution:
+            raise ValueError("alternative_distribution must differ from distribution")
+        return self
+
+
+class PotentialSettings(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    slope_grid_step_deg: float = Field(gt=0)                   # grid of f_slope limits (Command 11)
+    cf_bin_step: float = Field(gt=0, lt=0.1)                   # resolution of the capacity-factor tables (threshold interpolation)
+    cf_bin_max: float = Field(gt=0, le=1.0)
+    curve_step: float = Field(gt=0)                            # step of the potential x minimum-CF curve
+    strip_pixels: int = Field(gt=0)                            # pixels per strip in the table pass (memory bound)
+    mc: McSettings
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     paths: PathsSettings
@@ -230,6 +261,7 @@ class Settings(BaseModel):
     layer_sources: LayerSources = Field(default_factory=LayerSources)
     roads: RoadsSettings
     suitability: SuitabilitySettings
+    potential: PotentialSettings
     gem: GemSettings
     masks: MaskSettings = Field(default_factory=MaskSettings)
     harmonize: HarmonizeSettings = Field(default_factory=HarmonizeSettings)

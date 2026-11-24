@@ -1,0 +1,7 @@
+# Source value of the solar minimum-resource threshold that needs a unit conversion (D-41, OQ-26).
+# RYBERG et al. (2018), Table 2 (p. 5): exclusion below 3.0 kWh/m2/day of global horizontal irradiance (17% of 53 studies; the text
+# says studies generally suggest about 5 and that 5 is too strict for a European context).
+ryberg_2018:
+  ghi_min_kwh_m2_day: 3.0
+  source_abnt: "RYBERG, D. S.; ROBINIUS, M.; STOLTEN, D. Evaluating land eligibility constraints of renewable energy sources in Europe. Energies, v. 11, n. 5, art. 1246, 2018. Table 2 (p. 5)."
+  note: "Converted to a capacity factor (DC basis, PVOUT/24) with the pixel ratio PVOUT/GHI of the Global Solar Atlas (same package, same units: kWh/kWp/day over kWh/m2/day): CF_min = GHI_min x (PVOUT/GHI) / 24."

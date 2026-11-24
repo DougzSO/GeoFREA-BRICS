@@ -580,9 +580,40 @@ uncertainty, not thresholds on C*. The tau threshold is removed (it was not pres
   resource cut: 0. DUPONT et al. (2020): no resource cut (EROI limits, not a resource threshold): 0. RYBERG et al. (2018), Table 2 (p. 5): below 3.0 kWh/m2/day GHI
   (17% of the studies; the text says studies suggest about 5 and that 5 is too strict for Europe). AL GARNI and AWASTHI (2017) and SANCHEZ-LOZANO et al. (2013) use
   irradiation as a weighted criterion with no minimum: no value.
-- **Solar range:** low 0 and central 0 (three of four sources have no cut). The high (Ryberg, GHI 3.0 kWh/m2/day) needs the PVOUT/GHI ratio of the pixel in the Global Solar Atlas;
-  the GHI layer is not in the data root and the download was not reachable by code, so the high is OPEN (OQ-26) and the solar threshold is OPEN with the provisional central 0.
+- **Solar range (closes OQ-26):** low 0 and central 0 (three of four sources have no cut); high 0.1115 = 3.0 kWh/m2/day (Ryberg) x PVOUT/GHI / 24, with the median of the five
+  country medians of the pixel ratio PVOUT/GHI of the Global Solar Atlas country packages (0.892; the countries range from 0.80 in Brazil to 1.08 in Russia, 0.100 to 0.135 in CF). PVOUT and GHI come from the same
+  package (kWh/kWp/day and kWh/m2/day, long-term daily averages), acquired by code with HTTP range requests on the signed S3 link so that no package was downloaded whole (manifest DL-09). The PVOUT of the
+  packages is not identical to the global PVOUT used in the rest of the pipeline (mean relative difference 0.4% to 1.4% by country, p95 of the absolute difference 0.04 to 0.14 kWh/kWp/day); the ratio uses the package pair only. Tier PARTIAL (n = 4, three without a cut).
 - **Source:** values above; no ABNT reference is new except MCKENNA, R. et al. (arXiv:2103.09781) already listed (MCK22).
+
+## Result of Command 10 for R2.7: weight uncertainty (2026-11-24)
+
+Perturbing the pairwise comparisons within the P10-P90 envelope of the studies (CR <= 0.10, 150 realizations, converged) changes little in the **aggregate** and
+more in the **location**. Two metrics are reported together and neither is dropped:
+
+- **Aggregate energy in the top-25% zone** (TWh/yr at the central power density): the P5-P95 width is 0.5% to 2.5% of the median over the ten country x technology pairs
+  (about 1%), because the zone is a fixed share of the available area and the weights only change which pixels fill it.
+- **Location**: the area with P(in the top-25% zone) >= 0.9 ("stable priority") is 80% to 95% of the zone area (median zone), while the pixels that enter the zone in at least one
+  realization cover 1.1 to 1.4 times the zone area, so 5% to 20% of the zone depends on the weights. The split-half check of the P maps (first against second half of the
+  realizations) differs by at most 0.009 in the area-weighted mean absolute P and 2.6% in the stable area.
+
+Reading for the response to R2.7: the weight uncertainty does not move the headline energy of the zones, it moves the boundary of the zones; the maps of P(top 25%) and the stable area
+carry that information. Tables: `docs/RESULTS_C10.md`.
+
+## D-42 Parametric Monte Carlo by aggregate tables (Command 11). Implementation of the author's specification, 2026-11-24
+
+- **Statement:** the technical potential `Cap = rho x sum(A x f_avail)` (D-37, D-40) is evaluated for N = 20,000 independent parameter sets per country x technology (D-17 stream
+  `parametric_mc_<distribution>`): usable fractions per land-cover class (D-39), power density, slope limit, water buffer, minimum capacity factor (D-41), and the protection
+  scenario (categorical: permissive, central, restrictive). Outputs: capacity (GW) and energy (TWh/yr = `rho x sum(A f CF) x 8760 h`) at P5/P50/P95, and the curve potential x minimum CF
+  with the other parameters drawn once (common random numbers).
+- **Method:** `f_avail` is a product of independent per-pixel factors, and the usable fractions enter linearly, so one pass over the 0.01 degree rasters gives tables of area and of
+  CF-weighted area by protection scenario, water level (0, 0.5, 1 km), land-cover class, slope limit (grid of 0.5 degree from the low to the high limit; `f_slope` precomputed once, so the DEM is not
+  reprocessed) and capacity-factor bin (0.005). A draw is a weighted sum of table entries with linear interpolation between water levels and slope limits and inside the CF bin that holds the threshold.
+  At the central parameters the tables reproduce the Command 8 available area within 0.02% (ZAF).
+- **Distribution (OQ-27):** between low and high with the mode at the central (triangular) as the main result and uniform as the alternative, both reported; the three protection scenarios have probability 1/3.
+- **Sanity (author's specification):** P5 of the capacity at or above the installed capacity of Ember; P95 not above the Lopez-style ceiling (solar usable fraction 1 on the classes that are not structural zeros);
+  P50 within one order of magnitude of the published national potentials listed in `config/published_potentials.yaml` (OQ-28 for the countries without one). A failure stops the command after the report is written.
+- **Source:** none required (method); parameter ranges as in D-28 to D-41.
 
 ## Adopted by the author (2026-11-24)
 

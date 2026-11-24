@@ -54,6 +54,20 @@ suitability:
     stable_probability: 0.9   # "stable priority": P(in zone) at or above this
     block_pixels: 100000      # pixels per block (memory bound)
 
+# Command 11: potential tables and parametric Monte Carlo (D-17 stream per country x technology).
+potential:
+  slope_grid_step_deg: 0.5      # f_slope limits from the low to the high of each technology
+  cf_bin_step: 0.005            # capacity-factor resolution of the tables; the minimum-CF threshold is interpolated inside a bin
+  cf_bin_max: 0.8
+  curve_step: 0.01              # step of the potential x minimum-CF curve
+  strip_pixels: 400000          # pixels per strip in the table pass
+  mc:
+    n_draws: 20000
+    distribution: triangular            # OQ-27: shape between low and high (mode at the central); the alternative is reported too
+    alternative_distribution: uniform
+    protected_scenario_probabilities: {permissive: 0.3333333333333333, central: 0.3333333333333334, restrictive: 0.3333333333333333}   # OQ-27
+    percentiles: [5, 50, 95]
+
 roads:
   regions_file: grip_regions.yaml   # relative to this file
   # Fixed after observing the data (OQ-10, closed): RUS reaches 0.9802 with three regions; the rest is

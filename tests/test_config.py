@@ -81,16 +81,15 @@ def test_requirement_on_undefined_parameter_rejected(tmp_path):
 
 def test_repo_parameters_file_loads():
     params, reqs = load_parameters(REPO / "config" / "parameters.yaml")
-    # After D-39 and D-41 the only OPEN parameter is the solar minimum CF (OQ-26); AUTHOR_ASSUMPTION and STRUCTURAL remain
+    # After D-39, D-41 and the GHI conversion of OQ-26 no parameter is OPEN; AUTHOR_ASSUMPTION and STRUCTURAL remain
     assert params and set(reqs) == {"criteria"}
     assert all(p.central is not None for p in params.values())
-    assert [n for n, p in params.items() if p.is_open] == ["resource.cf_min.solar_pv"]
+    assert not any(p.is_open for p in params.values())
     assert any(p.is_author_assumption for p in params.values()) and any(p.status == "STRUCTURAL" for p in params.values())
-    assert all(p.low <= p.central <= p.high for p in params.values() if not p.is_open)
-    with pytest.raises(OpenParametersError):
-        assert_stage_ready("criteria", params, reqs)
-    assert_stage_ready("criteria", params, reqs, allow_open=True)
+    assert all(p.low <= p.central <= p.high for p in params.values())
+    assert_stage_ready("criteria", params, reqs)
     assert params["resource.cf_min.wind_onshore"].central == 0.30
+    assert params["resource.cf_min.solar_pv"].high == 0.1115
     assert params["landcover.usable.solar_pv.c30"].central == 0.10          # D-39: Dupont 2020
     assert params["landcover.usable.wind_onshore.c30"].high == 1.0          # min(1.25 x 0.8, 1)
 

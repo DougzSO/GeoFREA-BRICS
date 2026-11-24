@@ -1,6 +1,6 @@
 # Sanity table, Command 9 redone with D-41 (deterministic, central parameters, D-39 and D-41 applied)
 
-Technical capacity = available area (sum of A x f_avail) x rho (low/central/high of `power_density`). Installed: Ember, latest year. Minimum CF (D-41): wind 0.30; solar 0 (high OPEN, OQ-26), so solar capacity stays draft. TWh/yr = rho x sum(A f_avail CF) x 8760 h / 1e6 with the central rho. Criterion: technical(low) / installed >= 1 in the ten pairs. The Lopez-style ceiling uses solar usable fractions of 1.0 on the classes that are not structural zeros (Command 8d run, same slope, water and protection settings); no wind ceiling was run.
+Technical capacity = available area (sum of A x f_avail) x rho (low/central/high of `power_density`). Installed: Ember, latest year. Minimum CF (D-41): wind 0.30; solar 0 (central; high 0.1115 from the GHI conversion, OQ-26 closed), so solar capacity is unblocked. TWh/yr = rho x sum(A f_avail CF) x 8760 h / 1e6 with the central rho. Criterion: technical(low) / installed >= 1 in the ten pairs. The Lopez-style ceiling uses solar usable fractions of 1.0 on the classes that are not structural zeros (Command 8d run, same slope, water and protection settings); no wind ceiling was run.
 
 | Country | Tech | Available km2 | % of country | Technical capacity GW, central (rho low-high) | Ember installed GW (year) | Technical low / central over installed | % of available area removed by min CF (D-41) | Central TWh/yr | Lopez-style ceiling GW (before D-41) |
 |---|---|---|---|---|---|---|---|---|---|

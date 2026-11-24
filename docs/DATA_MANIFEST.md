@@ -36,3 +36,7 @@ One row per file, columns:
 Acquisitions of Command 6b are listed with `url_requested`, `url_final`, `sha256`, `bytes`, `accessed_utc`
 and `license` in `manifests/raw_new_manifest.csv` (23 files, 9.713 GB) in `GFB_DATA_ROOT`. Reused files
 are listed with `sha256` in `manifests/local_reuse.csv` (1,403 files).
+
+Command 11 (DL-09, `python -m gfb.acquisition.gsa`): Global Solar Atlas long-term daily GHI and PVOUT of the five country packages
+(`raw_new/gsa_country/<ISO>/GHI.tif` and `PVOUT.tif`, 10 files, license CC BY 4.0, World Bank Group / Solargis), extracted by HTTP range
+requests from the packages (0.9 to 1.4 GB each, never downloaded whole), listed in `manifests/raw_new_manifest.csv`.

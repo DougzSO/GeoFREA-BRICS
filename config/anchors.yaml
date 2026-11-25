@@ -30,6 +30,17 @@ sources:
     file: epe_pde2034_presentation.pdf
     license: "public document of the Brazilian Chamber of Deputies"
 
+  EPEPDE36:
+    abnt: "BRASIL. Empresa de Pesquisa Energetica. Plano Decenal de Expansao de Energia 2036. Rio de Janeiro: EPE, 2026. Supplied by the author (literature/author/EPE_PDE2036.pdf). Read: 25 nov. 2026."
+    url: "author-supplied file"
+    file: EPE_PDE2036.pdf
+    license: "public document of EPE"
+  ZAFJETIP:
+    abnt: "SOUTH AFRICA. Presidential Climate Commission. Just Energy Transition Investment Plan (JET IP) 2023-2027. Pretoria, 2022. Supplied by the author (literature/author/ZAF_JET_IP.pdf). Read: 25 nov. 2026."
+    url: "author-supplied file"
+    file: ZAF_JET_IP.pdf
+    license: "public document of the South African Government"
+
 # (i) current annual investment in clean energy and power grids (IEAWEI25), USD billion per year, USD of 2024 at market exchange rates
 current_investment:
   CHN: {usd_bn_per_year: 630, year: 2025, scope: "clean energy investment, all categories (renewables, nuclear, grids, storage, efficiency and electrification), 2025 estimate", source: IEAWEI25, locator: "Regional insights, figure note: China leads clean energy investment in 2025 at USD 630 billion"}
@@ -57,21 +68,27 @@ plans:
     source: SOUPS24
     locator: "section on the investment: the total investment until 2042 is 41.03 trillion rubles, 38.94 for generation and 2.09 for the grid"
   BRA:
-    plan: "Plano Decenal de Expansao de Energia (PDE) 2034 - PROVISIONAL: the PDE 2035 in force (Portaria MME 923 of 30 Jun. 2026) was not available to the execution environment"
-    usd_year: 2022
-    amount_lcu: 597.0e9              # R$ 597 billion: centralised generation 352, distributed generation 117, transmission 129
+    plan: "Plano Decenal de Expansao de Energia (PDE) 2036, EPE (period 2027-2036)"
+    amount_lcu: 638.0e9              # R$ 638 billion: centralised generation 415, distributed generation 96, transmission 127 (Table 1-4)
     years: 10
-    period: "2025-2034"
-    scope: "centralised and distributed generation plus transmission; converted at the reference rate printed in the source (R$ 5.22/US$, Dec. 2022)"
-    fx_lcu_per_usd: 5.22
-    source: EPE25
-    locator: "slide 14: energia eletrica R$ 597 bilhoes (geracao centralizada 352, geracao distribuida 117, transmissao 129); nota 5: taxa de cambio referencial R$ 5,22/US$"
+    period: "2027-2036"
+    scope: "centralised generation (wind, solar PV, hydro, thermal, storage), distributed generation and transmission; converted at the reference rate printed in the source (R$ 5.45/US$); the price year of the amounts is not stated in the text read, so no deflation is applied (the amounts are treated as USD of the base year of the reference rate)"
+    fx_lcu_per_usd: 5.45
+    source: EPEPDE36
+    locator: "Table 1-4 (p. 39): energia eletrica R$ 638 bilhoes (geracao centralizada 415, geracao distribuida 96, transmissao 127); note 6 gives the reference rate R$ 5.45/US$ and the total of the sector US$ 607 billion"
   CHN:
     plan: null
     reason: "the plan of the 15th five-year period gives a value only for the grid (more than 5 trillion yuan of grid fixed-asset investment, reported from the National Energy Administration by secondary sources, not read in the primary document); no value for generation"
   ZAF:
-    plan: null
-    reason: "IRP 2025 (R 2.2 trillion in the news of the ministry) and the Just Energy Transition Investment Plan: the horizon of the amount is not stated in the document read (SAnews, 19 Oct. 2025) and neither primary document was available"
+    plan: "Just Energy Transition Investment Plan (JET IP), 2023-2035 (the IRP 2025 was not supplied, OQ-37)"
+    amount_lcu: 1.86e12              # ZAR 1.86 trillion (US$ 124 billion at the JET IP rate of 15 ZAR/US$) over 2023-2035
+    years: 13
+    period: "2023-2035"
+    scope: "electricity sector: new generation, transmission and distribution and decommissioning of coal plants; investment requirement of the plan, public and private (JET IP, p. 57)"
+    fx_lcu_per_usd: 15.0
+    usd_year: 2022
+    source: ZAFJETIP
+    locator: "JET IP p. 58: 'ZAR1.86 trillion (US$124 billion) in the 2023-2035 period, across the sector'; footnote 137: the exchange rate used throughout the JET IP is 15:1"
 
 # (iii) investment needs of the 2 degrees scenario of McCollum et al. (2018), Table 1, multi-model mean (minimum, maximum), billion USD (2015) per year, average 2016-2050.
 # The paper gives absolute values, not a share of the GDP, and no regional GDP: the share is derived here only for the two countries (CHN, IND) with the GDP of the WDI (declared).

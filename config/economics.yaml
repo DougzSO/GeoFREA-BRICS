@@ -704,6 +704,272 @@ parameters:
       high: 1.0
       unit: fraction
       notes: 'AUTHOR_ASSUMPTION: share of the total thermal O&M that varies with generation; the source does not report it; wide range'
+    retirement:
+      fixed_om_usd_per_kw_yr:
+        coal:
+          status: OK
+          low: 36.4990052423089
+          central: 47.10828832290991
+          high: 56.578577200647835
+          unit: USD/kW-yr (2024 USD)
+          notes: 'D-50 avoidable fixed O&M of an existing unit, observed United States fleet (proxy, L-31). SL18 Table ES-4, coal steam: size tiers 1,000-2,000 MW / all plants / below 500 MW'
+          source_abnt: 'SARGENT & LUNDY. Generating unit annual capital and life extension costs analysis. Prepared for the U.S. Energy Information Administration. Chicago: Sargent & Lundy, 2019 (project
+            13651-001, final v01), Executive Summary, Tables ES-3 to ES-7. Available at: https://www.eia.gov/analysis/studies/powerplants/generationcost/pdf/full_report.pdf. Accessed: 24 nov. 2026. | U.S.
+            BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally adjusted. St. Louis: FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL.
+            Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+        gas_combined_cycle:
+          status: OK
+          low: 11.863456472517653
+          central: 16.73937547578543
+          high: 19.98998814463061
+          unit: USD/kW-yr (2024 USD)
+          notes: 'D-50 avoidable fixed O&M of an existing unit, observed United States fleet (proxy, L-31). SL18 Table ES-7, CC: 500-1,000 MW / all plants / below 500 MW'
+          source_abnt: 'SARGENT & LUNDY. Generating unit annual capital and life extension costs analysis. Prepared for the U.S. Energy Information Administration. Chicago: Sargent & Lundy, 2019 (project
+            13651-001, final v01), Executive Summary, Tables ES-3 to ES-7. Available at: https://www.eia.gov/analysis/studies/powerplants/generationcost/pdf/full_report.pdf. Accessed: 24 nov. 2026. | U.S.
+            BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally adjusted. St. Louis: FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL.
+            Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+        gas_combustion_turbine:
+          status: OK
+          low: 5.1062773813749125
+          central: 6.821167529505835
+          high: 8.228913173493906
+          unit: USD/kW-yr (2024 USD)
+          notes: 'D-50 avoidable fixed O&M of an existing unit, observed United States fleet (proxy, L-31). SL18 Table ES-7, CT: above 300 MW / all plants / 100-300 MW'
+          source_abnt: 'SARGENT & LUNDY. Generating unit annual capital and life extension costs analysis. Prepared for the U.S. Energy Information Administration. Chicago: Sargent & Lundy, 2019 (project
+            13651-001, final v01), Executive Summary, Tables ES-3 to ES-7. Available at: https://www.eia.gov/analysis/studies/powerplants/generationcost/pdf/full_report.pdf. Accessed: 24 nov. 2026. | U.S.
+            BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally adjusted. St. Louis: FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL.
+            Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+        gas_steam_turbine:
+          status: OK
+          low: 18.56944481296992
+          central: 31.584693176023265
+          high: 38.04752545069578
+          unit: USD/kW-yr (2024 USD)
+          notes: 'D-50 avoidable fixed O&M of an existing unit, observed United States fleet (proxy, L-31). SL18 Table ES-6, gas/oil steam: above 1,000 MW / all plants / below 500 MW'
+          source_abnt: 'SARGENT & LUNDY. Generating unit annual capital and life extension costs analysis. Prepared for the U.S. Energy Information Administration. Chicago: Sargent & Lundy, 2019 (project
+            13651-001, final v01), Executive Summary, Tables ES-3 to ES-7. Available at: https://www.eia.gov/analysis/studies/powerplants/generationcost/pdf/full_report.pdf. Accessed: 24 nov. 2026. | U.S.
+            BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally adjusted. St. Louis: FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL.
+            Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+      maintenance_capex_usd_per_kw_yr:
+        gas_combined_cycle:
+          status: OK
+          low: 17.36646217174375
+          central: 20.169155772047272
+          high: 22.24238117501152
+          unit: USD/kW-yr (2024 USD)
+          notes: 'D-50 sustaining capital expenditure of an existing unit (United States fleet, proxy, L-31). SL18 Table ES-7, CC CAPEX column (major maintenance): above 1,000 MW / all plants / below 500
+            MW'
+          source_abnt: 'SARGENT & LUNDY. Generating unit annual capital and life extension costs analysis. Prepared for the U.S. Energy Information Administration. Chicago: Sargent & Lundy, 2019 (project
+            13651-001, final v01), Executive Summary, Tables ES-3 to ES-7. Available at: https://www.eia.gov/analysis/studies/powerplants/generationcost/pdf/full_report.pdf. Accessed: 24 nov. 2026. | U.S.
+            BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally adjusted. St. Louis: FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL.
+            Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+        gas_combustion_turbine:
+          status: OK
+          low: 7.9089709816784355
+          central: 8.830404494106993
+          high: 11.517918905356945
+          unit: USD/kW-yr (2024 USD)
+          notes: 'D-50 sustaining capital expenditure of an existing unit (United States fleet, proxy, L-31). SL18 Table ES-7, CT CAPEX column: 100-300 MW / all plants / below 100 MW'
+          source_abnt: 'SARGENT & LUNDY. Generating unit annual capital and life extension costs analysis. Prepared for the U.S. Energy Information Administration. Chicago: Sargent & Lundy, 2019 (project
+            13651-001, final v01), Executive Summary, Tables ES-3 to ES-7. Available at: https://www.eia.gov/analysis/studies/powerplants/generationcost/pdf/full_report.pdf. Accessed: 24 nov. 2026. | U.S.
+            BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally adjusted. St. Louis: FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL.
+            Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+        gas_steam_turbine:
+          status: OK
+          low: 13.847098061773572
+          central: 20.42510952549965
+          high: 24.136438950559107
+          unit: USD/kW-yr (2024 USD)
+          notes: 'D-50 sustaining capital expenditure of an existing unit (United States fleet, proxy, L-31). SL18 Table ES-5: above 1,000 MW / all plants / below 500 MW'
+          source_abnt: 'SARGENT & LUNDY. Generating unit annual capital and life extension costs analysis. Prepared for the U.S. Energy Information Administration. Chicago: Sargent & Lundy, 2019 (project
+            13651-001, final v01), Executive Summary, Tables ES-3 to ES-7. Available at: https://www.eia.gov/analysis/studies/powerplants/generationcost/pdf/full_report.pdf. Accessed: 24 nov. 2026. | U.S.
+            BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally adjusted. St. Louis: FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL.
+            Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+      coal_maintenance_capex:
+        intercept:
+          status: OK
+          low: 21.154577722838923
+          central: 21.96083204621391
+          high: 22.459941865446044
+          unit: USD/kW-yr (2024 USD)
+          notes: EIA19 regression intercept (low); SL18 Table ES-3 new value without FGD, years 1-10 (central); SL18 Table ES-3 value of the previous EMM (high)
+          source_abnt: 'U.S. ENERGY INFORMATION ADMINISTRATION. Addendum to the capital cost and performance characteristic estimates for utility scale electric power generating technologies: generation
+            cost (implementation of the Sargent & Lundy recommendations in AEO2019, coal steam CAPEX equation). Washington: EIA, 2019. Available at: https://www.eia.gov/analysis/studies/powerplants/generationcost/pdf/addendum.pdf.
+            Accessed: 24 nov. 2026. | SARGENT & LUNDY. Generating unit annual capital and life extension costs analysis. Prepared for the U.S. Energy Information Administration. Chicago: Sargent & Lundy,
+            2019 (project 13651-001, final v01), Executive Summary, Tables ES-3 to ES-7. Available at: https://www.eia.gov/analysis/studies/powerplants/generationcost/pdf/full_report.pdf. Accessed: 24 nov.
+            2026. | U.S. BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally adjusted. St. Louis: FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL.
+            Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+        age_slope:
+          status: AUTHOR_ASSUMPTION
+          low: 0.0
+          central: 0.16125086467499722
+          high: 0.32250172934999444
+          unit: USD/kW-yr per year of age (2024 USD)
+          notes: central is the regression slope of EIA19; low is no age effect (the flat value of the previous EMM) and high twice the slope (declared range)
+        fgd_adder_effective:
+          status: AUTHOR_ASSUMPTION
+          low: 0.0
+          central: 3.634543299023747
+          high: 7.269086598047494
+          unit: USD/kW-yr (2024 USD)
+          notes: 'FGD adder of EIA19 (5.68) times the share of the coal units with flue gas desulfurisation (0, 0.5, 1: GEM does not report it)'
+      avoidable_fixed_om_share:
+        status: AUTHOR_ASSUMPTION
+        low: 0.5
+        central: 0.9
+        high: 1.0
+        unit: fraction
+        notes: 'AUTHOR_ASSUMPTION: share of the fixed O&M that is saved when the unit retires (staff, maintenance, insurance); no source separates it'
+      replacement_capex_usd_per_kw:
+        BRA:
+          coal:
+            status: OK
+            low: 999.4387085597542
+            central: 2734.7141662966274
+            high: 2734.7141662966274
+            unit: USD/kW (2024 USD), overnight
+            notes: 'D-52c replacement CAPEX of a new thermal plant: central: median of the rows of the country; low and high: pooled regional range'
+            source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+              copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.). | U.S. BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally adjusted. St.
+              Louis: FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL. Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+          gas:
+            status: OK
+            low: 699.6070959918279
+            central: 1060.0296802661892
+            high: 1196.8278535003055
+            unit: USD/kW (2024 USD), overnight
+            notes: 'D-52c replacement CAPEX of a new thermal plant: central: median of the rows of the country; low and high: pooled regional range'
+            source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+              copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.). | U.S. BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally adjusted. St.
+              Louis: FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL. Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+        RUS:
+          coal:
+            status: AUTHOR_ASSUMPTION
+            low: 999.4387085597542
+            central: 1411.0825266478028
+            high: 2734.7141662966274
+            unit: USD/kW (2024 USD), overnight
+            notes: 'D-52c replacement CAPEX of a new thermal plant: regional proxy (declared)'
+          gas:
+            status: AUTHOR_ASSUMPTION
+            low: 699.6070959918279
+            central: 923.2315070320728
+            high: 1196.8278535003055
+            unit: USD/kW (2024 USD), overnight
+            notes: 'D-52c replacement CAPEX of a new thermal plant: regional proxy (declared)'
+        IND:
+          coal:
+            status: OK
+            low: 999.4387085597542
+            central: 1411.0825266478028
+            high: 2734.7141662966274
+            unit: USD/kW (2024 USD), overnight
+            notes: 'D-52c replacement CAPEX of a new thermal plant: central: median of the rows of the country; low and high: pooled regional range'
+            source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+              copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.). | U.S. BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally adjusted. St.
+              Louis: FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL. Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+          gas:
+            status: AUTHOR_ASSUMPTION
+            low: 699.6070959918279
+            central: 923.2315070320728
+            high: 1196.8278535003055
+            unit: USD/kW (2024 USD), overnight
+            notes: 'D-52c replacement CAPEX of a new thermal plant: regional proxy (declared)'
+        CHN:
+          coal:
+            status: OK
+            low: 999.4387085597542
+            central: 999.4387085597542
+            high: 2734.7141662966274
+            unit: USD/kW (2024 USD), overnight
+            notes: 'D-52c replacement CAPEX of a new thermal plant: central: median of the rows of the country; low and high: pooled regional range'
+            source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+              copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.). | U.S. BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally adjusted. St.
+              Louis: FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL. Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+          gas:
+            status: OK
+            low: 699.6070959918279
+            central: 699.6070959918279
+            high: 1196.8278535003055
+            unit: USD/kW (2024 USD), overnight
+            notes: 'D-52c replacement CAPEX of a new thermal plant: central: median of the rows of the country; low and high: pooled regional range'
+            source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+              copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.). | U.S. BUREAU OF LABOR STATISTICS. Consumer price index for all urban consumers: all items (CPIAUCSL), monthly, seasonally adjusted. St.
+              Louis: FRED, 2026. Available at: https://fred.stlouisfed.org/graph/fredgraph.csv?id=CPIAUCSL. Accessed: 24 nov. 2026. Annual value = mean of the 12 monthly values.'
+        ZAF:
+          coal:
+            status: AUTHOR_ASSUMPTION
+            low: 999.4387085597542
+            central: 1411.0825266478028
+            high: 2734.7141662966274
+            unit: USD/kW (2024 USD), overnight
+            notes: 'D-52c replacement CAPEX of a new thermal plant: regional proxy (declared)'
+          gas:
+            status: AUTHOR_ASSUMPTION
+            low: 699.6070959918279
+            central: 923.2315070320728
+            high: 1196.8278535003055
+            unit: USD/kW (2024 USD), overnight
+            notes: 'D-52c replacement CAPEX of a new thermal plant: regional proxy (declared)'
+      thermal_life_years:
+        coal:
+          status: OK
+          low: 20.0
+          central: 40.0
+          high: 60.0
+          unit: year
+          notes: harmonised value of IEANEA20 (Chapter 2); range = 50% to 150% of it, the interval varied in IEANEA20 Section 5.3
+          source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+            copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.).'
+        gas:
+          status: OK
+          low: 15.0
+          central: 30.0
+          high: 45.0
+          unit: year
+          notes: harmonised value of IEANEA20 (Chapter 2); range = 50% to 150% of it, the interval varied in IEANEA20 Section 5.3
+          source_abnt: 'INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity: 2020 edition. Paris: OECD, 2020. DOI: 10.1787/a6002f3b-en. Read from the author''s
+            copy (file IEA_NEA_2020_ProjectedCosts.pdf, 223 p.).'
+      emission_factor_kg_per_gj:
+        coal:
+          status: OK
+          low: 89.5
+          central: 96.1
+          high: 101.0
+          unit: kg CO2/GJ of fuel (net calorific value)
+          notes: 'Table 2.2: other bituminous 89.5 (lower bound of the 95% interval), sub-bituminous 96.1 (default), lignite 101.0 (default)'
+          source_abnt: 'INTERGOVERNMENTAL PANEL ON CLIMATE CHANGE. 2006 IPCC guidelines for national greenhouse gas inventories, volume 2 (energy), chapter 2 (stationary combustion), Table 2.2 (default
+            CO2 emission factors, kg/TJ on the net calorific value basis, with the 95% confidence interval). Hayama: IGES, 2006. Available at: https://www.ipcc-nggip.iges.or.jp/public/2006gl/pdf/2_Volume2/V2_2_Ch2_Stationary_Combustion.pdf.
+            Accessed: 24 nov. 2026.'
+        gas:
+          status: OK
+          low: 54.3
+          central: 56.1
+          high: 58.3
+          unit: kg CO2/GJ of fuel (net calorific value)
+          notes: 'Table 2.2: natural gas, lower bound / default / upper bound of the 95% interval'
+          source_abnt: 'INTERGOVERNMENTAL PANEL ON CLIMATE CHANGE. 2006 IPCC guidelines for national greenhouse gas inventories, volume 2 (energy), chapter 2 (stationary combustion), Table 2.2 (default
+            CO2 emission factors, kg/TJ on the net calorific value basis, with the 95% confidence interval). Hayama: IGES, 2006. Available at: https://www.ipcc-nggip.iges.or.jp/public/2006gl/pdf/2_Volume2/V2_2_Ch2_Stationary_Combustion.pdf.
+            Accessed: 24 nov. 2026.'
+      firming_usd_per_mwh:
+        solar_pv:
+          status: AUTHOR_ASSUMPTION
+          low: 0.0
+          central: 34.41261448903842
+          high: 60.311955168119546
+          unit: USD/MWh (USD 2026)
+          notes: 'D-52b firming adder; central: median across the six operators; high: maximum; low: zero (a system with flexible resources, hydro or storage already installed needs no extra firming); AUTHOR_ASSUMPTION
+            for the five countries (no direct source), the United States values are the anchors; by operator {''MISO'': 30.13, ''CAISO'': 32.03, ''SPP'': 25.19, ''PJM'': 36.83, ''ERCOT'': 60.31, ''NYISO'':
+            36.8}'
+        wind_onshore:
+          status: AUTHOR_ASSUMPTION
+          low: 0.0
+          central: 21.353169849946646
+          high: 35.73408541498791
+          unit: USD/MWh (USD 2026)
+          notes: 'D-52b firming adder; central: median across the six operators; high: maximum; low: zero (a system with flexible resources, hydro or storage already installed needs no extra firming); AUTHOR_ASSUMPTION
+            for the five countries (no direct source), the United States values are the anchors; by operator {''MISO'': 18.27, ''CAISO'': 21.59, ''SPP'': 21.12, ''PJM'': 15.57, ''ERCOT'': 35.73, ''NYISO'':
+            24.42}'
 stage_requirements:
   lcoe:
   - economics.capex_usd_per_kw.solar_pv.BRA
@@ -811,3 +1077,100 @@ stage_requirements:
   - economics.thermal_om_usd_per_mwh.coal
   - economics.thermal_om_usd_per_mwh.gas
   - economics.thermal_om_variable_share
+  retirement:
+  - economics.capex_usd_per_kw.solar_pv.BRA
+  - economics.capex_usd_per_kw.solar_pv.RUS
+  - economics.capex_usd_per_kw.solar_pv.IND
+  - economics.capex_usd_per_kw.solar_pv.CHN
+  - economics.capex_usd_per_kw.solar_pv.ZAF
+  - economics.capex_usd_per_kw.wind_onshore.BRA
+  - economics.capex_usd_per_kw.wind_onshore.RUS
+  - economics.capex_usd_per_kw.wind_onshore.IND
+  - economics.capex_usd_per_kw.wind_onshore.CHN
+  - economics.capex_usd_per_kw.wind_onshore.ZAF
+  - economics.fixed_om_usd_per_kw_year.solar_pv.BRA
+  - economics.fixed_om_usd_per_kw_year.solar_pv.RUS
+  - economics.fixed_om_usd_per_kw_year.solar_pv.IND
+  - economics.fixed_om_usd_per_kw_year.solar_pv.CHN
+  - economics.fixed_om_usd_per_kw_year.solar_pv.ZAF
+  - economics.fixed_om_usd_per_kw_year.wind_onshore.BRA
+  - economics.fixed_om_usd_per_kw_year.wind_onshore.RUS
+  - economics.fixed_om_usd_per_kw_year.wind_onshore.IND
+  - economics.fixed_om_usd_per_kw_year.wind_onshore.CHN
+  - economics.fixed_om_usd_per_kw_year.wind_onshore.ZAF
+  - economics.wacc_real.solar_pv.BRA
+  - economics.wacc_real.solar_pv.RUS
+  - economics.wacc_real.solar_pv.IND
+  - economics.wacc_real.solar_pv.CHN
+  - economics.wacc_real.solar_pv.ZAF
+  - economics.wacc_real.wind_onshore.BRA
+  - economics.wacc_real.wind_onshore.RUS
+  - economics.wacc_real.wind_onshore.IND
+  - economics.wacc_real.wind_onshore.CHN
+  - economics.wacc_real.wind_onshore.ZAF
+  - economics.life_years.solar_pv
+  - economics.life_years.wind_onshore
+  - economics.poi_usd_per_kw.solar_pv
+  - economics.poi_usd_per_kw.wind_onshore
+  - economics.spur_usd_per_mw_km
+  - economics.fossil_lcoe_usd_mwh.BRA.coal
+  - economics.fossil_lcoe_usd_mwh.BRA.gas
+  - economics.fossil_lcoe_usd_mwh.RUS.coal
+  - economics.fossil_lcoe_usd_mwh.RUS.gas
+  - economics.fossil_lcoe_usd_mwh.IND.coal
+  - economics.fossil_lcoe_usd_mwh.IND.gas
+  - economics.fossil_lcoe_usd_mwh.CHN.coal
+  - economics.fossil_lcoe_usd_mwh.CHN.gas
+  - economics.fossil_lcoe_usd_mwh.ZAF.coal
+  - economics.fossil_lcoe_usd_mwh.ZAF.gas
+  - economics.fuel_price.coal_usd_per_t.BRA
+  - economics.fuel_price.coal_usd_per_t.RUS
+  - economics.fuel_price.coal_usd_per_t.IND
+  - economics.fuel_price.coal_usd_per_t.CHN
+  - economics.fuel_price.coal_usd_per_t.ZAF
+  - economics.fuel_price.gas_usd_per_mmbtu.BRA
+  - economics.fuel_price.gas_usd_per_mmbtu.RUS
+  - economics.fuel_price.gas_usd_per_mmbtu.IND
+  - economics.fuel_price.gas_usd_per_mmbtu.CHN
+  - economics.fuel_price.gas_usd_per_mmbtu.ZAF
+  - economics.efficiency.coal.subcritical
+  - economics.efficiency.coal.supercritical
+  - economics.efficiency.coal.ultra_supercritical
+  - economics.efficiency.coal.igcc
+  - economics.efficiency.coal.unknown
+  - economics.efficiency.gas.combined_cycle
+  - economics.efficiency.gas.iccc
+  - economics.efficiency.gas.gas_turbine
+  - economics.efficiency.gas.steam_turbine
+  - economics.efficiency.gas.internal_combustion
+  - economics.efficiency.gas.unknown
+  - economics.thermal_om_usd_per_mwh.coal
+  - economics.thermal_om_usd_per_mwh.gas
+  - economics.thermal_om_variable_share
+  - economics.retirement.fixed_om_usd_per_kw_yr.coal
+  - economics.retirement.fixed_om_usd_per_kw_yr.gas_combined_cycle
+  - economics.retirement.fixed_om_usd_per_kw_yr.gas_combustion_turbine
+  - economics.retirement.fixed_om_usd_per_kw_yr.gas_steam_turbine
+  - economics.retirement.maintenance_capex_usd_per_kw_yr.gas_combined_cycle
+  - economics.retirement.maintenance_capex_usd_per_kw_yr.gas_combustion_turbine
+  - economics.retirement.maintenance_capex_usd_per_kw_yr.gas_steam_turbine
+  - economics.retirement.coal_maintenance_capex.intercept
+  - economics.retirement.coal_maintenance_capex.age_slope
+  - economics.retirement.coal_maintenance_capex.fgd_adder_effective
+  - economics.retirement.avoidable_fixed_om_share
+  - economics.retirement.replacement_capex_usd_per_kw.BRA.coal
+  - economics.retirement.replacement_capex_usd_per_kw.BRA.gas
+  - economics.retirement.replacement_capex_usd_per_kw.RUS.coal
+  - economics.retirement.replacement_capex_usd_per_kw.RUS.gas
+  - economics.retirement.replacement_capex_usd_per_kw.IND.coal
+  - economics.retirement.replacement_capex_usd_per_kw.IND.gas
+  - economics.retirement.replacement_capex_usd_per_kw.CHN.coal
+  - economics.retirement.replacement_capex_usd_per_kw.CHN.gas
+  - economics.retirement.replacement_capex_usd_per_kw.ZAF.coal
+  - economics.retirement.replacement_capex_usd_per_kw.ZAF.gas
+  - economics.retirement.thermal_life_years.coal
+  - economics.retirement.thermal_life_years.gas
+  - economics.retirement.emission_factor_kg_per_gj.coal
+  - economics.retirement.emission_factor_kg_per_gj.gas
+  - economics.retirement.firming_usd_per_mwh.solar_pv
+  - economics.retirement.firming_usd_per_mwh.wind_onshore

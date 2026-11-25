@@ -142,6 +142,36 @@ def build(root: Path, settings) -> Dict[str, object]:
                             add(f"{k}.thermal_b.r{r}km.capture_{cr}.capacity_share.{q}", d["capacity_share"][q], "fraction", f"{f}.level_b.by_radius.{r}.{cr}.capacity_share.{q}", "C13")
             if "validation_d49" in x:
                 add(f"{k}.competitive_a.validation_worst_rel_diff", x["validation_d49"]["worst_rel_diff_median"], "fraction", f + ".validation_d49.worst_rel_diff_median", "C13")
+    for iso in ISO:
+        rp = qc / f"retirement_{iso}.json"
+        if not rp.is_file():
+            continue
+        rj = json.loads(rp.read_text(encoding="utf-8"))
+        for t in TECHS:
+            x, k = rj["techs"][t], f"{iso}.{t}"
+            f = f"outputs/qc/retirement_{iso}.json: techs.{t}"
+            if not x.get("n_units"):
+                continue
+            add(f"{k}.retirement.gfc_median_usd_mwh.p50", x["gfc_median_usd_mwh"]["p50"], "USD/MWh", f + ".gfc_median_usd_mwh.p50", "C13b")
+            for bname in ("srmc", "gfc"):
+                for r, byc in x["level_b"][bname].items():
+                    for cr, d in byc.items():
+                        for q in ("p05", "p50", "p95"):
+                            add(f"{k}.thermal_b_{bname}.r{r}km.capture_{cr}.generation_share.{q}", d["generation_share"][q], "fraction", f"{f}.level_b.{bname}.{r}.{cr}.generation_share.{q}", "C13b")
+            cc = x["carbon_curve"]
+            for cr, byv in cc["by_capture_rate"].items():
+                for v, d in byv.items():
+                    for pi, price in enumerate(cc["price_usd_t"]):
+                        if price in (25.0, 50.0, 100.0, 200.0):
+                            for q in ("p05", "p50", "p95"):
+                                add(f"{k}.carbon_price.capture_{cr}.{v}.price_{price:g}.capacity_share.{q}", d["capacity_share"][q][pi], "fraction", f"{f}.carbon_curve.by_capture_rate.{cr}.{v}.capacity_share.{q}[{pi}]", "C13b")
+            for o, byc in x["replacement_cost"].items():
+                for cr, bys in byc.items():
+                    for sh, d in bys.items():
+                        for key, unit in (("sub_nofirm", "USD bn/yr"), ("sub_total", "USD bn/yr"), ("pv", "USD bn"), ("invest", "USD bn"), ("usd_per_t", "USD/tCO2"), ("pct_gdp", "% of GDP")):
+                            for q in ("p05", "p50", "p95"):
+                                if q in d[key] and math.isfinite(d[key][q]):
+                                    add(f"{k}.replacement_cost.order_{o}.capture_{cr}.share_{sh}.{key}.{q}", d[key][q], unit, f"{f}.replacement_cost.{o}.{cr}.{sh}.{key}.{q}", "C13b")
     gem_p = qc / "gem_threshold.json"
     if gem_p.is_file():
         gem = json.loads(gem_p.read_text(encoding="utf-8"))

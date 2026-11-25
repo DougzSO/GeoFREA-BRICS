@@ -174,6 +174,54 @@ def thermal_om_block(src: Dict[str, object]) -> Dict[str, object]:
             "variable_share": dict(om["variable_share"])}
 
 
+def firming_usd_per_mwh(src: Dict[str, object]) -> Dict[str, Dict[str, float]]:
+    """LAZ26 formula by grid operator and technology: (1 - ELCC) x Net CONE (USD/kW-month) x 12 / (CF x 8.76), USD/MWh."""
+    fm = src["retirement"]["firming"]
+    out: Dict[str, Dict[str, float]] = {}
+    for tech, key in (("solar_pv", "solar"), ("wind_onshore", "wind")):
+        out[tech] = {iso: (1.0 - v[key]["elcc"]) * v["net_cone"] * 12.0 / (v[key]["cf"] * float(src["conversions"]["hours_per_year"]) / 1000.0) for iso, v in fm["isos"].items()}
+    return out
+
+
+def retirement_block(src: Dict[str, object]) -> Dict[str, object]:
+    """D-50, D-51, D-52 (Command 13b): going-forward cost, replacement capital cost, thermal life, emission factors and firming adder."""
+    r = src["retirement"]
+    y = r["sl18_usd_year"]
+    out: Dict[str, object] = {}
+    out["fixed_om_usd_per_kw_yr"] = {k: {"low": deflate(v["low"], y, src), "central": deflate(v["central"], y, src), "high": deflate(v["high"], y, src), "tier": "PARTIAL", "n_sources": 1,
+                                         "sources": ["SL18", "FRED"], "locator": v["locator"]} for k, v in r["fixed_om_usd_per_kw_yr"].items()}
+    out["maintenance_capex_usd_per_kw_yr"] = {k: {"low": deflate(v["low"], y, src), "central": deflate(v["central"], y, src), "high": deflate(v["high"], y, src), "tier": "PARTIAL", "n_sources": 1,
+                                                  "sources": ["SL18", "FRED"], "locator": v["locator"]} for k, v in r["maintenance_capex_usd_per_kw_yr"].items()}
+    cm = r["coal_maintenance_capex"]
+    out["coal_maintenance_capex"] = {
+        "intercept": {k: deflate(cm["intercept"][k], y, src) for k in ("low", "central", "high")} | {"tier": "PARTIAL", "sources": ["EIA19", "SL18", "FRED"], "note": cm["intercept"]["locator"]},
+        "age_slope": {k: deflate(cm["age_slope"][k], y, src) for k in ("low", "central", "high")} | {"tier": "AUTHOR_ASSUMPTION", "note": cm["age_slope"]["note"]},
+        "fgd_adder_effective": {k: deflate(cm["fgd_adder_effective"][k], y, src) for k in ("low", "central", "high")} | {"tier": "AUTHOR_ASSUMPTION", "note": cm["fgd_adder_effective"]["note"]}}
+    out["avoidable_fixed_om_share"] = dict(r["avoidable_fixed_om_share"])
+    rc = r["replacement_capex_usd_per_kw"]
+    y2 = rc["usd_year"]
+    cap: Dict[str, object] = {}
+    for f in FUELS:
+        rows = {iso: [deflate(x["value"], y2, src) for x in rs] for iso, rs in rc[f].items()}
+        pooled = [v for vs in rows.values() for v in vs]
+        pl = lmh(pooled)
+        for iso in ISO:
+            if iso in rows:
+                cap[f"{iso}.{f}"] = {"low": pl["low"], "central": statistics.median(rows[iso]), "high": pl["high"], "tier": "PARTIAL", "n_sources": 1, "sources": ["IEANEA20", "FRED"],
+                                     "basis": "central: median of the rows of the country; low and high: pooled regional range"}
+            else:
+                cap[f"{iso}.{f}"] = dict(pl) | {"tier": "AUTHOR_ASSUMPTION", "n_sources": 0, "sources": ["proxy: pooled rows of BRA, CHN, IND"], "basis": "regional proxy (declared)"}
+    out["replacement_capex_usd_per_kw"] = cap
+    out["thermal_life_years"] = {f: {"low": v["central"] * v["low_factor"], "central": float(v["central"]), "high": v["central"] * v["high_factor"], "tier": "PARTIAL", "n_sources": 1, "sources": ["IEANEA20"],
+                                     "basis": "harmonised value of IEANEA20 (Chapter 2); range = 50% to 150% of it, the interval varied in IEANEA20 Section 5.3"} for f, v in r["thermal_life_years"].items()}
+    out["emission_factor_kg_per_gj"] = {f: {"low": v["low"], "central": v["central"], "high": v["high"], "tier": "PARTIAL", "n_sources": 1, "sources": ["IPCC06"], "locator": v["locator"]}
+                                        for f, v in r["emission_factor_kg_per_gj"].items()}
+    fm = firming_usd_per_mwh(src)
+    out["firming_usd_per_mwh"] = {t: {"low": 0.0, "central": statistics.median(v.values()), "high": max(v.values()), "tier": "AUTHOR_ASSUMPTION", "n_sources": 1, "sources": ["LAZ26"],
+                                      "by_operator": {k: round(x, 2) for k, x in v.items()}, "basis": r["firming"]["rule"], "usd_year": r["firming"]["usd_year"]} for t, v in fm.items()}
+    return out
+
+
 def build(src: Dict[str, object]) -> Dict[str, object]:
     out: Dict[str, object] = {"economics.wacc_real": wacc_block(src)}
     for key, label in (("capex", "economics.capex_usd_per_kw"), ("fixed_om", "economics.fixed_om_usd_per_kw_year")):
@@ -194,6 +242,7 @@ def build(src: Dict[str, object]) -> Dict[str, object]:
     out["economics.efficiency"] = src["efficiency"]
     out["economics.thermal_om_usd_per_mwh"] = thermal_om_block(src)
     out["economics.conversions"] = src["conversions"]
+    out["economics.retirement"] = retirement_block(src)
     return out
 
 
@@ -265,6 +314,33 @@ def tables(prop: Dict[str, object]) -> str:
         L.append(f"| {f} | {_f(om[f]['low'])} | {_f(om[f]['central'])} | {_f(om[f]['high'])} | {om[f]['tier']} |")
     vs = om["variable_share"]
     L.append(f"| variable share of the total | {vs['low']} | {vs['central']} | {vs['high']} | {vs['tier']} |")
+    rt = prop["economics.retirement"]
+    L.append("\n### Going-forward cost of an existing thermal unit (Command 13b, D-50; Sargent & Lundy for the EIA, observed United States fleet, brought to 2024 USD)\n")
+    L.append("| Parameter | Low | Central | High | Tier | Source |\n|---|---|---|---|---|---|")
+    for k, e in rt["fixed_om_usd_per_kw_yr"].items():
+        L.append(f"| Fixed O&M, USD/kW-yr, {k} | {_f(e['low'])} | {_f(e['central'])} | {_f(e['high'])} | {e['tier']} | {e['locator']} |")
+    for k, e in rt["maintenance_capex_usd_per_kw_yr"].items():
+        L.append(f"| Maintenance CAPEX, USD/kW-yr, {k} | {_f(e['low'])} | {_f(e['central'])} | {_f(e['high'])} | {e['tier']} | {e['locator']} |")
+    cm = rt["coal_maintenance_capex"]
+    for k in ("intercept", "age_slope", "fgd_adder_effective"):
+        e = cm[k]
+        L.append(f"| Maintenance CAPEX of coal, {k} | {e['low']:.3f} | {e['central']:.3f} | {e['high']:.3f} | {e['tier']} | EIA19 regression CAPEX = intercept + slope x age + adder x FGD |")
+    e = rt["avoidable_fixed_om_share"]
+    L.append(f"| Avoidable share of the fixed O&M | {e['low']} | {e['central']} | {e['high']} | {e['tier']} | {e['note']} |")
+    L.append("\n### Replacement capital cost of thermal plants (overnight, USD/kW, 2024 USD; IEANEA20 Tables 3.2a, 3.2b and 3.3) and thermal life\n")
+    L.append("| Country | Fuel | Low | Central | High | Tier |\n|---|---|---|---|---|---|")
+    for iso in ISO:
+        for f in FUELS:
+            e = rt["replacement_capex_usd_per_kw"][f"{iso}.{f}"]
+            L.append(f"| {iso} | {f} | {_f(e['low'], 0)} | {_f(e['central'], 0)} | {_f(e['high'], 0)} | {e['tier']} |")
+    for f, e in rt["thermal_life_years"].items():
+        L.append(f"| all | {f} life, years | {_f(e['low'], 0)} | {_f(e['central'], 0)} | {_f(e['high'], 0)} | {e['tier']} |")
+    L.append("\n### Emission factors (IPCC06, kg CO2/GJ of fuel, net calorific value) and firming adder (LAZ26 formula, USD/MWh)\n")
+    L.append("| Parameter | Low | Central | High | Tier | Note |\n|---|---|---|---|---|---|")
+    for f, e in rt["emission_factor_kg_per_gj"].items():
+        L.append(f"| CO2 emission factor, {f} | {e['low']} | {e['central']} | {e['high']} | {e['tier']} | {e['locator']} |")
+    for tkey, e in rt["firming_usd_per_mwh"].items():
+        L.append(f"| Firming adder, {tkey} | {_f(e['low'])} | {_f(e['central'])} | {_f(e['high'])} | {e['tier']} | by operator {e['by_operator']} (USD {e['usd_year']}); {e['basis']} |")
     return "\n".join(L) + "\n"
 
 

@@ -299,6 +299,21 @@ class CompetitivenessSettings(BaseModel):
     constants: CompetitivenessConstants
 
 
+class RetirementSettings(BaseModel):
+    """Going-forward cost, carbon price and cost of the replacement (Command 13b; D-50, D-51, D-52)."""
+
+    model_config = ConfigDict(extra="forbid")
+    reference_year: int = Field(gt=1900)                       # year from which the age of a unit is computed (base year of the USD of the economics)
+    carbon_price_max_usd_t: float = Field(gt=0)                # D-51: curve of replaceable capacity versus carbon price
+    carbon_price_step_usd_t: float = Field(gt=0)
+    replacement_shares: List[float] = Field(min_length=1)      # D-52e: shares of the fossil generation replaced
+    gdp_indicator: str                                         # World Bank WDI, GDP (current US$)
+    gdp_dl_id: str                                             # manifest id of the acquisition
+    observed_dir: str                                          # author-supplied files with observed variable costs (relative to the data root)
+    observed_match_min_ratio: float = Field(gt=0, le=1)        # minimum name similarity of a match between an observed plant and a GEM unit
+    observed_match_max_km: float = Field(gt=0)                 # maximum distance of a match when both have coordinates
+
+
 class Settings(BaseModel):
     model_config = ConfigDict(extra="forbid")
     paths: PathsSettings
@@ -313,6 +328,7 @@ class Settings(BaseModel):
     potential: PotentialSettings
     economics: EconomicsSettings
     competitiveness: CompetitivenessSettings
+    retirement: RetirementSettings
     gem: GemSettings
     masks: MaskSettings = Field(default_factory=MaskSettings)
     harmonize: HarmonizeSettings = Field(default_factory=HarmonizeSettings)

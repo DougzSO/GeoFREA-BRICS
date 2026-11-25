@@ -112,6 +112,48 @@ Capture-rate scenarios 1.00, 0.85, 0.70 of the benchmark price, anchored in HIR1
 | coal_total | 10.7 | 14.7 | 48.3 | PARTIAL |
 | gas_total | 14.0 | 16.9 | 20.9 | PARTIAL |
 | variable share of the total | 0.0 | 0.5 | 1.0 | AUTHOR_ASSUMPTION |
+
+### Going-forward cost of an existing thermal unit (Command 13b, D-50; Sargent & Lundy for the EIA, observed United States fleet, brought to 2024 USD)
+
+| Parameter | Low | Central | High | Tier | Source |
+|---|---|---|---|---|---|
+| Fixed O&M, USD/kW-yr, coal | 36.5 | 47.1 | 56.6 | PARTIAL | SL18 Table ES-4, coal steam: size tiers 1,000-2,000 MW / all plants / below 500 MW |
+| Fixed O&M, USD/kW-yr, gas_combined_cycle | 11.9 | 16.7 | 20.0 | PARTIAL | SL18 Table ES-7, CC: 500-1,000 MW / all plants / below 500 MW |
+| Fixed O&M, USD/kW-yr, gas_combustion_turbine | 5.1 | 6.8 | 8.2 | PARTIAL | SL18 Table ES-7, CT: above 300 MW / all plants / 100-300 MW |
+| Fixed O&M, USD/kW-yr, gas_steam_turbine | 18.6 | 31.6 | 38.0 | PARTIAL | SL18 Table ES-6, gas/oil steam: above 1,000 MW / all plants / below 500 MW |
+| Maintenance CAPEX, USD/kW-yr, gas_combined_cycle | 17.4 | 20.2 | 22.2 | PARTIAL | SL18 Table ES-7, CC CAPEX column (major maintenance): above 1,000 MW / all plants / below 500 MW |
+| Maintenance CAPEX, USD/kW-yr, gas_combustion_turbine | 7.9 | 8.8 | 11.5 | PARTIAL | SL18 Table ES-7, CT CAPEX column: 100-300 MW / all plants / below 100 MW |
+| Maintenance CAPEX, USD/kW-yr, gas_steam_turbine | 13.8 | 20.4 | 24.1 | PARTIAL | SL18 Table ES-5: above 1,000 MW / all plants / below 500 MW |
+| Maintenance CAPEX of coal, intercept | 21.155 | 21.961 | 22.460 | PARTIAL | EIA19 regression CAPEX = intercept + slope x age + adder x FGD |
+| Maintenance CAPEX of coal, age_slope | 0.000 | 0.161 | 0.323 | AUTHOR_ASSUMPTION | EIA19 regression CAPEX = intercept + slope x age + adder x FGD |
+| Maintenance CAPEX of coal, fgd_adder_effective | 0.000 | 3.635 | 7.269 | AUTHOR_ASSUMPTION | EIA19 regression CAPEX = intercept + slope x age + adder x FGD |
+| Avoidable share of the fixed O&M | 0.5 | 0.9 | 1.0 | AUTHOR_ASSUMPTION | share of the fixed O&M that is saved when the unit retires (staff, maintenance, insurance); no source separates it |
+
+### Replacement capital cost of thermal plants (overnight, USD/kW, 2024 USD; IEANEA20 Tables 3.2a, 3.2b and 3.3) and thermal life
+
+| Country | Fuel | Low | Central | High | Tier |
+|---|---|---|---|---|---|
+| BRA | coal | 999 | 2735 | 2735 | PARTIAL |
+| BRA | gas | 700 | 1060 | 1197 | PARTIAL |
+| RUS | coal | 999 | 1411 | 2735 | AUTHOR_ASSUMPTION |
+| RUS | gas | 700 | 923 | 1197 | AUTHOR_ASSUMPTION |
+| IND | coal | 999 | 1411 | 2735 | PARTIAL |
+| IND | gas | 700 | 923 | 1197 | AUTHOR_ASSUMPTION |
+| CHN | coal | 999 | 999 | 2735 | PARTIAL |
+| CHN | gas | 700 | 700 | 1197 | PARTIAL |
+| ZAF | coal | 999 | 1411 | 2735 | AUTHOR_ASSUMPTION |
+| ZAF | gas | 700 | 923 | 1197 | AUTHOR_ASSUMPTION |
+| all | coal life, years | 20 | 40 | 60 | PARTIAL |
+| all | gas life, years | 15 | 30 | 45 | PARTIAL |
+
+### Emission factors (IPCC06, kg CO2/GJ of fuel, net calorific value) and firming adder (LAZ26 formula, USD/MWh)
+
+| Parameter | Low | Central | High | Tier | Note |
+|---|---|---|---|---|---|
+| CO2 emission factor, coal | 89.5 | 96.1 | 101.0 | PARTIAL | Table 2.2: other bituminous 89.5 (lower bound of the 95% interval), sub-bituminous 96.1 (default), lignite 101.0 (default) |
+| CO2 emission factor, gas | 54.3 | 56.1 | 58.3 | PARTIAL | Table 2.2: natural gas, lower bound / default / upper bound of the 95% interval |
+| Firming adder, solar_pv | 0.0 | 34.4 | 60.3 | AUTHOR_ASSUMPTION | by operator {'MISO': 30.13, 'CAISO': 32.03, 'SPP': 25.19, 'PJM': 36.83, 'ERCOT': 60.31, 'NYISO': 36.8} (USD 2026); central: median across the six operators; high: maximum; low: zero (a system with flexible resources, hydro or storage already installed needs no extra firming); AUTHOR_ASSUMPTION for the five countries (no direct source), the United States values are the anchors |
+| Firming adder, wind_onshore | 0.0 | 21.4 | 35.7 | AUTHOR_ASSUMPTION | by operator {'MISO': 18.27, 'CAISO': 21.59, 'SPP': 21.12, 'PJM': 15.57, 'ERCOT': 35.73, 'NYISO': 24.42} (USD 2026); central: median across the six operators; high: maximum; low: zero (a system with flexible resources, hydro or storage already installed needs no extra firming); AUTHOR_ASSUMPTION for the five countries (no direct source), the United States values are the anchors |
 <!-- TABLES END -->
 
 <!-- DRAFT BEGIN -->

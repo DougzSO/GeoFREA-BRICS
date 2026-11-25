@@ -39,6 +39,16 @@ sources:
     abnt: "RUSSIA. Federalnaia antimonopolnaia sluzhba. Prikaz N 1213/25, de 29 dez. 2025: wholesale gas prices used as minimum and maximum limits (valid from 1 Oct. 2026 to 1 Mar. 2029). Available at: https://pravo.ppt.ru/prikaz/fas/n-1213-25-326387. Accessed: 24 nov. 2026."
   WB:
     abnt: "WORLD BANK. Official exchange rate (LCU per US$, period average), indicator PA.NUS.FCRF. Washington, 2026. Available at: https://api.worldbank.org/v2/country/{ISO3}/indicator/PA.NUS.FCRF. Accessed: 24 nov. 2026."
+  SL18:
+    abnt: "SARGENT & LUNDY. Generating unit annual capital and life extension costs analysis. Prepared for the U.S. Energy Information Administration. Chicago: Sargent & Lundy, 2019 (project 13651-001, final v01), Executive Summary, Tables ES-3 to ES-7. Available at: https://www.eia.gov/analysis/studies/powerplants/generationcost/pdf/full_report.pdf. Accessed: 24 nov. 2026."
+  EIA19:
+    abnt: "U.S. ENERGY INFORMATION ADMINISTRATION. Addendum to the capital cost and performance characteristic estimates for utility scale electric power generating technologies: generation cost (implementation of the Sargent & Lundy recommendations in AEO2019, coal steam CAPEX equation). Washington: EIA, 2019. Available at: https://www.eia.gov/analysis/studies/powerplants/generationcost/pdf/addendum.pdf. Accessed: 24 nov. 2026."
+  IPCC06:
+    abnt: "INTERGOVERNMENTAL PANEL ON CLIMATE CHANGE. 2006 IPCC guidelines for national greenhouse gas inventories, volume 2 (energy), chapter 2 (stationary combustion), Table 2.2 (default CO2 emission factors, kg/TJ on the net calorific value basis, with the 95% confidence interval). Hayama: IGES, 2006. Available at: https://www.ipcc-nggip.iges.or.jp/public/2006gl/pdf/2_Volume2/V2_2_Ch2_Stationary_Combustion.pdf. Accessed: 24 nov. 2026."
+  LAZ26:
+    abnt: "LAZARD. Levelized cost of energy+ (LCOE+), version 19.0, Cost of firming intermittency (methodology, ELCC and Net CONE by grid operator, regional capacity factors). New York: Lazard, 2026. Available at: https://www.lazard.com/media/kcfconhf/lazards-lcoeplus_vf.pdf. Accessed: 24 nov. 2026."
+  WDI:
+    abnt: "WORLD BANK. World development indicators: GDP (current US$), NY.GDP.MKTP.CD. Washington: World Bank, 2026. Available at: https://api.worldbank.org/v2/country/{ISO3}/indicator/NY.GDP.MKTP.CD. Accessed: 24 nov. 2026 (manifest DL-10)."
   CAL24:
     abnt: "CALCATERRA, M. et al. Reducing the cost of capital to finance the energy transition in developing countries. Nature Energy, 2024. Supplementary Information, Table 1. DOI: 10.1038/s41560-024-01606-7. Accessed: 24 nov. 2026."
 
@@ -140,7 +150,7 @@ irena_lcoe_2024_usd_kwh:
 # =====================================================================================================================================
 deflator:
   base_year: 2024
-  cpi_annual_mean: {2010: 218.0762, 2011: 224.9230, 2018: 251.0995, 2024: 313.6982}     # FRED CPIAUCSL, mean of the 12 monthly values
+  cpi_annual_mean: {2010: 218.0762, 2011: 224.9230, 2017: 245.1210, 2018: 251.0995, 2024: 313.6982}     # FRED CPIAUCSL, mean of the 12 monthly values
   source: "FRED"
   note: "US CPI used to bring USD of the source year to 2024 USD, the base year of the IRENA capital costs. The sources are in USD of the year shown; where the source does not state the year, the year of the latest dataset it cites is used (declared)."
 
@@ -454,3 +464,50 @@ domestic_fuel_prices:
   BRA:
     declaration: 'The Brazilian prices are the import-priced references of the Americas (IEANEA20) and of the United States (WEO25): a regional proxy, NOT a Brazilian domestic price. Brazilian gas is largely domestic and imported LNG at other levels, and
       the domestic coal (lignite) is priced at the mine. Pending: the ANEEL CVU table and the CCEE documents.'
+
+# ---- D-50, D-51, D-52 (Command 13b): going-forward cost, emission factors, cost of the replacement ----
+retirement:
+  # Going-forward cost of an existing unit = SRMC + avoidable fixed O&M + sustaining (maintenance) capital expenditure. Source of the cost level: the observed
+  # existing United States fleet (FERC Form 1 data analysed by Sargent & Lundy for the EIA, 2017 USD); it is a proxy for the five countries (L-31).
+  sl18_usd_year: 2017
+  fixed_om_usd_per_kw_yr:     # SL18, Tables ES-4 (coal), ES-6 (gas/oil steam), ES-7 (combined cycle and combustion turbine); low and high are the lowest and the highest size tier
+    coal: {low: 28.52, central: 36.81, high: 44.21, locator: "SL18 Table ES-4, coal steam: size tiers 1,000-2,000 MW / all plants / below 500 MW"}
+    gas_combined_cycle: {low: 9.27, central: 13.08, high: 15.62, locator: "SL18 Table ES-7, CC: 500-1,000 MW / all plants / below 500 MW"}
+    gas_combustion_turbine: {low: 3.99, central: 5.33, high: 6.43, locator: "SL18 Table ES-7, CT: above 300 MW / all plants / 100-300 MW"}
+    gas_steam_turbine: {low: 14.51, central: 24.68, high: 29.73, locator: "SL18 Table ES-6, gas/oil steam: above 1,000 MW / all plants / below 500 MW"}
+  maintenance_capex_usd_per_kw_yr:
+    gas_combined_cycle: {low: 13.57, central: 15.76, high: 17.38, locator: "SL18 Table ES-7, CC CAPEX column (major maintenance): above 1,000 MW / all plants / below 500 MW"}
+    gas_combustion_turbine: {low: 6.18, central: 6.90, high: 9.00, locator: "SL18 Table ES-7, CT CAPEX column: 100-300 MW / all plants / below 100 MW"}
+    gas_steam_turbine: {low: 10.82, central: 15.96, high: 18.86, locator: "SL18 Table ES-5: above 1,000 MW / all plants / below 500 MW"}
+  coal_maintenance_capex:     # EIA19: CAPEX (2017 USD/kW-yr) = 16.53 + 0.126 x age + 5.68 x FGD (S&L regression, adopted in AEO2019)
+    intercept: {low: 16.53, central: 17.16, high: 17.55, locator: "EIA19 regression intercept (low); SL18 Table ES-3 new value without FGD, years 1-10 (central); SL18 Table ES-3 value of the previous EMM (high)"}
+    age_slope: {low: 0.0, central: 0.126, high: 0.252, tier: AUTHOR_ASSUMPTION, note: "central is the regression slope of EIA19; low is no age effect (the flat value of the previous EMM) and high twice the slope (declared range)"}
+    fgd_adder_effective: {low: 0.0, central: 2.84, high: 5.68, tier: AUTHOR_ASSUMPTION, note: "FGD adder of EIA19 (5.68) times the share of the coal units with flue gas desulfurisation (0, 0.5, 1: GEM does not report it)"}
+    locator: "EIA19 Coal Steam, regression CAPEX = intercept + slope x age + adder x FGD; SL18 Table ES-3"
+  avoidable_fixed_om_share: {low: 0.5, central: 0.9, high: 1.0, tier: AUTHOR_ASSUMPTION, note: "share of the fixed O&M that is saved when the unit retires (staff, maintenance, insurance); no source separates it"}
+  replacement_capex_usd_per_kw:   # IEANEA20 Tables 3.2a, 3.2b and 3.3: overnight costs (2018 USD/kW)
+    usd_year: 2018
+    coal:
+      BRA: [{value: 2189, locator: "Table 3.3, Brazil, other coal (lignite), 900 MW"}]
+      CHN: [{value: 800, locator: "Table 3.3, China, ultra-supercritical, 347 MW"}]
+      IND: [{value: 1148, locator: "Table 3.3, India, ultra-supercritical, 400 MW (first row)"}, {value: 1111, locator: "Table 3.3, India, ultra-supercritical, 400 MW (second row)"}]
+    gas:
+      BRA: [{value: 958, locator: "Table 3.2a, Brazil, CCGT, 980 MW"}, {value: 739, locator: "Table 3.2b, Brazil, OCGT, 980 MW"}]
+      CHN: [{value: 560, locator: "Table 3.2a, China, CCGT, 475 MW"}]
+    rule: "central: median of the rows of the country; low and high: minimum and maximum of the pooled rows of BRA, CHN and IND (regional range, declared); RUS, ZAF (all) and IND gas (no row): pooled minimum, median, maximum, AUTHOR_ASSUMPTION (regional proxy)"
+  thermal_life_years:             # IEANEA20 Chapter 2 (coal 40, gas 30) and Section 5.3 (lifetime varied between 50% and 150% of the harmonised value)
+    coal: {central: 40, low_factor: 0.5, high_factor: 1.5}
+    gas: {central: 30, low_factor: 0.5, high_factor: 1.5}
+  emission_factor_kg_per_gj:      # IPCC06 Table 2.2 (net calorific value basis)
+    coal: {low: 89.5, central: 96.1, high: 101.0, locator: "Table 2.2: other bituminous 89.5 (lower bound of the 95% interval), sub-bituminous 96.1 (default), lignite 101.0 (default)"}
+    gas: {low: 54.3, central: 56.1, high: 58.3, locator: "Table 2.2: natural gas, lower bound / default / upper bound of the 95% interval"}
+  firming:                        # LAZ26: levelized firming cost = (1 - ELCC) x Net CONE (USD/kW-month) x 12 / (CF x 8.76) in USD/MWh, by grid operator (United States)
+    usd_year: 2026
+    isos:
+      MISO:  {solar: {elcc: 0.39, cf: 0.18}, wind: {elcc: 0.26, cf: 0.36}, net_cone: 6.49}
+      CAISO: {solar: {elcc: 0.14, cf: 0.27}, wind: {elcc: 0.27, cf: 0.34}, net_cone: 7.34}
+      SPP:   {solar: {elcc: 0.51, cf: 0.19}, wind: {elcc: 0.20, cf: 0.37}, net_cone: 7.13}
+      PJM:   {solar: {elcc: 0.12, cf: 0.18}, wind: {elcc: 0.38, cf: 0.30}, net_cone: 5.50}
+      ERCOT: {solar: {elcc: 0.17, cf: 0.22}, wind: {elcc: 0.24, cf: 0.34}, net_cone: 11.67}
+      NYISO: {solar: {elcc: 0.12, cf: 0.19}, wind: {elcc: 0.17, cf: 0.27}, net_cone: 5.80}
+    rule: "central: median across the six operators; high: maximum; low: zero (a system with flexible resources, hydro or storage already installed needs no extra firming); AUTHOR_ASSUMPTION for the five countries (no direct source), the United States values are the anchors"

@@ -795,3 +795,297 @@ proposed:
     kj_per_kwh: 3600
     source: International Table definitions; coal reference quality from IEANEA20
       section 2 and the notes of WEO25 Table 2.3.
+  economics.retirement:
+    fixed_om_usd_per_kw_yr:
+      coal:
+        low: 36.4990052423089
+        central: 47.10828832290991
+        high: 56.578577200647835
+        tier: PARTIAL
+        n_sources: 1
+        sources:
+        - SL18
+        - FRED
+        locator: 'SL18 Table ES-4, coal steam: size tiers 1,000-2,000 MW / all plants
+          / below 500 MW'
+      gas_combined_cycle:
+        low: 11.863456472517653
+        central: 16.73937547578543
+        high: 19.98998814463061
+        tier: PARTIAL
+        n_sources: 1
+        sources:
+        - SL18
+        - FRED
+        locator: 'SL18 Table ES-7, CC: 500-1,000 MW / all plants / below 500 MW'
+      gas_combustion_turbine:
+        low: 5.1062773813749125
+        central: 6.821167529505835
+        high: 8.228913173493906
+        tier: PARTIAL
+        n_sources: 1
+        sources:
+        - SL18
+        - FRED
+        locator: 'SL18 Table ES-7, CT: above 300 MW / all plants / 100-300 MW'
+      gas_steam_turbine:
+        low: 18.56944481296992
+        central: 31.584693176023265
+        high: 38.04752545069578
+        tier: PARTIAL
+        n_sources: 1
+        sources:
+        - SL18
+        - FRED
+        locator: 'SL18 Table ES-6, gas/oil steam: above 1,000 MW / all plants / below
+          500 MW'
+    maintenance_capex_usd_per_kw_yr:
+      gas_combined_cycle:
+        low: 17.36646217174375
+        central: 20.169155772047272
+        high: 22.24238117501152
+        tier: PARTIAL
+        n_sources: 1
+        sources:
+        - SL18
+        - FRED
+        locator: 'SL18 Table ES-7, CC CAPEX column (major maintenance): above 1,000
+          MW / all plants / below 500 MW'
+      gas_combustion_turbine:
+        low: 7.9089709816784355
+        central: 8.830404494106993
+        high: 11.517918905356945
+        tier: PARTIAL
+        n_sources: 1
+        sources:
+        - SL18
+        - FRED
+        locator: 'SL18 Table ES-7, CT CAPEX column: 100-300 MW / all plants / below
+          100 MW'
+      gas_steam_turbine:
+        low: 13.847098061773572
+        central: 20.42510952549965
+        high: 24.136438950559107
+        tier: PARTIAL
+        n_sources: 1
+        sources:
+        - SL18
+        - FRED
+        locator: 'SL18 Table ES-5: above 1,000 MW / all plants / below 500 MW'
+    coal_maintenance_capex:
+      intercept:
+        low: 21.154577722838923
+        central: 21.96083204621391
+        high: 22.459941865446044
+        tier: PARTIAL
+        sources:
+        - EIA19
+        - SL18
+        - FRED
+        note: EIA19 regression intercept (low); SL18 Table ES-3 new value without
+          FGD, years 1-10 (central); SL18 Table ES-3 value of the previous EMM (high)
+      age_slope:
+        low: 0.0
+        central: 0.16125086467499722
+        high: 0.32250172934999444
+        tier: AUTHOR_ASSUMPTION
+        note: central is the regression slope of EIA19; low is no age effect (the
+          flat value of the previous EMM) and high twice the slope (declared range)
+      fgd_adder_effective:
+        low: 0.0
+        central: 3.634543299023747
+        high: 7.269086598047494
+        tier: AUTHOR_ASSUMPTION
+        note: 'FGD adder of EIA19 (5.68) times the share of the coal units with flue
+          gas desulfurisation (0, 0.5, 1: GEM does not report it)'
+    avoidable_fixed_om_share:
+      low: 0.5
+      central: 0.9
+      high: 1.0
+      tier: AUTHOR_ASSUMPTION
+      note: share of the fixed O&M that is saved when the unit retires (staff, maintenance,
+        insurance); no source separates it
+    replacement_capex_usd_per_kw:
+      BRA.coal:
+        low: 999.4387085597542
+        central: 2734.7141662966274
+        high: 2734.7141662966274
+        tier: PARTIAL
+        n_sources: 1
+        sources:
+        - IEANEA20
+        - FRED
+        basis: 'central: median of the rows of the country; low and high: pooled regional
+          range'
+      RUS.coal:
+        low: 999.4387085597542
+        central: 1411.0825266478028
+        high: 2734.7141662966274
+        tier: AUTHOR_ASSUMPTION
+        n_sources: 0
+        sources:
+        - 'proxy: pooled rows of BRA, CHN, IND'
+        basis: regional proxy (declared)
+      IND.coal:
+        low: 999.4387085597542
+        central: 1411.0825266478028
+        high: 2734.7141662966274
+        tier: PARTIAL
+        n_sources: 1
+        sources:
+        - IEANEA20
+        - FRED
+        basis: 'central: median of the rows of the country; low and high: pooled regional
+          range'
+      CHN.coal:
+        low: 999.4387085597542
+        central: 999.4387085597542
+        high: 2734.7141662966274
+        tier: PARTIAL
+        n_sources: 1
+        sources:
+        - IEANEA20
+        - FRED
+        basis: 'central: median of the rows of the country; low and high: pooled regional
+          range'
+      ZAF.coal:
+        low: 999.4387085597542
+        central: 1411.0825266478028
+        high: 2734.7141662966274
+        tier: AUTHOR_ASSUMPTION
+        n_sources: 0
+        sources:
+        - 'proxy: pooled rows of BRA, CHN, IND'
+        basis: regional proxy (declared)
+      BRA.gas:
+        low: 699.6070959918279
+        central: 1060.0296802661892
+        high: 1196.8278535003055
+        tier: PARTIAL
+        n_sources: 1
+        sources:
+        - IEANEA20
+        - FRED
+        basis: 'central: median of the rows of the country; low and high: pooled regional
+          range'
+      RUS.gas:
+        low: 699.6070959918279
+        central: 923.2315070320728
+        high: 1196.8278535003055
+        tier: AUTHOR_ASSUMPTION
+        n_sources: 0
+        sources:
+        - 'proxy: pooled rows of BRA, CHN, IND'
+        basis: regional proxy (declared)
+      IND.gas:
+        low: 699.6070959918279
+        central: 923.2315070320728
+        high: 1196.8278535003055
+        tier: AUTHOR_ASSUMPTION
+        n_sources: 0
+        sources:
+        - 'proxy: pooled rows of BRA, CHN, IND'
+        basis: regional proxy (declared)
+      CHN.gas:
+        low: 699.6070959918279
+        central: 699.6070959918279
+        high: 1196.8278535003055
+        tier: PARTIAL
+        n_sources: 1
+        sources:
+        - IEANEA20
+        - FRED
+        basis: 'central: median of the rows of the country; low and high: pooled regional
+          range'
+      ZAF.gas:
+        low: 699.6070959918279
+        central: 923.2315070320728
+        high: 1196.8278535003055
+        tier: AUTHOR_ASSUMPTION
+        n_sources: 0
+        sources:
+        - 'proxy: pooled rows of BRA, CHN, IND'
+        basis: regional proxy (declared)
+    thermal_life_years:
+      coal:
+        low: 20.0
+        central: 40.0
+        high: 60.0
+        tier: PARTIAL
+        n_sources: 1
+        sources:
+        - IEANEA20
+        basis: harmonised value of IEANEA20 (Chapter 2); range = 50% to 150% of it,
+          the interval varied in IEANEA20 Section 5.3
+      gas:
+        low: 15.0
+        central: 30.0
+        high: 45.0
+        tier: PARTIAL
+        n_sources: 1
+        sources:
+        - IEANEA20
+        basis: harmonised value of IEANEA20 (Chapter 2); range = 50% to 150% of it,
+          the interval varied in IEANEA20 Section 5.3
+    emission_factor_kg_per_gj:
+      coal:
+        low: 89.5
+        central: 96.1
+        high: 101.0
+        tier: PARTIAL
+        n_sources: 1
+        sources:
+        - IPCC06
+        locator: 'Table 2.2: other bituminous 89.5 (lower bound of the 95% interval),
+          sub-bituminous 96.1 (default), lignite 101.0 (default)'
+      gas:
+        low: 54.3
+        central: 56.1
+        high: 58.3
+        tier: PARTIAL
+        n_sources: 1
+        sources:
+        - IPCC06
+        locator: 'Table 2.2: natural gas, lower bound / default / upper bound of the
+          95% interval'
+    firming_usd_per_mwh:
+      solar_pv:
+        low: 0.0
+        central: 34.41261448903842
+        high: 60.311955168119546
+        tier: AUTHOR_ASSUMPTION
+        n_sources: 1
+        sources:
+        - LAZ26
+        by_operator:
+          MISO: 30.13
+          CAISO: 32.03
+          SPP: 25.19
+          PJM: 36.83
+          ERCOT: 60.31
+          NYISO: 36.8
+        basis: 'central: median across the six operators; high: maximum; low: zero
+          (a system with flexible resources, hydro or storage already installed needs
+          no extra firming); AUTHOR_ASSUMPTION for the five countries (no direct source),
+          the United States values are the anchors'
+        usd_year: 2026
+      wind_onshore:
+        low: 0.0
+        central: 21.353169849946646
+        high: 35.73408541498791
+        tier: AUTHOR_ASSUMPTION
+        n_sources: 1
+        sources:
+        - LAZ26
+        by_operator:
+          MISO: 18.27
+          CAISO: 21.59
+          SPP: 21.12
+          PJM: 15.57
+          ERCOT: 35.73
+          NYISO: 24.42
+        basis: 'central: median across the six operators; high: maximum; low: zero
+          (a system with flexible resources, hydro or storage already installed needs
+          no extra firming); AUTHOR_ASSUMPTION for the five countries (no direct source),
+          the United States values are the anchors'
+        usd_year: 2026

@@ -103,6 +103,17 @@ competitiveness:                   # Command 13 (D-45, D-47, D-48, D-49)
     hours_per_year: 8760.0
     earth_radius_km: 6371.0088
 
+retirement:                        # Command 13b (D-50, D-51, D-52)
+  reference_year: 2024                     # age of a unit = reference year - GEM start year (units without a start year take the median age of the fleet of the country)
+  carbon_price_max_usd_t: 200.0            # D-51 curve 0-200 USD/tCO2
+  carbon_price_step_usd_t: 5.0
+  replacement_shares: [0.25, 0.50, 0.75]   # D-52e shares of the fossil generation replaced
+  gdp_indicator: NY.GDP.MKTP.CD            # World Bank WDI, GDP (current US$), latest year available
+  gdp_dl_id: DL-10
+  observed_dir: literature/author          # observed variable costs supplied by the author (BRA CCEE, IND MERIT)
+  observed_match_min_ratio: 0.80           # AUTHOR_ASSUMPTION: minimum name similarity of a match to a GEM unit
+  observed_match_max_km: 25.0              # AUTHOR_ASSUMPTION: maximum distance of a match when both have coordinates
+
 roads:
   regions_file: grip_regions.yaml   # relative to this file
   # Fixed after observing the data (OQ-10, closed): RUS reaches 0.9802 with three regions; the rest is

@@ -22,6 +22,7 @@
     "C12a-closure": {"title": "Author sources and remaining parameters; D-44, D-45", "status": "DONE"},
     "C12": {"title": "Economic parameters and spatial LCOE; D-46", "status": "DONE"},
     "C13": {"title": "Competitiveness and thermal screening; D-47, D-48, D-49", "status": "DONE"},
+    "C13b": {"title": "Going-forward cost, carbon price, replacement cost; D-50, D-51, D-52 (observed costs pending: OQ-34, OQ-35)", "status": "PARTIAL"},
     "C14": {"title": "Global sensitivity", "status": "PENDING"},
     "C15": {"title": "Independent validation", "status": "PENDING"},
     "C16": {"title": "Final run, figures, manuscript numbers", "status": "PENDING"},

@@ -1,0 +1,90 @@
+# Anchors of the transition-investment scenarios (Command 13c, D-54d). Raw values read in full text from the documents listed under `sources`; read by
+# `gfb.economics.anchors` (which converts them to USD of the base year and to a share of the GDP). Nothing here is a model parameter: an anchor is a reference
+# point of the budget axis. An anchor without a numeric value in the document read is `null` with the reason (no proxy).
+# Scope and period are declared for every value (the anchors do not cover the same things).
+
+sources:
+  IEAWEI25:
+    abnt: "INTERNATIONAL ENERGY AGENCY. World energy investment 2025. Paris: IEA, 2025. Available at: https://bdd.pseau.org/outils/ouvrages/iea_world_energy_investment_2025_2025.pdf (public mirror; iea.org returns 403 to automated clients). Accessed: 24 nov. 2026."
+    url: "https://bdd.pseau.org/outils/ouvrages/iea_world_energy_investment_2025_2025.pdf"
+    file: iea_world_energy_investment_2025.pdf
+    license: "IEA CC BY 4.0 (as printed in the report)"
+  MCC18:
+    abnt: "MCCOLLUM, D. L. et al. Energy investment needs for fulfilling the Paris Agreement and achieving the Sustainable Development Goals. Nature Energy, v. 3, p. 589-599, 2018. DOI: 10.1038/s41560-018-0179-z. Accepted manuscript available at: https://publications.pik-potsdam.de/pubman/item/item_22493_1/component/file_22494/8117oa.pdf. Accessed: 24 nov. 2026."
+    url: "https://publications.pik-potsdam.de/pubman/item/item_22493_1/component/file_22494/8117oa.pdf"
+    file: mccollum_2018_nature_energy.pdf
+    license: "open access accepted manuscript (PIK repository)"
+  PIBNEP23:
+    abnt: "INDIA. Ministry of Power. Central Electricity Authority notifies the National Electricity Plan for the period of 2022-32 (press release PRID 1928750). New Delhi: PIB, 31 maio 2023. Available at: https://pib.gov.in/PressReleasePage.aspx?PRID=1928750. Accessed: 24 nov. 2026."
+    url: "https://pib.gov.in/PressReleasePage.aspx?PRID=1928750"
+    file: pib_nep_2022_32.html
+    license: "Government of India, PIB press release"
+  SOUPS24:
+    abnt: "RUSSIA. Sistemnyi operator edinoi energeticheskoi sistemy. Proekt Generalnoi skhemy razmeshcheniia obektov elektroenergetiki do 2042 goda (public discussion, 2024); the scheme was approved by the Government order of 30 Dec. 2024 N 4153-r. Moscow: SO UPS, 2024. Available at: https://www.so-ups.ru/fileadmin/files/company/future_plan/genshema/public_discussion/2024/genschem_2042_public_disc.pdf. Accessed: 24 nov. 2026."
+    url: "https://www.so-ups.ru/fileadmin/files/company/future_plan/genshema/public_discussion/2024/genschem_2042_public_disc.pdf"
+    file: genschem_2042_public_disc.pdf
+    license: "public document of the System Operator"
+  EPE25:
+    abnt: "BRASIL. Empresa de Pesquisa Energetica. Discussao do Plano Decenal de Expansao de Energia - PDE 2034 (presentation to the Comissao de Minas e Energia da Camara dos Deputados). Brasilia: EPE, 30 set. 2025. Available at: https://www2.camara.leg.br/atividade-legislativa/comissoes/comissoes-permanentes/cme/apresentacoes-em-eventos/apresentacao-de-convidados-2025/30-09-2025-10h-discussao-do-plano-decenal-de-expansao-de-energia-pde-2034/1.%20EPE.pdf. Accessed: 24 nov. 2026."
+    url: "https://www2.camara.leg.br/atividade-legislativa/comissoes/comissoes-permanentes/cme/apresentacoes-em-eventos/apresentacao-de-convidados-2025/30-09-2025-10h-discussao-do-plano-decenal-de-expansao-de-energia-pde-2034/1.%20EPE.pdf"
+    file: epe_pde2034_presentation.pdf
+    license: "public document of the Brazilian Chamber of Deputies"
+
+# (i) current annual investment in clean energy and power grids (IEAWEI25), USD billion per year, USD of 2024 at market exchange rates
+current_investment:
+  CHN: {usd_bn_per_year: 630, year: 2025, scope: "clean energy investment, all categories (renewables, nuclear, grids, storage, efficiency and electrification), 2025 estimate", source: IEAWEI25, locator: "Regional insights, figure note: China leads clean energy investment in 2025 at USD 630 billion"}
+  IND: {usd_bn_per_year: 33, year: 2024, scope: "renewable power investment only (generation), 2024; grew by 17% over 2023 and is expected to grow a further 12% in 2025", source: IEAWEI25, locator: "Power chapter: Renewables investment in India grew by 17% to USD 33 billion in 2024"}
+  BRA: {usd_bn_per_year: 70, year: 2025, scope: "REGION: clean energy investment of Latin America and the Caribbean, 2025 (no country value in the text); Brazil is one part of it", source: IEAWEI25, locator: "Regional insights, Latin America and the Caribbean: clean energy investment reaching USD 70 billion in 2025", region: true}
+  ZAF: {usd_bn_per_year: null, reason: "the text gives only the Africa share (2% of the global clean energy investment) and a chart without values; country table not in the report text", source: IEAWEI25}
+  RUS: {usd_bn_per_year: null, reason: "no clean energy investment value for Russia in the report text (Eurasia total energy investment of about USD 190 billion includes fossil fuels)", source: IEAWEI25}
+
+# (ii) planned investment in the expansion of the power sector in the official plans; amount in local currency over the stated period
+plans:
+  IND:
+    plan: "National Electricity Plan 2022-32 (Volume I, Generation), Central Electricity Authority"
+    amount_lcu: 3360594.0e7          # Rs 14,54,188 crore (2022-27) + Rs 19,06,406 crore (2027-32) = Rs 33,60,594 crore (1 crore = 1e7)
+    years: 10
+    period: "2022-2032"
+    scope: "fund requirement for generation capacity addition only (no grid)"
+    source: PIBNEP23
+    locator: "press release PRID 1928750: Rs 14,54,188 crore for 2022-27 and Rs 19,06,406 crore for 2027-32"
+  RUS:
+    plan: "General Scheme of Siting of Electric Power Facilities until 2042 (order 4153-r of 30 Dec. 2024); the figure is that of the public-discussion draft"
+    amount_lcu: 41.03e12             # 41.03 trillion rubles: 38.94 generation + 2.09 grid, forecast prices of each year, VAT included
+    years: 18
+    period: "2025-2042"
+    scope: "generation plus the main grid (330 kV and above), forecast prices of each year with VAT; draft of the scheme, to be checked against the approved order"
+    source: SOUPS24
+    locator: "section on the investment: the total investment until 2042 is 41.03 trillion rubles, 38.94 for generation and 2.09 for the grid"
+  BRA:
+    plan: "Plano Decenal de Expansao de Energia (PDE) 2034 - PROVISIONAL: the PDE 2035 in force (Portaria MME 923 of 30 Jun. 2026) was not available to the execution environment"
+    usd_year: 2022
+    amount_lcu: 597.0e9              # R$ 597 billion: centralised generation 352, distributed generation 117, transmission 129
+    years: 10
+    period: "2025-2034"
+    scope: "centralised and distributed generation plus transmission; converted at the reference rate printed in the source (R$ 5.22/US$, Dec. 2022)"
+    fx_lcu_per_usd: 5.22
+    source: EPE25
+    locator: "slide 14: energia eletrica R$ 597 bilhoes (geracao centralizada 352, geracao distribuida 117, transmissao 129); nota 5: taxa de cambio referencial R$ 5,22/US$"
+  CHN:
+    plan: null
+    reason: "the plan of the 15th five-year period gives a value only for the grid (more than 5 trillion yuan of grid fixed-asset investment, reported from the National Energy Administration by secondary sources, not read in the primary document); no value for generation"
+  ZAF:
+    plan: null
+    reason: "IRP 2025 (R 2.2 trillion in the news of the ministry) and the Just Energy Transition Investment Plan: the horizon of the amount is not stated in the document read (SAnews, 19 Oct. 2025) and neither primary document was available"
+
+# (iii) investment needs of the 2 degrees scenario of McCollum et al. (2018), Table 1, multi-model mean (minimum, maximum), billion USD (2015) per year, average 2016-2050.
+# The paper gives absolute values, not a share of the GDP, and no regional GDP: the share is derived here only for the two countries (CHN, IND) with the GDP of the WDI (declared).
+paris:
+  usd_year: 2015
+  scenario: "2C"
+  mapping: {CHN: China, IND: India, BRA: LAM, RUS: REF, ZAF: MAF}
+  regions_are_not_countries: [BRA, RUS, ZAF]
+  rows:
+    China: {renewables: [166, 45, 306], transmission_distribution_storage: [156, 45, 259]}
+    India: {renewables: [67, 22, 174], transmission_distribution_storage: [63, 40, 138]}
+    LAM: {renewables: [46, 30, 88], transmission_distribution_storage: [44, 31, 76]}
+    MAF: {renewables: [59, 27, 156], transmission_distribution_storage: [75, 36, 152]}
+    REF: {renewables: [21, 5, 41], transmission_distribution_storage: [34, 10, 80]}
+  source: MCC18
+  locator: "Table 1, block 2C: columns Electricity - Non-biomass renewables and Electricity - Transmission & Distribution and Storage; values are [multi-model mean, minimum, maximum]"

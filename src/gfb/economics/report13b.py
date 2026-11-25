@@ -208,10 +208,13 @@ def main(argv=None) -> int:
         x = res[iso]["techs"]["solar_pv"]
         o = x["observed"]
         v = x.get("observed_vs_modeled")
-        if v:
-            L.append(f"| {iso} | {o['status']} | {o.get('file', '')}; match rate {100 * o['match_rate_units']:.0f}% of the units, {100 * o['capacity_matched_share']:.0f}% of the capacity | {v['n_matched']} | {100 * v['median_relative_bias']:+.0f}% | {100 * v['p25']:+.0f}% to {100 * v['p75']:+.0f}% | {100 * v['median_abs_relative_error']:.0f}% | {100 * v['share_observed_inside_p5_p95_of_model']:.0f}% |")
+        if o["status"] == "matched" and v:
+            L.append(f"| {iso} | {o['status']} | {o['source']}; match rate {100 * o['match_rate_units']:.0f}% of the units, {100 * o['capacity_matched_share']:.0f}% of the capacity | {v['n_matched']} | {100 * v['median_relative_bias']:+.0f}% | {100 * v['p25']:+.0f}% to {100 * v['p75']:+.0f}% | {100 * v['median_abs_relative_error']:.0f}% | {100 * v['share_observed_inside_p5_p95_of_model']:.0f}% |")
+        elif o["status"] == "validation only":
+            b = x["validation_upper_bound"]
+            L.append(f"| {iso} | {o['status']} | {o['kind']}; {o['units_matched']} of {o['units_total']} units | {b['n_matched_units']} | SRMC / bound: median {b['median_ratio_srmc_to_bound']:.2f} | {b['p25']:.2f} to {b['p75']:.2f} | n/a | share of units below the bound {100 * b['share_units_srmc_below_bound']:.0f}% |")
         else:
-            L.append(f"| {iso} | {o['status']} | {o['detail']} | 0 | n/a | n/a | n/a | n/a |")
+            L.append(f"| {iso} | {o['status']} | {o.get('detail', '')} | 0 | n/a | n/a | n/a | n/a |")
     L += ["\n## Break-even carbon price (D-51)\n",
           f"Share of the operating fossil capacity replaceable in energy (full coverage of the generation within {R100} km) when the carbon price is at least the value shown (capture rate {mid}); the second figure adds the firming adder (D-52b). "
           f"A unit is counted when `max(0, (LCOE / capture - going-forward cost) / emission factor)` is at most the price.\n",

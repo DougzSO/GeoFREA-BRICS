@@ -113,6 +113,39 @@ retirement:                        # Command 13b (D-50, D-51, D-52)
   observed_dir: literature/author          # observed variable costs supplied by the author (BRA CCEE, IND MERIT)
   observed_match_min_ratio: 0.80           # AUTHOR_ASSUMPTION: minimum name similarity of a match to a GEM unit
   observed_match_max_km: 25.0              # AUTHOR_ASSUMPTION: maximum distance of a match when both have coordinates
+  observed_capacity_tolerance: 0.5         # AUTHOR_ASSUMPTION: a CCEE plant matches a GEM plant only if the capacities differ by at most 50%
+  fx_indicator: PA.NUS.FCRF                # World Bank official exchange rate, LCU per US$, period average
+  fx_dl_id: DL-11
+  fx_price_year: 2025                      # latest annual exchange rate; the observed costs (CCEE deck of November 2026, MSEDCL March 2026) are read at this price level (declared)
+  base_year: 2024
+  usd_cpi_annual_mean: {2015: 237.0017, 2022: 292.6264, 2024: 313.6982, 2025: 321.9619}   # FRED CPIAUCSL annual means (2025: the 11 available months, October missing)
+  ccee_zip: literature/author/ccee_newave_deck.zip
+  ccee_deck_year: 2026
+  ccee_deck_month: 11
+  msedcl_file: literature/author/msedcl_mar26_stations.csv
+
+investment:                        # Command 13c (D-54)
+  horizon_years: 10                        # declared assumption: ten years of continuous spending
+  budget_step_pct_gdp: 0.05                # annual budget grid 0-2% of the GDP in steps of 0.05%
+  budget_max_pct_gdp: 2.0
+  bin_usd_per_mwh_yr: 20.0                 # bins of the investment per annual MWh of the renewable energy stock
+  bin_max_usd_per_mwh_yr: 4000.0
+  min_energy_twh: 1.0e-9
+  operating_lag_years: 1                   # capacity bought in a year operates from the next year (declared)
+  facts_top_regions: 5
+  admin1_dir: countries_borders            # GADM 4.1 level-1 boundaries under raw_root
+
+figures:                           # Command 13c (D-53): one style
+  width_mm: {single: 90.0, one_and_half: 140.0, double: 190.0}
+  dpi: 300
+  min_font_pt: 7.0
+  display_pixels: 420
+  sequential_cmap: cividis                 # perceptually uniform, colour-vision friendly
+  diverging_cmap: PuOr
+  colors: {solar_pv: "#E69F00", wind_onshore: "#0072B2", coal: "#555555", gas: "#CC79A7", central: "#D55E00", band: "#56B4E9", ok: "#009E73"}   # Okabe-Ito
+  carbon_price_cmap_max_usd_t: 200.0
+  scale_bar_km: {BRA: 1000.0, RUS: 2000.0, IND: 500.0, CHN: 1000.0, ZAF: 500.0}
+  out_dir: c13c
 
 roads:
   regions_file: grip_regions.yaml   # relative to this file

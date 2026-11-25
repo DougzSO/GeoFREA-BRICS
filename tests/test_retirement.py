@@ -101,3 +101,45 @@ def test_observed_reader_requires_columns(tmp_path):
     f.write_text("plant,other\nA,1\n", encoding="utf-8")
     with pytest.raises(ValueError):
         O.read_observed(f)
+
+
+CLAST = """ NUM  NOME CLASSE  TIPO COMB.  CUSTO   CUSTO   CUSTO   CUSTO   CUSTO 
+ XXXX XXXXXXXXXXXX XXXXXXXXXX XXXX.XX XXXX.XX XXXX.XX XXXX.XX XXXX.XX
+    1 ANGRA 1      Nuclear      31.17   31.17   31.17   31.17   31.17
+  211 BAIXADA FLU  Gas         206.48  218.52  234.93  235.75  232.25
+  176 PORTO ITAQUI Carvao      150.00  150.00  150.00  150.00  150.00
+ NUM     CUSTO                                  
+ XXXX   XXXX.XX  XX XXXX  XX XXXX               
+  176   405.28  11 2026  12 2026  PORTO ITAQUI 
+  176     0.00   1 2028           PORTO ITAQUI 
+"""
+TERM = """NUM NOME          POT  FCMX    TEIF   IP
+ XXX XXXXXXXXXXXX  XXXX. XXX.  XXX.XX XXX.XX
+   1 ANGRA 1        640. 100.    0.92  14.12
+ 211 BAIXADA FLU    530. 100.    2.46   3.03
+ 176 PORTO ITAQUI   360. 100.    2.00   3.00
+"""
+
+
+def test_clast_parser_takes_first_year_and_applies_the_modification_of_the_deck_month():
+    d = O.parse_clast(CLAST, TERM, 11, 2026)
+    assert d.set_index("num").loc[211, "cvu_lcu"] == 206.48
+    assert d.set_index("num").loc[176, "cvu_lcu"] == 405.28               # modification 11/2026-12/2026 applies
+    assert d.set_index("num").loc[211, "cap_mw"] == 530.0
+    later = O.parse_clast(CLAST, TERM, 6, 2028)                           # the open modification from 1/2028 sets the cost to zero
+    assert later.set_index("num").loc[176, "cvu_lcu"] == 0.0
+
+
+def test_capacity_guard_and_best_match_in_the_matching():
+    units = pd.DataFrame({"plant_name": ["Baixada Fluminense", "Porto do Itaqui"], "unit_name": ["1", "1"], "latitude": [-22.7, -2.5], "longitude": [-43.2, -44.4], "capacity_mw": [530.0, 360.0]})
+    obs = pd.DataFrame({"plant": ["BAIXADA FLU", "PORTO ITAQUI"], "cvu_usd_mwh": [40.0, 60.0], "cap_mw": [530.0, 3600.0]})
+    v = O.match(obs, units, 0.8, 25.0, 6371.0, 0.5)
+    assert v[0] == 40.0 and np.isnan(v[1])                                # the second plant fails the capacity guard
+
+
+def test_prefix_match_respects_word_boundaries():
+    units = pd.DataFrame({"plant_name": ["Chandrapur Thermal Power Station", "Chandrapura power station"], "unit_name": ["Unit 3", "Unit 7"], "latitude": [20.0, 23.0], "longitude": [79.0, 86.0],
+                          "capacity_mw": [210.0, 250.0]})
+    obs = pd.DataFrame({"plant": ["Chandrapur"], "cvu_usd_mwh": [57.0]})
+    v = O.match(obs, units, 0.8, 25.0, 6371.0)
+    assert v[0] == 57.0 and np.isnan(v[1])

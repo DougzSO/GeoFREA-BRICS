@@ -8,8 +8,8 @@ Share of the fossil **generation** replaceable in energy at 100 km (greedy alloc
 
 | Country | Tech | Units | Median SRMC / going-forward cost USD/MWh | SRMC, capture 1.00 (%) | SRMC, capture 0.85 (%) | SRMC, capture 0.70 (%) | Going-forward, capture 1.00 (%) | Going-forward, capture 0.85 (%) | Going-forward, capture 0.70 (%) |
 |---|---|---|---|---|---|---|---|---|---|
-| BRA | solar_pv | 48 | 31 / 44 | 0 / 0 / 19 | 0 / 0 / 4 | 0 / 0 / 0 | 0 / 6 / 100 | 0 / 0 / 36 | 0 / 0 / 9 |
-| BRA | wind_onshore | 48 | 30 / 43 | 1 / 3 / 42 | 0 / 1 / 22 | 0 / 1 / 4 | 1 / 45 / 71 | 1 / 15 / 62 | 0 / 1 / 31 |
+| BRA | solar_pv | 48 | 34 / 45 | 20 / 26 / 42 | 19 / 25 / 30 | 19 / 19 / 26 | 26 / 34 / 94 | 20 / 26 / 58 | 19 / 25 / 35 |
+| BRA | wind_onshore | 48 | 33 / 45 | 27 / 30 / 51 | 26 / 28 / 43 | 19 / 27 / 30 | 30 / 50 / 71 | 27 / 36 / 60 | 25 / 28 / 47 |
 | RUS | solar_pv | 605 | 49 / 58 | 0 / 0 / 2 | 0 / 0 / 0 | 0 / 0 / 0 | 0 / 0 / 7 | 0 / 0 / 1 | 0 / 0 / 0 |
 | RUS | wind_onshore | 605 | 53 / 62 | 0 / 64 / 97 | 0 / 41 / 91 | 0 / 4 / 65 | 13 / 84 / 99 | 0 / 63 / 97 | 0 / 34 / 87 |
 | IND | solar_pv | 744 | 30 / 41 | 3 / 3 / 90 | 3 / 3 / 15 | 0 / 3 / 3 | 3 / 46 / 98 | 3 / 3 / 92 | 3 / 3 / 42 |
@@ -23,8 +23,8 @@ Share of the fossil **generation** replaceable in energy at 100 km (greedy alloc
 
 | Country | Tech | 25 km | 50 km | 100 km | 150 km | 200 km | 300 km |
 |---|---|---|---|---|---|---|---|
-| BRA | solar_pv | 0% | 0% | 0% | 0% | 0% | 0% |
-| BRA | wind_onshore | 6% | 8% | 15% | 20% | 23% | 33% |
+| BRA | solar_pv | 18% | 26% | 26% | 26% | 26% | 26% |
+| BRA | wind_onshore | 18% | 29% | 36% | 42% | 45% | 55% |
 | RUS | solar_pv | 0% | 0% | 0% | 0% | 0% | 0% |
 | RUS | wind_onshore | 28% | 46% | 63% | 72% | 75% | 77% |
 | IND | solar_pv | 3% | 3% | 3% | 3% | 3% | 3% |
@@ -38,8 +38,8 @@ Share of the fossil **generation** replaceable in energy at 100 km (greedy alloc
 
 | Country | Status | Detail | Matched units | Median relative bias of the model | IQR | Median absolute error | Observed inside the P5-P95 of the model |
 |---|---|---|---|---|---|---|---|
-| BRA | pending | file ccee_cvu_BRA.csv|xlsx not found in literature/author; modelled SRMC used for every unit | 0 | n/a | n/a | n/a | n/a |
-| IND | pending | file merit_IND.csv|xlsx not found in literature/author; modelled SRMC used for every unit | 0 | n/a | n/a | n/a | n/a |
+| BRA | matched | CCEE NEWAVE deck, CLAST.DAT; match rate 31% of the units, 40% of the capacity | 15 | -84% | -90% to -15% | 84% | 7% |
+| IND | validation only | average power purchase cost of MSEDCL (fixed plus variable), an upper bound of the variable cost; one state; 85 of 744 units | 85 | SRMC / bound: median 0.41 | 0.39 to 0.54 | n/a | share of units below the bound 99% |
 
 ## Break-even carbon price (D-51)
 
@@ -47,8 +47,8 @@ Share of the operating fossil capacity replaceable in energy (full coverage of t
 
 | Country | Tech | Units served within the radius (% of the generation) | 0 USD/t | 25 USD/t | 50 USD/t | 100 USD/t | 200 USD/t |
 |---|---|---|---|---|---|---|---|
-| BRA | solar_pv | 100 / 100 / 100 | 0 / 0 / 37; with firming 0 | 0 / 17 / 100; with firming 0 | 16 / 56 / 100; with firming 14 | 37 / 100 / 100; with firming 23 | 100 / 100 / 100; with firming 100 |
-| BRA | wind_onshore | 71 / 80 / 83 | 2 / 13 / 62; with firming 0 | 14 / 55 / 80; with firming 12 | 20 / 66 / 80; with firming 17 | 57 / 80 / 80; with firming 62 | 69 / 80 / 80; with firming 80 |
+| BRA | solar_pv | 100 / 100 / 100 | 22 / 29 / 64; with firming 22 | 28 / 45 / 96; with firming 22 | 43 / 81 / 97; with firming 34 | 66 / 100 / 100; with firming 48 | 100 / 100 / 100; with firming 100 |
+| BRA | wind_onshore | 69 / 80 / 83 | 31 / 39 / 58; with firming 29 | 41 / 55 / 77; with firming 39 | 48 / 65 / 80; with firming 47 | 60 / 80 / 80; with firming 61 | 68 / 80 / 80; with firming 80 |
 | RUS | solar_pv | 79 / 85 / 87 | 0 / 0 / 1; with firming 0 | 0 / 0 / 9; with firming 0 | 0 / 6 / 29; with firming 0 | 5 / 25 / 69; with firming 8 | 24 / 68 / 83; with firming 37 |
 | RUS | wind_onshore | 96 / 99 / 100 | 0 / 63 / 96; with firming 11 | 21 / 87 / 100; with firming 57 | 56 / 93 / 100; with firming 76 | 89 / 98 / 100; with firming 91 | 96 / 99 / 100; with firming 99 |
 | IND | solar_pv | 86 / 96 / 100 | 10 / 10 / 93; with firming 10 | 12 / 93 / 100; with firming 10 | 85 / 96 / 100; with firming 85 | 87 / 97 / 100; with firming 96 | 87 / 97 / 100; with firming 97 |
@@ -67,12 +67,12 @@ Units are ordered by the cost per MWh replaced (a + b, then a + b + c); only uni
 
 | Country | Tech | Share replaced | Annual cost without firming (USD bn/yr) | Annual cost with firming (USD bn/yr) | of which a / b / c (median, USD bn/yr) | Present value with firming (USD bn) | Investment (USD bn) | USD per tCO2 avoided (with firming) | % of GDP (with firming) |
 |---|---|---|---|---|---|---|---|---|---|
-| BRA | solar_pv | 25% | 0.20 / 0.41 / 0.78 | 0.54 / 0.82 / 1.29 | 0.14 / 0.40 / 0.26 | 7.6 / 11.8 / 16.6 | 6.6 / 8.5 / 10.9 | 45 / 87 / 145 | 0.02 / 0.04 / 0.06 |
-| BRA | solar_pv | 50% | 0.43 / 0.88 / 1.63 | 1.09 / 1.70 / 2.65 | 0.35 / 0.80 / 0.51 | 16.1 / 24.1 / 33.9 | 13.6 / 17.5 / 22.1 | 61 / 106 / 158 | 0.05 / 0.07 / 0.12 |
-| BRA | solar_pv | 75% | 0.72 / 1.44 / 2.59 | 1.72 / 2.68 / 4.19 | 0.63 / 1.20 / 0.79 | 25.2 / 38.0 / 52.6 | 20.8 / 26.8 / 33.7 | 76 / 120 / 168 | 0.08 / 0.12 / 0.18 |
-| BRA | wind_onshore | 25% | 0.17 / 0.30 / 0.57 | 0.32 / 0.60 / 0.84 | 0.01 / 0.30 / 0.27 | 4.9 / 8.5 / 11.3 | 4.4 / 5.3 / 6.8 | 32 / 58 / 96 | 0.01 / 0.03 / 0.04 |
-| BRA | wind_onshore | 50% | 0.42 / 0.62 / 1.22 | 0.70 / 1.27 / 1.75 | 0.08 / 0.60 / 0.53 | 10.9 / 17.5 / 23.4 | 8.8 / 11.0 / 13.8 | 45 / 79 / 104 | 0.03 / 0.06 / 0.08 |
-| BRA | wind_onshore | 75% | 0.61 / 1.01 / 2.06 (88% of draws reach it) | 1.11 / 2.00 / 2.80 (88% of draws reach it) | 0.24 / 0.89 / 0.72 | 17.2 / 27.8 / 37.0 | 14.1 / 17.4 / 22.1 | 54 / 90 / 124 | 0.05 / 0.09 / 0.12 |
+| BRA | solar_pv | 25% | 0.19 / 0.27 / 0.37 | 0.44 / 0.69 / 0.98 | 0.00 / 0.40 / 0.27 | 5.8 / 9.5 / 14.4 | 7.0 / 9.2 / 11.7 | 57 / 116 / 179 | 0.02 / 0.03 / 0.04 |
+| BRA | solar_pv | 50% | 0.41 / 0.67 / 1.12 | 1.02 / 1.52 / 2.22 | 0.13 / 0.80 / 0.54 | 13.4 / 21.5 / 31.0 | 13.9 / 17.9 / 22.7 | 60 / 103 / 148 | 0.04 / 0.07 / 0.10 |
+| BRA | solar_pv | 75% | 0.63 / 1.15 / 1.96 | 1.56 / 2.40 / 3.52 | 0.35 / 1.20 / 0.78 | 21.8 / 33.8 / 48.9 | 20.8 / 26.9 / 33.9 | 73 / 115 / 156 | 0.07 / 0.11 / 0.15 |
+| BRA | wind_onshore | 25% | 0.17 / 0.27 / 0.39 | 0.33 / 0.56 / 0.73 | 0.00 / 0.30 / 0.27 | 5.0 / 7.6 / 11.0 | 4.5 / 5.6 / 7.1 | 37 / 73 / 124 | 0.01 / 0.02 / 0.03 |
+| BRA | wind_onshore | 50% | 0.41 / 0.54 / 0.88 | 0.68 / 1.14 / 1.49 | 0.02 / 0.60 / 0.51 | 10.0 / 16.2 / 21.8 | 9.0 / 11.1 / 13.9 | 46 / 76 / 99 | 0.03 / 0.05 / 0.07 |
+| BRA | wind_onshore | 75% | 0.62 / 0.97 / 1.67 (88% of draws reach it) | 1.10 / 1.88 / 2.60 (88% of draws reach it) | 0.22 / 0.89 / 0.72 | 16.7 / 26.2 / 35.6 | 14.1 / 17.4 / 22.1 | 55 / 87 / 112 | 0.05 / 0.08 / 0.11 |
 | RUS | solar_pv | 25% | 3.59 / 9.37 / 18.61 | 6.53 / 14.11 / 24.44 | 8.86 / 5.08 / 0.47 | 88.3 / 184.5 / 337.5 | 131.5 / 185.7 / 303.7 | 56 / 115 / 209 | 0.25 / 0.55 / 0.95 |
 | RUS | solar_pv | 50% | 9.81 / 22.17 / 42.29 | 16.02 / 31.92 / 53.08 | 21.25 / 10.17 / 0.92 | 210.6 / 422.3 / 733.2 | 283.0 / 400.6 / 653.8 | 74 / 142 / 247 | 0.63 / 1.25 / 2.07 |
 | RUS | solar_pv | 75% | 17.67 / 37.46 / 68.92 (99% of draws reach it) | 26.94 / 52.62 / 84.76 (99% of draws reach it) | 35.85 / 15.23 / 1.59 | 365.1 / 687.9 / 1,174.8 | 446.4 / 620.9 / 1,024.8 | 87 / 163 / 281 | 1.05 / 2.05 / 3.31 |
@@ -102,12 +102,12 @@ Units are ordered by the cost per MWh replaced (a + b, then a + b + c); only uni
 
 | Country | Tech | Share replaced | Annual cost without firming (USD bn/yr) | Annual cost with firming (USD bn/yr) | of which a / b / c (median, USD bn/yr) | Present value with firming (USD bn) | Investment (USD bn) | USD per tCO2 avoided (with firming) | % of GDP (with firming) |
 |---|---|---|---|---|---|---|---|---|---|
-| BRA | solar_pv | 25% | 0.10 / 0.31 / 0.70 | 0.43 / 0.72 / 1.15 | 0.18 / 0.40 / 0.10 | 6.3 / 10.2 / 15.5 | 7.0 / 8.9 / 11.3 | 55 / 98 / 157 | 0.02 / 0.03 / 0.05 |
-| BRA | solar_pv | 50% | 0.32 / 0.76 / 1.56 | 0.98 / 1.58 / 2.50 | 0.41 / 0.80 / 0.32 | 14.4 / 22.5 / 32.8 | 14.0 / 17.9 / 22.6 | 62 / 105 / 161 | 0.04 / 0.07 / 0.11 |
-| BRA | solar_pv | 75% | 0.62 / 1.34 / 2.51 | 1.61 / 2.57 / 4.03 | 0.65 / 1.20 / 0.64 | 24.1 / 36.3 / 51.2 | 20.9 / 27.0 / 34.0 | 73 / 115 / 163 | 0.07 / 0.11 / 0.18 |
-| BRA | wind_onshore | 25% | 0.06 / 0.18 / 0.43 | 0.20 / 0.50 / 0.72 | 0.06 / 0.30 / 0.11 | 3.2 / 6.9 / 9.8 | 4.6 / 5.6 / 7.0 | 31 / 67 / 96 | 0.01 / 0.02 / 0.03 |
-| BRA | wind_onshore | 50% | 0.28 / 0.55 / 1.12 | 0.64 / 1.19 / 1.64 | 0.14 / 0.60 / 0.39 | 8.9 / 16.5 / 22.4 | 9.2 / 11.4 / 14.3 | 40 / 73 / 109 | 0.03 / 0.05 / 0.07 |
-| BRA | wind_onshore | 75% | 0.61 / 1.01 / 2.06 (88% of draws reach it) | 1.11 / 2.00 / 2.80 (88% of draws reach it) | 0.24 / 0.89 / 0.72 | 17.2 / 27.8 / 37.0 | 14.1 / 17.4 / 22.1 | 54 / 89 / 124 | 0.05 / 0.09 / 0.12 |
+| BRA | solar_pv | 25% | 0.08 / 0.20 / 0.35 | 0.37 / 0.61 / 0.92 | 0.06 / 0.40 / 0.13 | 4.9 / 8.4 / 13.6 | 7.0 / 8.9 / 11.7 | 51 / 93 / 142 | 0.02 / 0.03 / 0.04 |
+| BRA | solar_pv | 50% | 0.28 / 0.58 / 1.00 | 0.91 / 1.42 / 2.12 | 0.18 / 0.80 / 0.37 | 12.1 / 19.7 / 29.7 | 14.0 / 18.1 / 23.0 | 61 / 101 / 148 | 0.04 / 0.06 / 0.09 |
+| BRA | solar_pv | 75% | 0.56 / 1.08 / 1.84 | 1.50 / 2.33 / 3.43 | 0.37 / 1.20 / 0.66 | 21.0 / 32.6 / 47.4 | 21.1 / 27.1 / 34.4 | 67 / 108 / 153 | 0.07 / 0.10 / 0.15 |
+| BRA | wind_onshore | 25% | 0.06 / 0.16 / 0.27 | 0.20 / 0.44 / 0.63 | 0.02 / 0.30 / 0.12 | 3.0 / 6.2 / 9.1 | 4.5 / 5.5 / 6.9 | 30 / 62 / 90 | 0.01 / 0.02 / 0.03 |
+| BRA | wind_onshore | 50% | 0.28 / 0.49 / 0.82 | 0.60 / 1.08 / 1.45 | 0.07 / 0.60 / 0.42 | 8.7 / 15.2 / 21.0 | 9.2 / 11.3 / 14.2 | 40 / 72 / 103 | 0.03 / 0.05 / 0.06 |
+| BRA | wind_onshore | 75% | 0.62 / 0.97 / 1.67 (88% of draws reach it) | 1.10 / 1.88 / 2.60 (88% of draws reach it) | 0.23 / 0.89 / 0.72 | 16.7 / 26.2 / 35.6 | 14.1 / 17.6 / 22.4 | 55 / 87 / 113 | 0.05 / 0.08 / 0.11 |
 | RUS | solar_pv | 25% | 3.49 / 9.20 / 18.49 | 6.37 / 13.96 / 24.31 | 8.96 / 5.08 / 0.24 | 86.1 / 182.7 / 335.7 | 132.1 / 187.8 / 305.6 | 56 / 116 / 205 | 0.25 / 0.55 / 0.95 |
 | RUS | solar_pv | 50% | 9.58 / 22.06 / 42.18 | 15.78 / 31.87 / 52.99 | 21.45 / 10.17 / 0.62 | 208.0 / 420.6 / 728.7 | 286.4 / 402.7 / 654.9 | 74 / 139 / 244 | 0.62 / 1.24 / 2.07 |
 | RUS | solar_pv | 75% | 17.65 / 37.34 / 68.88 (99% of draws reach it) | 26.90 / 52.58 / 84.72 (99% of draws reach it) | 35.91 / 15.23 / 1.47 | 364.9 / 687.2 / 1,174.1 | 446.7 / 621.7 / 1,027.4 | 87 / 163 / 281 | 1.05 / 2.05 / 3.31 |
@@ -137,8 +137,8 @@ Units are ordered by the cost per MWh replaced (a + b, then a + b + c); only uni
 
 | Country | Tech | capture 1.00 | capture 0.85 | capture 0.70 |
 |---|---|---|---|---|
-| BRA | solar_pv | 0.97 / 1.53 / 2.28 | 1.09 / 1.70 / 2.65 | 1.40 / 2.07 / 3.21 |
-| BRA | wind_onshore | 0.70 / 1.15 / 1.57 | 0.70 / 1.27 / 1.75 | 0.83 / 1.48 / 2.08 |
+| BRA | solar_pv | 0.95 / 1.46 / 2.04 | 1.02 / 1.52 / 2.22 | 1.14 / 1.69 / 2.48 |
+| BRA | wind_onshore | 0.69 / 1.11 / 1.46 | 0.68 / 1.14 / 1.49 | 0.70 / 1.24 / 1.67 |
 | RUS | solar_pv | 10.75 / 25.77 / 44.76 | 16.02 / 31.92 / 53.08 | 22.03 / 40.46 / 64.90 |
 | RUS | wind_onshore | 2.86 / 7.45 / 11.49 | 2.83 / 7.64 / 12.89 | 2.94 / 8.87 / 17.62 |
 | IND | solar_pv | 17.09 / 34.53 / 51.16 | 19.34 / 37.15 / 57.84 | 23.72 / 43.20 / 67.03 |

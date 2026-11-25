@@ -312,6 +312,47 @@ class RetirementSettings(BaseModel):
     observed_dir: str                                          # author-supplied files with observed variable costs (relative to the data root)
     observed_match_min_ratio: float = Field(gt=0, le=1)        # minimum name similarity of a match between an observed plant and a GEM unit
     observed_match_max_km: float = Field(gt=0)                 # maximum distance of a match when both have coordinates
+    observed_capacity_tolerance: float = Field(gt=0)           # relative difference between the capacity of an observed plant and the GEM plant allowed in a match
+    fx_indicator: str                                          # World Bank WDI official exchange rate (LCU per US$, period average)
+    fx_dl_id: str
+    fx_price_year: int                                         # year of the exchange rate and of the price level of the observed costs (latest annual value)
+    usd_cpi_annual_mean: Dict[int, float]                      # US CPI-U annual means (FRED CPIAUCSL) to bring USD of the price year to the base year
+    base_year: int
+    ccee_zip: str                                              # author-supplied NEWAVE deck (CLAST.DAT: unit variable cost, R$/MWh)
+    ccee_deck_year: int                                        # study year of the deck (first column of CLAST.DAT)
+    ccee_deck_month: int = Field(ge=1, le=12)                  # month of the deck (modifications of CLAST.DAT covering it are applied)
+    msedcl_file: str                                           # author-supplied monthly power purchase of MSEDCL (transcribed to CSV)
+
+
+class InvestmentSettings(BaseModel):
+    """Transition-investment scenarios (Command 13c; D-54)."""
+
+    model_config = ConfigDict(extra="forbid")
+    horizon_years: int = Field(gt=0)                           # years of continuous spending (declared assumption, D-54c)
+    budget_step_pct_gdp: float = Field(gt=0)                   # D-54d: continuous grid of the annual budget, share of the GDP
+    budget_max_pct_gdp: float = Field(gt=0)
+    bin_usd_per_mwh_yr: float = Field(gt=0)                    # bins of the investment per annual MWh (CAPEX + connection + firming converted to investment)
+    bin_max_usd_per_mwh_yr: float = Field(gt=0)
+    min_energy_twh: float = Field(gt=0)                        # stock below this energy in a bin is ignored (numerical)
+    operating_lag_years: float = Field(ge=0)                   # purchases of a year operate from the next year: cumulative avoided CO2 = annual x (horizon - 1) / 2
+    facts_top_regions: int = Field(gt=0)                       # regions listed in the facts for the text
+    admin1_dir: str                                            # GADM level-1 boundaries under the raw root (<country name>/gadm41_<ISO>_1.shp)
+
+
+class FiguresSettings(BaseModel):
+    """Figure style of the manuscript (Command 13c; D-53): one style for all figures."""
+
+    model_config = ConfigDict(extra="forbid")
+    width_mm: Dict[str, float]                                 # Elsevier widths: single, one_and_half, double column
+    dpi: int = Field(gt=0)
+    min_font_pt: float = Field(gt=0)
+    display_pixels: int = Field(gt=0)                          # longest side of a displayed raster (block-averaged)
+    sequential_cmap: str                                       # perceptually uniform and colour-vision friendly
+    diverging_cmap: str
+    colors: Dict[str, str]                                     # categorical colours (Okabe-Ito)
+    carbon_price_cmap_max_usd_t: float = Field(gt=0)           # shared colour scale of the carbon price in the thermal-unit maps
+    scale_bar_km: Dict[str, float]                             # scale bar length by country (round number in the panel)
+    out_dir: str                                               # under the figures directory
 
 
 class Settings(BaseModel):
@@ -329,6 +370,8 @@ class Settings(BaseModel):
     economics: EconomicsSettings
     competitiveness: CompetitivenessSettings
     retirement: RetirementSettings
+    investment: InvestmentSettings
+    figures: FiguresSettings
     gem: GemSettings
     masks: MaskSettings = Field(default_factory=MaskSettings)
     harmonize: HarmonizeSettings = Field(default_factory=HarmonizeSettings)

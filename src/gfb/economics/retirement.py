@@ -181,7 +181,7 @@ def _summ(x: np.ndarray, pcts: List[float]) -> Dict[str, float]:
 # engine
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 
-def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, bench, ret, rho, units, cfs, gdp: Tuple[int, float], obs: np.ndarray | None, log=_say) -> Dict[str, object]:
+def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, bench, ret, rho, units, cfs, gdp: Tuple[int, float], obs: np.ndarray | None, check: np.ndarray | None = None, log=_say) -> Dict[str, object]:
     cp = settings.competitiveness
     rs = settings.retirement
     c = cp.constants
@@ -206,6 +206,8 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
     n_zero = int((~keep).sum())
     if obs is not None:
         obs = obs[keep]
+    if check is not None:
+        check = check[keep]
     units = units[keep].reset_index(drop=True)
     nu = len(units)
     if nu == 0:
@@ -233,6 +235,7 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
     tot_cap = np.zeros(nd_); tot_gen = np.zeros(nd_)
     med = {k: np.zeros(nd_) for k in ("srmc", "gfc", "ef", "comp_bn")}
     served_cnt = np.zeros((nu, nC)); served_n = np.zeros((nd_, nC)); served_gen = np.zeros((nd_, nC))
+    price_hist = np.full((nd_, nu), np.nan)                                                   # break-even carbon price of each unit at the map capture rate (NaN when not served)
     curve = {v: np.full((nd_, nC, len(pgrid)), np.nan) for v in ("nofirm", "firm")}
     curve_gen = {v: np.full((nd_, nC, len(pgrid)), np.nan) for v in ("nofirm", "firm")}
     cost_keys = ("sub_a", "sub_b", "sub_c_ann", "sub_total", "sub_nofirm", "pv", "pv_nofirm", "invest", "co2_mt", "usd_per_t", "usd_per_t_nofirm", "usd_per_t_a", "pct_gdp", "pct_gdp_nofirm", "gen_twh", "cap_gw")
@@ -242,6 +245,9 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
     obs_used = int(np.isfinite(obs_vec).sum())
     matched = np.flatnonzero(np.isfinite(obs_vec))
     mod_hist = np.zeros((nd_, len(matched)))
+    chk_vec = np.full(nu, np.nan) if check is None else check
+    chk_idx = np.flatnonzero(np.isfinite(chk_vec))
+    chk_hist = np.zeros((nd_, len(chk_idx)))
     gdp_usd = gdp[1]
     hours = c.hours_per_year
     t0 = time.time()
@@ -270,6 +276,7 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
             srmc_mod = K.srmc_matrix(pr_u, eff_u, om_u, c)
             srmc = np.where(np.isfinite(obs_vec), obs_vec, srmc_mod)
             mod_hist[i] = srmc_mod[matched]
+            chk_hist[i] = srmc_mod[chk_idx]
             cfi = np.where(is_coal, cfs["coal"][1] + bench["cf_u"][i] * (cfs["coal"][2] - cfs["coal"][1]), cfs["gas"][1] + bench["cf_u"][i] * (cfs["gas"][2] - cfs["gas"][1]))
             gen = cap_mw * cfi * hours / 1e6                                                    # TWh/yr
             fom = np.array([ret[f"fom.{g}"][i] for g in GROUPS])[gidx] * ret["avoid"][i]
@@ -311,6 +318,8 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
                 served_gen[i, ci_] = gen[served].sum()
                 p0 = carbon_price(np.where(served, e_eff, 0.0), gfc, ef_u)
                 p1 = carbon_price(np.where(served, e_eff, 0.0), gfc, ef_u, firm)
+                if ci_ == rates.index(cp.map_capture_rate):
+                    price_hist[i] = np.where(served, p0, np.nan)
                 for v, p in (("nofirm", p0), ("firm", p1)):
                     curve[v][i, ci_] = capacity_by_price(p, served, cap_mw / 1000.0, pgrid)
                     curve_gen[v][i, ci_] = capacity_by_price(p, served, gen, pgrid)
@@ -366,6 +375,15 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
         out["observed_vs_modeled"] = {"n_matched": obs_used, "median_relative_bias": float(np.median(rel)), "p25": float(np.percentile(rel, 25)), "p75": float(np.percentile(rel, 75)),
                                       "median_abs_relative_error": float(np.median(np.abs(rel))), "share_observed_inside_p5_p95_of_model": float(np.mean((obs_vec[matched] >= np.percentile(mod_hist, 5, axis=0)) &
                                                                                                                                                       (obs_vec[matched] <= np.percentile(mod_hist, 95, axis=0))))}
+    if len(chk_idx):
+        ratio = np.median(chk_hist, axis=0) / chk_vec[chk_idx]
+        out["validation_upper_bound"] = {"n_matched_units": int(len(chk_idx)), "median_ratio_srmc_to_bound": float(np.median(ratio)), "p25": float(np.percentile(ratio, 25)), "p75": float(np.percentile(ratio, 75)),
+                                         "share_units_srmc_below_bound": float(np.mean(ratio <= 1.0)), "share_draws_units_below_bound": float(np.mean(chk_hist <= chk_vec[chk_idx][None, :]))}
+    with np.errstate(all="ignore"):
+        pm = np.nanmedian(price_hist, axis=0)
+        pq = np.nanpercentile(price_hist, [pcts[0], pcts[-1]], axis=0)
+    out["unit_carbon_price"] = {"capture_rate": cp.map_capture_rate, "radius_km": r_cost, "p50_usd_t": pm.tolist(), "p05_usd_t": pq[0].tolist(), "p95_usd_t": pq[1].tolist(),
+                                "served_share": np.mean(np.isfinite(price_hist), axis=0).tolist()}
     out["unit_probability"] = {"radii_km": radii, "capture_rates": rates, "lat": u_lat.tolist(), "lon": u_lon.tolist(), "capacity_mw": cap_mw.tolist(), "fuel": fuel.tolist(),
                                "probability_gfc": (A["gfc"]["cnt"] / nd_).tolist(), "probability_srmc": (A["srmc"]["cnt"] / nd_).tolist(), "served_probability": (served_cnt / nd_).tolist()}
     out["served"] = {f"{cr:.2f}": {"units_share": _summ(served_n[:, ci_] / nu, pcts), "generation_share": _summ(served_gen[:, ci_] / tot_gen, pcts)} for ci_, cr in enumerate(rates)}
@@ -401,8 +419,8 @@ def country_tech(settings, params, ep, iso: str, tech: str, rng: RunRng, gdp, lo
     bench = K.draw_benchmarks(rng.stream(iso, tech, f"competitiveness_{dist}"), dist, K.benchmark_ranges(ep, iso), n)
     ret = draw_retirement(rng.stream(iso, tech, f"retirement_{dist}"), dist, retirement_ranges(ep, iso, tech), n)
     units = K.fossil_units(settings, iso)
-    obs, status = observed_srmc(settings, iso, units)
-    res = screen(settings, params, ep, iso, tech, tab, ranges, d11, ec, bench, ret, d11["rho"], units, K.fleet_cf(settings, iso), gdp[iso], obs, log)
+    obs, check, status = observed_srmc(settings, iso, units)
+    res = screen(settings, params, ep, iso, tech, tab, ranges, d11, ec, bench, ret, d11["rho"], units, K.fleet_cf(settings, iso), gdp[iso], obs, check, log)
     res["observed"] = status
     res["benchmark_ranges_retirement"] = {k: list(v) for k, v in retirement_ranges(ep, iso, tech).items()}
     return res

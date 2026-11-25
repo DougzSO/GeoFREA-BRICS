@@ -23,7 +23,7 @@ raw/
 raw_new/
 interim/
 outputs/
-figures/
+/figures/
 cache/
 *.tif
 *.tiff

@@ -6,10 +6,9 @@ import json
 import sys
 from pathlib import Path
 
-import numpy as np
-
 from gfb.core.config import load_settings
 from gfb.economics.anchors import anchor_budgets
+from gfb.economics.budget_grid import grid_index_for_pct
 from gfb.economics.propose import ISO
 
 
@@ -57,13 +56,15 @@ def main(argv=None) -> int:
         L.append(f"| {iso} | {anchors[iso]['gdp_usd_bn']:,.0f} | {cell('i')} | {cell('ii')} | {cell('iii')} |")
     L += [f"\n## Results at the end of the horizon of {h} years (P5 / P50 / P95; radius {s.competitiveness.map_radius_km:g} km)\n",
           "Annual budget on the grid of 0-2% of the GDP (selected points) and at the anchors. Capacity in GW; energy TWh/yr; displaced share of the fossil generation; MtCO2/yr and cumulative over the horizon; mean LCOE of the energy bought (USD/MWh). "
-          "`Exhausted` is the share of the draws in which the stock within the radius runs out before the budget is spent.\n",
-          "| Country | Budget | USD bn/yr | Solar GW | Wind GW | Energy TWh/yr | Fossil generation displaced (%) | MtCO2/yr | MtCO2 cumulative | Mean LCOE | Exhausted |", "|---|---|---|---|---|---|---|---|---|---|---|"]
+          "`Saturated` is the share of draws in which the renewable-stock purchase pass reaches its available-stock limit before the requested budget is fully allocated; it is a diagnostic, not a storage or adequacy metric.\n",
+          "| Country | Budget | USD bn/yr | Solar GW | Wind GW | Energy TWh/yr | Fossil generation displaced (%) | MtCO2/yr | MtCO2 cumulative | Mean LCOE | Saturated |", "|---|---|---|---|---|---|---|---|---|---|---|"]
     for iso in ISO:
         d = inv[iso]
         gp = d["budgets"]["grid_pct_gdp"]
         for pct in (0.25, 0.5, 1.0, 2.0):
-            j = int(np.argmin(np.abs(np.array(gp) - pct)))
+            j = grid_index_for_pct(
+                gp, pct, source=f"outputs/qc/investment_{iso}.json: budgets.grid_pct_gdp"
+            )
             b = d["by_budget"]["grid"]
             L.append(f"| {iso} | {gp[j]:.2f}% of GDP | {d['budgets']['grid_usd_bn_yr'][j]:,.1f} | {_q(b['gw_solar_pv'], j, 0)} | {_q(b['gw_wind_onshore'], j, 0)} | {_q(b['ene'], j, 0)} | {_q(b['disp_share'], j, 0, 100)} | "
                      f"{_q(b['co2_mt_yr'], j, 0)} | {_q(b['co2_cum_mt'], j, 0)} | {_q(b['lcoe'], j, 0)} | {100 * b['saturated_share'][j]:.0f}% |")
@@ -76,11 +77,14 @@ def main(argv=None) -> int:
     L += ["\n## Facts for the text (central parameters; `outputs/narrative_facts_<ISO>.json`)\n",
           "| Country | Anchor | Solar GW / wind GW | Main regions (solar; wind) | Fossil displaced (%) | MtCO2/yr | Fuel displaced (coal / gas, %) | Thermal regions displaced |", "|---|---|---|---|---|---|---|---|"]
     for iso in ISO:
-        for k, f in facts[iso]["anchors"].items():
+        fact_rows = [(k, f) for k, f in facts[iso]["anchors"].items()]
+        if facts[iso].get("reference_scenario") is not None:
+            fact_rows.append(("D-55", facts[iso]["reference_scenario"]))
+        for k, f in fact_rows:
             ts, tw = f["tech"]["solar_pv"], f["tech"]["wind_onshore"]
             fs = f["fuel_displaced_share"]
             fs_txt = "n/a" if fs["coal"] is None else f"{100 * fs['coal']:.0f} / {100 * fs['gas']:.0f}"
-            L.append(f"| {iso} | ({k}) | {ts['gw']:,.0f} / {tw['gw']:,.0f} | {', '.join(ts['main_regions'][:3])}; {', '.join(tw['main_regions'][:3])} | {100 * f['share_of_fossil_generation_displaced']:.0f} | "
+            L.append(f"| {iso} | {k} | {ts['gw']:,.0f} / {tw['gw']:,.0f} | {', '.join(ts['main_regions'][:3])}; {', '.join(tw['main_regions'][:3])} | {100 * f['share_of_fossil_generation_displaced']:.0f} | "
                      f"{f['co2_avoided_mt_yr']:,.0f} | {fs_txt} | {', '.join(list(f['thermal_regions_displaced_twh_yr'])[:3])} |")
     L += ["\nFigures: `docs/FIGURE_PLAN.md`; `figures/c13c`. Statistics: `outputs/qc/investment_<ISO>.json`, `outputs/qc/investment_rng_manifest.json`.\n"]
     (root / "docs" / "RESULTS_C13c.md").write_text("\n".join(L), encoding="utf-8")

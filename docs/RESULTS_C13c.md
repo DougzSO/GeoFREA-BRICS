@@ -21,9 +21,9 @@ BRA: the observed CVU replaces the modelled SRMC of the matched units (Commands 
 
 ## Results at the end of the horizon of 10 years (P5 / P50 / P95; radius 100 km)
 
-Annual budget on the grid of 0-2% of the GDP (selected points) and at the anchors. Capacity in GW; energy TWh/yr; displaced share of the fossil generation; MtCO2/yr and cumulative over the horizon; mean LCOE of the energy bought (USD/MWh). `Exhausted` is the share of the draws in which the stock within the radius runs out before the budget is spent.
+Annual budget on the grid of 0-2% of the GDP (selected points) and at the anchors. Capacity in GW; energy TWh/yr; displaced share of the fossil generation; MtCO2/yr and cumulative over the horizon; mean LCOE of the energy bought (USD/MWh). `Saturated` is the share of draws in which the renewable-stock purchase pass reaches its available-stock limit before the requested budget is fully allocated; it is a diagnostic, not a storage or adequacy metric.
 
-| Country | Budget | USD bn/yr | Solar GW | Wind GW | Energy TWh/yr | Fossil generation displaced (%) | MtCO2/yr | MtCO2 cumulative | Mean LCOE | Exhausted |
+| Country | Budget | USD bn/yr | Solar GW | Wind GW | Energy TWh/yr | Fossil generation displaced (%) | MtCO2/yr | MtCO2 cumulative | Mean LCOE | Saturated |
 |---|---|---|---|---|---|---|---|---|---|---|
 | BRA | 0.25% of GDP | 5.7 | 6 / 7 / 21 | 7 / 12 / 15 | 50 / 58 / 65 | 98 / 100 / 100 | 25 / 30 / 33 | 111 / 133 / 150 | 39 / 46 / 57 | 93% |
 | BRA | 0.50% of GDP | 11.4 | 6 / 7 / 21 | 7 / 12 / 15 | 50 / 58 / 65 | 100 / 100 / 100 | 25 / 30 / 33 | 111 / 133 / 150 | 39 / 46 / 57 | 100% |
@@ -62,17 +62,22 @@ Annual budget on the grid of 0-2% of the GDP (selected points) and at the anchor
 
 | Country | Anchor | Solar GW / wind GW | Main regions (solar; wind) | Fossil displaced (%) | MtCO2/yr | Fuel displaced (coal / gas, %) | Thermal regions displaced |
 |---|---|---|---|---|---|---|---|
-| BRA | (i) | 8 / 12 | Maranhão, Amazonas, Mato Grosso; Rio de Janeiro, Ceará, Rio Grande do Sul | 100 | 29 | 23 / 77 | Rio de Janeiro, Maranhão, Ceará |
-| BRA | (ii) | 8 / 12 | Maranhão, Amazonas, Mato Grosso; Rio de Janeiro, Ceará, Rio Grande do Sul | 100 | 29 | 23 / 77 | Rio de Janeiro, Maranhão, Ceará |
-| BRA | (iii) | 8 / 12 | Maranhão, Amazonas, Mato Grosso; Rio de Janeiro, Ceará, Rio Grande do Sul | 100 | 29 | 23 / 77 | Rio de Janeiro, Maranhão, Ceará |
-| RUS | (ii) | 0 / 98 | ; Kemerovo, Khanty-Mansiy, Krasnoyarsk | 61 | 279 | 41 / 59 | Krasnoyarsk, Khanty-Mansiy, Sverdlovsk |
-| RUS | (iii) | 6 / 162 | Irkutsk, Primor'ye, Khabarovsk; Moskva, Khanty-Mansiy, Sverdlovsk | 100 | 394 | 27 / 73 | Khanty-Mansiy, Sverdlovsk, Moscow City |
-| IND | (i) | 123 / 59 | Chhattisgarh, Maharashtra, Rajasthan; Gujarat, Tamil Nadu, Maharashtra | 25 | 360 | 100 / 0 | Maharashtra, Gujarat, Chhattisgarh |
-| IND | (ii) | 152 / 59 | Chhattisgarh, Maharashtra, Rajasthan; Gujarat, Tamil Nadu, Maharashtra | 28 | 404 | 100 / 0 | Maharashtra, Gujarat, Chhattisgarh |
-| IND | (iii) | 830 / 66 | Chhattisgarh, Uttar Pradesh, Madhya Pradesh; Gujarat, Maharashtra, Tamil Nadu | 98 | 1,360 | 97 / 3 | Uttar Pradesh, Chhattisgarh, Maharashtra |
-| CHN | (i) | 2,279 / 843 | Anhui, Hubei, Henan; Nei Mongol, Shandong, Xinjiang Uygur | 89 | 4,869 | 97 / 3 | Nei Mongol, Shandong, Jiangsu |
-| CHN | (iii) | 1,395 / 831 | Shandong, Shanxi, Henan; Nei Mongol, Shandong, Xinjiang Uygur | 73 | 4,115 | 100 / 0 | Nei Mongol, Shandong, Xinjiang Uygur |
-| ZAF | (ii) | 19 / 26 | Mpumalanga, Free State, Gauteng; Mpumalanga, Free State, Gauteng | 60 | 110 | 100 / 0 | Mpumalanga, Free State, Limpopo |
-| ZAF | (iii) | 61 / 26 | Mpumalanga, Limpopo, Gauteng; Mpumalanga, Free State, Gauteng | 100 | 180 | 100 / 0 | Mpumalanga, Limpopo, Free State |
+| BRA | i | 8 / 12 | Maranhão, Amazonas, Mato Grosso; Rio de Janeiro, Ceará, Rio Grande do Sul | 100 | 29 | 23 / 77 | Rio de Janeiro, Maranhão, Ceará |
+| BRA | ii | 8 / 12 | Maranhão, Amazonas, Mato Grosso; Rio de Janeiro, Ceará, Rio Grande do Sul | 100 | 29 | 23 / 77 | Rio de Janeiro, Maranhão, Ceará |
+| BRA | iii | 8 / 12 | Maranhão, Amazonas, Mato Grosso; Rio de Janeiro, Ceará, Rio Grande do Sul | 100 | 29 | 23 / 77 | Rio de Janeiro, Maranhão, Ceará |
+| BRA | D-55 | 8 / 12 | Maranhão, Amazonas, Mato Grosso; Rio de Janeiro, Ceará, Rio Grande do Sul | 100 | 29 | 23 / 77 | Rio de Janeiro, Maranhão, Ceará |
+| RUS | ii | 0 / 98 | ; Kemerovo, Khanty-Mansiy, Krasnoyarsk | 61 | 279 | 41 / 59 | Krasnoyarsk, Khanty-Mansiy, Sverdlovsk |
+| RUS | iii | 6 / 162 | Irkutsk, Primor'ye, Khabarovsk; Moskva, Khanty-Mansiy, Sverdlovsk | 100 | 394 | 27 / 73 | Khanty-Mansiy, Sverdlovsk, Moscow City |
+| RUS | D-55 | 0 / 94 | ; Kemerovo, Khanty-Mansiy, Krasnoyarsk | 59 | 272 | 42 / 58 | Krasnoyarsk, Khanty-Mansiy, Sverdlovsk |
+| IND | i | 123 / 59 | Chhattisgarh, Maharashtra, Rajasthan; Gujarat, Tamil Nadu, Maharashtra | 25 | 360 | 100 / 0 | Maharashtra, Gujarat, Chhattisgarh |
+| IND | ii | 152 / 59 | Chhattisgarh, Maharashtra, Rajasthan; Gujarat, Tamil Nadu, Maharashtra | 28 | 404 | 100 / 0 | Maharashtra, Gujarat, Chhattisgarh |
+| IND | iii | 830 / 66 | Chhattisgarh, Uttar Pradesh, Madhya Pradesh; Gujarat, Maharashtra, Tamil Nadu | 98 | 1,360 | 97 / 3 | Uttar Pradesh, Chhattisgarh, Maharashtra |
+| IND | D-55 | 164 / 59 | Chhattisgarh, Maharashtra, Telangana; Gujarat, Tamil Nadu, Maharashtra | 29 | 423 | 100 / 0 | Maharashtra, Gujarat, Chhattisgarh |
+| CHN | i | 2,279 / 843 | Anhui, Hubei, Henan; Nei Mongol, Shandong, Xinjiang Uygur | 89 | 4,869 | 97 / 3 | Nei Mongol, Shandong, Jiangsu |
+| CHN | iii | 1,395 / 831 | Shandong, Shanxi, Henan; Nei Mongol, Shandong, Xinjiang Uygur | 73 | 4,115 | 100 / 0 | Nei Mongol, Shandong, Xinjiang Uygur |
+| CHN | D-55 | 0 / 795 | ; Nei Mongol, Shandong, Xinjiang Uygur | 44 | 2,483 | 100 / 0 | Nei Mongol, Shandong, Xinjiang Uygur |
+| ZAF | ii | 19 / 26 | Mpumalanga, Free State, Gauteng; Mpumalanga, Free State, Gauteng | 60 | 110 | 100 / 0 | Mpumalanga, Free State, Limpopo |
+| ZAF | iii | 61 / 26 | Mpumalanga, Limpopo, Gauteng; Mpumalanga, Free State, Gauteng | 100 | 180 | 100 / 0 | Mpumalanga, Limpopo, Free State |
+| ZAF | D-55 | 0 / 17 | ; Mpumalanga, Free State, KwaZulu-Natal | 29 | 53 | 100 / 0 | Mpumalanga, Free State, Limpopo |
 
 Figures: `docs/FIGURE_PLAN.md`; `figures/c13c`. Statistics: `outputs/qc/investment_<ISO>.json`, `outputs/qc/investment_rng_manifest.json`.

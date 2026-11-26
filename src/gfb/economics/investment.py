@@ -31,7 +31,7 @@ from typing import Dict, List, Tuple
 import numpy as np
 
 from gfb.core.config import load_parameters, load_settings
-from gfb.core.rng import RunRng
+from gfb.core.rng import RunRng, merge_rng_manifests
 from gfb.criteria.run import TECHS
 from gfb.economics import competitiveness as K
 from gfb.economics import joint as J
@@ -74,6 +74,8 @@ def lazy_greedy(He: Dict[str, np.ndarray], Hi: Dict[str, np.ndarray], Hl: Dict[s
     energy x LCOE and capacity (GW); consumed in place. Returns the events (cumulative investment and quantities) and, when ``record_cells``, the cell-level purchases."""
     techs = list(He)
     rem = gen.astype(float).copy()
+    S = sum(He[x] for x in techs)                       # energy of the stock of both technologies by cell and bin (kept in step with ``He`` below)
+    kstart = np.zeros(len(gen), dtype=np.int64)         # the first non-empty bin of the cells of a unit only rises (the stock only falls)
     heap = [(0.0, int(u)) for u in range(len(gen)) if gen[u] > 0 and ef[u] > 0]
     heapq.heapify(heap)
     ev = {"inv": [], "e": {t: [] for t in techs}, "gw": {t: [] for t in techs}, "lc": [], "disp": [], "co2": [], "unit": []}
@@ -86,11 +88,14 @@ def lazy_greedy(He: Dict[str, np.ndarray], Hi: Dict[str, np.ndarray], Hl: Dict[s
         cells = nbr[u]
         if cells.size == 0:
             continue
-        t = sum(He[x][cells].sum(axis=0) for x in techs)
+        k0 = int(kstart[u])
+        t = S[cells, k0:].sum(axis=0)
         nz = np.flatnonzero(t > eps)
         if nz.size == 0:
             continue
-        k = int(nz[0])
+        k = k0 + int(nz[0])
+        t = np.concatenate([np.zeros(k0), t])
+        kstart[u] = k
         cost = (k + 0.5) * bin_usd / ef[u]
         if cost > cst * (1.0 + 1e-12) + 1e-12:
             heapq.heappush(heap, (cost, u))
@@ -104,6 +109,7 @@ def lazy_greedy(He: Dict[str, np.ndarray], Hi: Dict[str, np.ndarray], Hl: Dict[s
         for x in techs:
             for H in (He[x], Hi[x], Hl[x], Hg[x]):
                 H[cells, k] *= (1.0 - g)
+        S[cells, k] *= (1.0 - g)
         inv = float(sum(v.sum() for v in i_c.values()))
         cum += inv
         ev["inv"].append(cum)
@@ -327,9 +333,14 @@ def central_facts(settings, params, ep, iso, name, rng, st, cells, allc, clat, c
     ureg_idx, _ = admin1_of(settings, iso, name, units["latitude"].to_numpy(float), units["longitude"].to_numpy(float))
     cum_inv = p["inv"]
     facts: Dict[str, object] = {"parameters": "central values of every parameter (one pass); the Monte Carlo statistics of the totals are in outputs/qc/investment_<ISO>.json",
-                                "cumulative_years_operating_factor": cumf, "anchors": {}}
+                                "cumulative_years_operating_factor": cumf, "anchors": {}, "reference_scenario": None}
+    # D-55 is already present in the annual budget grid; this adds its central
+    # spatial realization without creating another displacement scenario.
+    fact_cases = list(anc.items()) + [("d55", {"value": 0.01 * gdp_usd / 1e9,
+                                                  "scope": "Common reference: 1% of GDP per year for ten years",
+                                                  "reference_budget_pct_gdp": 1.0})]
     fuel = units["fuel_group"].to_numpy()
-    for k, v in anc.items():
+    for k, v in fact_cases:
         kk = v["value"] * 1e9 * h
         m = int(np.searchsorted(cum_inv, kk, side="right")) - 1                     # full events 0..m-1 (cum_inv[0] = 0)
         m = max(0, min(m, len(p["cells"])))
@@ -384,12 +395,18 @@ def central_facts(settings, params, ep, iso, name, rng, st, cells, allc, clat, c
         tu = np.flatnonzero(disp_by_unit > 0)
         displaced_units = {"lat": units["latitude"].to_numpy(float)[tu].tolist(), "lon": units["longitude"].to_numpy(float)[tu].tolist(), "capacity_mw": units["capacity_mw"].to_numpy(float)[tu].tolist(),
                            "displaced_share": (disp_by_unit[tu] / gen[tu]).tolist(), "fuel": fuel[tu].tolist()}
-        facts["anchors"][k] = {"sites": sites, "displaced_units": displaced_units, "budget_usd_bn_yr": v["value"], "pct_gdp": v["value"] * 1e9 / gdp_usd * 100.0, "scope": v.get("scope"), "tech": per_tech,
-                               "displaced_fossil_generation_twh_yr": coal + gas, "share_of_fossil_generation_displaced": (coal + gas) / tot_gen, "fuel_displaced_twh_yr": {"coal": coal, "gas": gas},
-                               "fuel_displaced_share": {"coal": coal / (coal + gas) if coal + gas > 0 else None, "gas": gas / (coal + gas) if coal + gas > 0 else None},
-                               "co2_avoided_mt_yr": co2_total, "co2_avoided_cumulative_mt": co2_total * cumf,
-                               "thermal_regions_displaced_twh_yr": dict(sorted(thermal_reg.items(), key=lambda kv: -kv[1])[: inv_s.facts_top_regions]),
-                               "saturated": bool(kk > cum_inv[-1])}
+        record = {"sites": sites, "displaced_units": displaced_units, "budget_usd_bn_yr": v["value"], "pct_gdp": v.get("reference_budget_pct_gdp", v["value"] * 1e9 / gdp_usd * 100.0), "scope": v.get("scope"), "tech": per_tech,
+                  "displaced_fossil_generation_twh_yr": coal + gas, "share_of_fossil_generation_displaced": (coal + gas) / tot_gen, "fuel_displaced_twh_yr": {"coal": coal, "gas": gas},
+                  "fuel_displaced_share": {"coal": coal / (coal + gas) if coal + gas > 0 else None, "gas": gas / (coal + gas) if coal + gas > 0 else None},
+                  "co2_avoided_mt_yr": co2_total, "co2_avoided_cumulative_mt": co2_total * cumf,
+                  "thermal_regions_displaced_twh_yr": dict(sorted(thermal_reg.items(), key=lambda kv: -kv[1])[: inv_s.facts_top_regions]),
+                  "saturated": bool(kk > cum_inv[-1])}
+        if k == "d55":
+            record["scenario"] = "D-55 common reference budget"
+            record["reference_budget_pct_gdp"] = 1.0
+            facts["reference_scenario"] = record
+        else:
+            facts["anchors"][k] = record
     return facts
 
 
@@ -415,13 +432,11 @@ def main(argv=None) -> int:
         if facts is not None:
             (narr / f"narrative_facts_{iso}.json").write_text(json.dumps({"country": iso, **facts}, indent=1, default=float), encoding="utf-8")
     mp = qc / "investment_rng_manifest.json"
-    man = rng.manifest()
-    if mp.is_file():
-        old = json.loads(mp.read_text(encoding="utf-8"))
-        keep = {(x["country"], x["tech"], x["analysis"]): x for x in old.get("streams", [])}
-        keep.update({(x["country"], x["tech"], x["analysis"]): x for x in man["streams"]})
-        man["streams"] = [keep[k] for k in sorted(keep)]
-    mp.write_text(json.dumps(man, indent=1), encoding="utf-8")
+    previous = json.loads(mp.read_text(encoding="utf-8")) if mp.is_file() else None
+    man = merge_rng_manifests(previous, rng.manifest())
+    tmp = mp.with_name(mp.name + ".tmp")
+    tmp.write_text(json.dumps(man, indent=1), encoding="utf-8")
+    tmp.replace(mp)
     _say("DONE")
     return 0
 

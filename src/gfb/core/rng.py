@@ -49,3 +49,29 @@ class RunRng:
             "bit_generator": "PCG64",
             "streams": streams,
         }
+
+
+
+def merge_rng_manifests(previous: dict | None, current: dict) -> dict:
+    """Merge partial-run RNG manifests without dropping untouched streams.
+
+    The root seed and generator environment must match. A named stream cannot
+    silently change its spawn key across partial runs.
+    """
+    if previous is None:
+        return current
+    for field in ("root_seed", "numpy_version", "bit_generator"):
+        old_value, new_value = previous.get(field), current.get(field)
+        if old_value is not None and new_value is not None and old_value != new_value:
+            raise ValueError(f"Cannot merge RNG manifests with different {field}: {old_value!r} != {new_value!r}")
+    streams = {}
+    for manifest in (previous, current):
+        for item in manifest.get("streams", []):
+            key = (item["country"], item["tech"], item["analysis"])
+            old = streams.get(key)
+            if old is not None and old.get("spawn_key") != item.get("spawn_key"):
+                raise ValueError(f"Conflicting RNG spawn key for stream {key}")
+            streams[key] = item
+    merged = {**previous, **current}
+    merged["streams"] = [streams[k] for k in sorted(streams)]
+    return merged

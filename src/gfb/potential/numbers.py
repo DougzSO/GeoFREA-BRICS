@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import Dict
 
 from gfb.core.config import load_settings
+from gfb.economics.budget_grid import grid_index_for_pct
 
 ISO = ("BRA", "RUS", "IND", "CHN", "ZAF")
 TECHS = ("solar_pv", "wind_onshore")
@@ -172,6 +173,28 @@ def build(root: Path, settings) -> Dict[str, object]:
                             for q in ("p05", "p50", "p95"):
                                 if q in d[key] and math.isfinite(d[key][q]):
                                     add(f"{k}.replacement_cost.order_{o}.capture_{cr}.share_{sh}.{key}.{q}", d[key][q], unit, f"{f}.replacement_cost.{o}.{cr}.{sh}.{key}.{q}", "C13b")
+    for iso in ISO:
+        ip = qc / f"investment_{iso}.json"
+        if not ip.is_file():
+            continue
+        ij = json.loads(ip.read_text(encoding="utf-8"))
+        f = f"outputs/qc/investment_{iso}.json"
+        units = {"gw_solar_pv": "GW", "gw_wind_onshore": "GW", "gw_total": "GW", "ene": "TWh/yr", "disp_share": "fraction", "co2_mt_yr": "MtCO2/yr", "co2_cum_mt": "MtCO2", "lcoe": "USD/MWh", "invested_bn": "USD bn"}
+        gp = ij["budgets"]["grid_pct_gdp"]
+        for pct in (0.25, 0.5, 1.0, 1.5, 2.0):
+            j = grid_index_for_pct(
+                gp, pct, source=f"{f}: budgets.grid_pct_gdp"
+            )
+            for key, unit in units.items():
+                for q in ("p05", "p50", "p95"):
+                    add(f"{iso}.investment.grid_{pct:g}pct_gdp.{key}.{q}", ij["by_budget"]["grid"][key][q][j], unit, f"{f}: by_budget.grid.{key}.{q}[{j}]", "C13c")
+            add(f"{iso}.investment.grid_{pct:g}pct_gdp.usd_bn_per_year", ij["budgets"]["grid_usd_bn_yr"][j], "USD bn/yr", f"{f}: budgets.grid_usd_bn_yr[{j}]", "C13c")
+            add(f"{iso}.investment.grid_{pct:g}pct_gdp.saturated_share", ij["by_budget"]["grid"]["saturated_share"][j], "fraction", f"{f}: by_budget.grid.saturated_share[{j}]", "C13c")
+        for a_name, a_val in ij["budgets"]["anchors_usd_bn_yr"].items():
+            add(f"{iso}.investment.{a_name}.usd_bn_per_year", a_val, "USD bn/yr", f"{f}: budgets.anchors_usd_bn_yr.{a_name}", "C13c")
+            for key, unit in units.items():
+                for q in ("p05", "p50", "p95"):
+                    add(f"{iso}.investment.{a_name}.{key}.{q}", ij["by_budget"][a_name][key][q][0], unit, f"{f}: by_budget.{a_name}.{key}.{q}[0]", "C13c")
     gem_p = qc / "gem_threshold.json"
     if gem_p.is_file():
         gem = json.loads(gem_p.read_text(encoding="utf-8"))

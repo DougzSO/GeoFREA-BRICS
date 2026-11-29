@@ -15,7 +15,6 @@ import rasterio
 
 from gfb.core.config import load_settings
 from gfb.criteria import run as criteria_run
-from gfb.harmonize import landcover as LC
 
 
 def read(path: Path) -> np.ndarray:

@@ -26,7 +26,6 @@ import pandas as pd
 import rasterio
 from rasterio.windows import Window
 
-from gfb.core import geodesy
 from gfb.core.config import assert_stage_ready, load_parameters, load_settings
 from gfb.core.rng import RunRng, write_rng_manifest
 from gfb.core.schemas import Parameter, Settings
@@ -37,7 +36,6 @@ from gfb.harmonize import grid as G
 from gfb.harmonize import landcover as LC
 from gfb.harmonize import masks as M
 from gfb.harmonize import run as H
-from gfb.io import layers as L
 from gfb.io import registry as R
 
 TECHS = ("solar_pv", "wind_onshore")
@@ -270,7 +268,8 @@ def criteria_pass(ctx: Ctx, params, log=_say) -> Dict[str, object]:
         for r0 in range(0, H_, rows):
             r1 = min(H_, r0 + rows)
             win = Window(0, r0, W_, r1 - r0)
-            rd = lambda n, b=None: (srcs[n].read(b, window=win) if b else srcs[n].read(window=win))
+            def rd(n, b=None):
+                return srcs[n].read(b, window=win) if b else srcs[n].read(window=win)
             inside = rd("mask", 1).astype(bool)
             flags = rd("flags", 1)
             area = np.broadcast_to(ctx.row_area[r0:r1, None], inside.shape)

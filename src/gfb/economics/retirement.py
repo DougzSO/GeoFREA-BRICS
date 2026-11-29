@@ -232,9 +232,12 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
     nR, nC = len(radii), len(rates)
     bms = ("srmc", "gfc")
     A = {b: {"cap": np.zeros((nd_, nR, nC)), "gen": np.zeros((nd_, nR, nC)), "n": np.zeros((nd_, nR, nC)), "cnt": np.zeros((nu, nR, nC), dtype=np.int32)} for b in bms}
-    tot_cap = np.zeros(nd_); tot_gen = np.zeros(nd_)
+    tot_cap = np.zeros(nd_)
+    tot_gen = np.zeros(nd_)
     med = {k: np.zeros(nd_) for k in ("srmc", "gfc", "ef", "comp_bn")}
-    served_cnt = np.zeros((nu, nC)); served_n = np.zeros((nd_, nC)); served_gen = np.zeros((nd_, nC))
+    served_cnt = np.zeros((nu, nC))
+    served_n = np.zeros((nd_, nC))
+    served_gen = np.zeros((nd_, nC))
     price_hist = np.full((nd_, nu), np.nan)                                                   # break-even carbon price of each unit at the map capture rate (NaN when not served)
     curve = {v: np.full((nd_, nC, len(pgrid)), np.nan) for v in ("nofirm", "firm")}
     curve_gen = {v: np.full((nd_, nC, len(pgrid)), np.nan) for v in ("nofirm", "firm")}

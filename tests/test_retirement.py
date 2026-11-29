@@ -1,6 +1,5 @@
 """Command 13b: going-forward cost, carbon price, replacement cost, cheapest-first allocation, observed-cost matching."""
 
-import re
 from pathlib import Path
 
 import numpy as np

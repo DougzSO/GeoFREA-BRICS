@@ -44,7 +44,8 @@ def test_protected_share_scenarios_and_available_fraction():
 
 def test_normalization_uses_area_weighted_p5_p95():
     raw = np.arange(100, dtype=np.float32).reshape(10, 10)
-    w = np.ones((10, 10)); w[0, :] = 1000.0           # the first row (values 0..9) carries almost all the area
+    w = np.ones((10, 10))
+    w[0, :] = 1000.0           # the first row (values 0..9) carries almost all the area
     dom = np.ones((10, 10), dtype=bool)
     out, (lo, hi) = C.normalize_p5_p95(raw, w, dom)
     assert hi < 20 and lo < 10 and out.max() == 1.0 and out.min() == 0.0

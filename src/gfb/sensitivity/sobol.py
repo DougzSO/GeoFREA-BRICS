@@ -29,7 +29,7 @@ import sys
 import time
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Callable, Dict, List, Sequence
+from typing import Callable, Dict, Sequence
 
 import numpy as np
 from SALib.analyze import sobol as SA
@@ -308,7 +308,6 @@ def decomposition_part(model: M.CountryModel, st, rng: RunRng, iso: str, tech: s
 def independence_part(s, rng: RunRng) -> Dict[str, object]:
     from scipy.stats import spearmanr
 
-    from gfb.potential import mc as MC
 
     st = s.sensitivity
     isos = [c.iso3 for c in s.countries]

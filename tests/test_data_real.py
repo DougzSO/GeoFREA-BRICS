@@ -6,9 +6,7 @@ from ``GFB_GEM_WORKBOOK`` when set (before Command 6 copies it into ``raw_new``)
 
 from __future__ import annotations
 
-import os
 import time
-from pathlib import Path
 
 import pytest
 from conftest import REPO

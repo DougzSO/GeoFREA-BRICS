@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import csv
 from pathlib import Path
-from typing import Dict, Iterable, Sequence
+from typing import Iterable, Sequence
 
 import matplotlib
 

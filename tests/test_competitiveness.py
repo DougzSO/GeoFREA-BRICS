@@ -36,7 +36,10 @@ def test_threshold_mask_matches_cumulative_evaluate():
     tab = _tab()
     cum = T.cumulative(tab)
     n = 5
-    u = np.ones((n, 3)); p = np.ones(n, dtype=int); w = np.full(n, 0.5); s = np.full(n, 2.5)
+    u = np.ones((n, 3))
+    p = np.ones(n, dtype=int)
+    w = np.full(n, 0.5)
+    s = np.full(n, 2.5)
     theta = np.array([0.0, 0.13, 0.25, 0.5, 0.79])
     ev = T.evaluate(tab, cum, u, p, w, s, theta)
     a = K.area_by_bin(tab, u, p, w, s) * K.threshold_mask(theta, 0.1, 8)
@@ -73,7 +76,10 @@ def test_neighbours_by_geodesic_distance():
 
 def test_srmc_and_coal_price_conversion():
     class C:
-        kj_per_mmbtu = 1055056.0; kj_per_kwh = 3600.0; kcal_it_to_kj = 4.1868; coal_reference_kcal_per_kg = 6000.0
+        kj_per_mmbtu = 1055056.0
+        kj_per_kwh = 3600.0
+        kcal_it_to_kj = 4.1868
+        coal_reference_kcal_per_kg = 6000.0
     assert K.srmc_matrix(np.array([10.0]), np.array([0.5]), np.array([2.0]), C)[0] == pytest.approx(70.2428, rel=1e-5)
     assert K.coal_price_per_mmbtu(np.array([100.0]), C)[0] == pytest.approx(100.0 / 23.81, rel=1e-3)
 

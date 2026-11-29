@@ -25,7 +25,6 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 
 import numpy as np
-import yaml
 
 from gfb.core.config import load_parameters, load_settings
 from gfb.core.rng import RunRng, write_rng_manifest
@@ -33,7 +32,7 @@ from gfb.criteria.run import TECHS, Ctx
 from gfb.economics import joint as J
 from gfb.economics import lcoe as E
 from gfb.economics.activate import norm_tech
-from gfb.economics.propose import FUELS, ISO
+from gfb.economics.propose import FUELS
 from gfb.io.layers import load_gem
 from gfb.potential import mc as MC
 from gfb.potential import tables as T
@@ -156,7 +155,11 @@ def draw_factors(tab, d: Dict[str, np.ndarray], sl: slice, step: float, a_cen: n
 
 def level_a(stock: Stock, f_fn, ec_draws, bench, rho, n: int, rates: List[float], chunk: int, hours: float) -> Dict[str, np.ndarray]:
     """Capacity (GW) and energy (TWh/yr) with LCOE <= capture rate x B, B = the cheaper of the new-build coal and gas LCOE; also the technical totals."""
-    gw = np.zeros((len(rates), n)); twh = np.zeros((len(rates), n)); tgw = np.zeros(n); ttwh = np.zeros(n); lost = np.zeros(n)
+    gw = np.zeros((len(rates), n))
+    twh = np.zeros((len(rates), n))
+    tgw = np.zeros(n)
+    ttwh = np.zeros(n)
+    lost = np.zeros(n)
     B = np.minimum(bench["lcoe_coal"], bench["lcoe_gas"])
     for a in range(0, n, chunk):
         sl = slice(a, min(n, a + chunk))
@@ -277,9 +280,12 @@ def screen_units(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec
     om = {"coal": bench["om_coal"][:nd_], "gas": bench["om_gas"][:nd_]}
     effs = {f: {k: bench[f"eff_{f}.{k}"][:nd_] for k in CLASSES[f]} for f in FUELS}
     cnt = np.zeros((nu, len(radii), len(rates)), dtype=np.int32)
-    res_cap = np.zeros((nd_, len(radii), len(rates))); res_gen = np.zeros_like(res_cap); res_n = np.zeros_like(res_cap)
+    res_cap = np.zeros((nd_, len(radii), len(rates)))
+    res_gen = np.zeros_like(res_cap)
+    res_n = np.zeros_like(res_cap)
     srmc_med = np.zeros(nd_)
-    tot_cap = np.zeros(nd_); tot_gen = np.zeros(nd_)
+    tot_cap = np.zeros(nd_)
+    tot_gen = np.zeros(nd_)
     step = float(tab["cf_bin_step"])
     t0 = time.time()
     for a in range(0, nd_, cp.chunk_draws):
@@ -338,19 +344,27 @@ def validate_joint(settings, params, ep, iso: str, tech: str, tab, ranges, d11, 
     ctx = Ctx(settings, iso)
     theta_low = ranges["theta"][0]
     parts = list(J.domain_strips(ctx, params, tech, settings, lambda m: None, theta=theta_low, raw=True))
-    cat = lambda k: np.concatenate([p[k] for p in parts])
+    def cat(k):
+        return np.concatenate([p[k] for p in parts])
     cf, dist, area = cat(3), cat(4), cat(5)
-    lc = np.concatenate([p[6] for p in parts]); fp = np.concatenate([p[7] for p in parts]); fw = np.concatenate([p[8] for p in parts]); fs = np.concatenate([p[9] for p in parts])
+    lc = np.concatenate([p[6] for p in parts])
+    fp = np.concatenate([p[7] for p in parts])
+    fw = np.concatenate([p[8] for p in parts])
+    fs = np.concatenate([p[9] for p in parts])
     del parts
     lim, wk = tab["limits"], tab["water_km"]
     step = float(tab["cf_bin_step"])
     B = np.minimum(bench["lcoe_coal"], bench["lcoe_gas"])
-    full_gw = np.zeros((len(rates), n)); full_med = np.zeros(n); full_tech = np.zeros(n)
+    full_gw = np.zeros((len(rates), n))
+    full_med = np.zeros(n)
+    full_tech = np.zeros(n)
     for i in range(n):
         u = d11["u"][i]
-        L1 = int(np.clip(np.searchsorted(lim, d11["slope"][i], side="right"), 1, len(lim) - 1)); L0 = L1 - 1
+        L1 = int(np.clip(np.searchsorted(lim, d11["slope"][i], side="right"), 1, len(lim) - 1))
+        L0 = L1 - 1
         tl = float(np.clip((d11["slope"][i] - lim[L0]) / (lim[L1] - lim[L0]), 0.0, 1.0))
-        W1 = int(np.clip(np.searchsorted(wk, d11["water"][i], side="right"), 1, len(wk) - 1)); W0 = W1 - 1
+        W1 = int(np.clip(np.searchsorted(wk, d11["water"][i], side="right"), 1, len(wk) - 1))
+        W0 = W1 - 1
         tw = float(np.clip((d11["water"][i] - wk[W0]) / (wk[W1] - wk[W0]), 0.0, 1.0))
         fsl = (1 - tl) * fs[:, L0] + tl * fs[:, L1]
         fwi = (1 - tw) * fw[:, W0] + tw * fw[:, W1]
@@ -361,7 +375,8 @@ def validate_joint(settings, params, ep, iso: str, tech: str, tab, ranges, d11, 
         full_tech[i] = w.sum() * rho[i] / 1000.0
         for ri, cr in enumerate(rates):
             full_gw[ri, i] = (w * (Li <= cr * B[i])).sum() * rho[i] / 1000.0
-    f_fn = lambda sl: draw_factors(tab, d11, sl, step, central_bin_area(tab, ranges))
+    def f_fn(sl):
+        return draw_factors(tab, d11, sl, step, central_bin_area(tab, ranges))
     approx = level_a(stock, lambda sl: f_fn(sl), {k: v[:n] for k, v in ec.items()}, {k: v[:n] for k, v in bench.items()}, rho[:n], n, rates, cp.chunk_draws, cp.constants.hours_per_year)
     out = {"n_draws": n, "tolerance": cp.validation_tolerance,
            "criterion": "relative difference of the median capacity when that median is at least 5% of the median technical capacity; otherwise the absolute difference as a share of the median technical capacity (a relative difference of a median close to zero is ill-conditioned)"}

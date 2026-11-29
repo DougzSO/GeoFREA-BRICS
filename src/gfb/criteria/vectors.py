@@ -6,13 +6,12 @@ manifests (D-19); there is no fallback.
 
 from __future__ import annotations
 
-from typing import Callable, Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import Dict, Iterator, List, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
 import pyogrio
 import shapely
-from shapely.geometry import box
 
 from gfb.core.schemas import Settings
 from gfb.criteria.fine import to_grid_longitudes

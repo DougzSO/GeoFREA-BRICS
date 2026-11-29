@@ -4,7 +4,7 @@ available fraction (D-28, D-30) and the weighted Spearman correlation.
 
 from __future__ import annotations
 
-from typing import Dict, Mapping, Optional, Sequence, Tuple
+from typing import Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 

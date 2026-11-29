@@ -124,8 +124,10 @@ def _scenario_anchor(inv, key):
 def _draw_compass(ax):
     """Geometric eight-point compass rose; North alone is labelled."""
     from matplotlib.patches import Polygon
-    ax.set_xlim(-1.22, 1.22); ax.set_ylim(-1.34, 1.18)
-    ax.set_aspect("equal"); ax.axis("off")
+    ax.set_xlim(-1.22, 1.22)
+    ax.set_ylim(-1.34, 1.18)
+    ax.set_aspect("equal")
+    ax.axis("off")
     vertices = []
     for i in range(16):
         angle = np.deg2rad(90.0 - 22.5 * i)
@@ -224,7 +226,9 @@ def fig1(ctx: Ctx) -> None:
 
     s = ctx.s
     fig, ax = plt.subplots(figsize=S.size(s, "double", 66))
-    ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.axis("off")
 
     def box(x, y, w, h, title, subtitle, edge="#777777", face="#FFFFFF"):
         patch = FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.008,rounding_size=0.012",
@@ -323,7 +327,8 @@ def fig2(ctx: Ctx) -> None:
                      rotation=90, fontsize=7.2, weight="bold")
         cax = fig.add_axes([0.30, 0.115, 0.47, 0.018])
         cb = fig.colorbar(sm, cax=cax, orientation="horizontal")
-        cb.set_ticks([0, 1]); cb.set_ticklabels(["0.0 (Never)", "1.0 (Always)"])
+        cb.set_ticks([0, 1])
+        cb.set_ticklabels(["0.0 (Never)", "1.0 (Always)"])
         cb.ax.tick_params(labelsize=6.2, length=2, pad=2)
         fig.text(0.535, 0.151, "Probability of ranking in top 25% suitability, P(top 25%)",
                  ha="center", va="bottom", fontsize=6.7)
@@ -389,7 +394,8 @@ def fig3(ctx: Ctx) -> None:
                 potential_rows.extend((iso, tech, float(xx), float(yy[0]),
                                        float(yy[1]), float(yy[2]), lo, hi)
                                       for xx, yy in zip(x, y, strict=True))
-            ax.set_yscale("log"); ax.set_ylim(ymin, ymax)
+            ax.set_yscale("log")
+            ax.set_ylim(ymin, ymax)
             ax.set_title(iso, fontsize=7.4, weight="bold", pad=3)
             ax.set_xlabel("")
             if c == 0:
@@ -423,7 +429,9 @@ def fig3(ctx: Ctx) -> None:
                     continue
                 co2 = budget["co2_mt_yr"]
                 disp = budget["disp_share"]
-                val = float(co2["p50"][idx]); low = float(co2["p05"][idx]); high = float(co2["p95"][idx])
+                val = float(co2["p50"][idx])
+                low = float(co2["p05"][idx])
+                high = float(co2["p95"][idx])
                 share = 100*float(disp["p50"][idx])
                 bar_highs.append(high)
                 bar_ax.bar(j, val, width=0.62, color=benchmark_colors[j], alpha=0.9,
@@ -437,7 +445,8 @@ def fig3(ctx: Ctx) -> None:
                 bar_ax.annotate(f"{share:.0f}%", (j, high), xytext=(0, 2),
                                 textcoords="offset points", ha="center", va="bottom",
                                 fontsize=5.1, color="#444444")
-            bar_ax.set_xticks(np.arange(4)); bar_ax.set_xticklabels(labels_for_country, rotation=90, ha="center", va="top", fontsize=5.2)
+            bar_ax.set_xticks(np.arange(4))
+            bar_ax.set_xticklabels(labels_for_country, rotation=90, ha="center", va="top", fontsize=5.2)
             bar_ax.set_xlim(-0.65, 3.65)
             bar_ax.set_ylim(0, max(bar_highs)*1.22 if bar_highs else 1.0)
             if c == 0:
@@ -522,7 +531,8 @@ def fig4(ctx: Ctx) -> None:
                      rotation=90, fontsize=7.2, weight="bold")
         cax = fig.add_axes([0.30, 0.115, 0.47, 0.018])
         cb = fig.colorbar(sm, cax=cax, orientation="horizontal", extend="both")
-        cb.set_ticks([25, 40, 55, 70, 85]); cb.ax.tick_params(labelsize=6.0, length=2, pad=2)
+        cb.set_ticks([25, 40, 55, 70, 85])
+        cb.ax.tick_params(labelsize=6.0, length=2, pad=2)
         fig.text(0.535, 0.151, "Spatial LCOE, central parameters (USD/MWh)",
                  ha="center", va="bottom", fontsize=6.7)
         fig.legend(handles=[Patch(facecolor="#C8CDD3", edgecolor="#888888",
@@ -615,7 +625,9 @@ def fig5(ctx: Ctx) -> None:
                                  float(p) if np.isfinite(p) else None)
                                 for lon, lat, fuel, cap, p in zip(d["lon"], d["lat"], d["fuel"], d["capacity"], d["price"], strict=True))
             legend_ax = axs[5]
-            legend_ax.set_xlim(0, 1); legend_ax.set_ylim(0, 1); legend_ax.axis("off")
+            legend_ax.set_xlim(0, 1)
+            legend_ax.set_ylim(0, 1)
+            legend_ax.axis("off")
             _card_border(legend_ax)
             legend_ax.text(0.07, 0.94, "Break-even carbon price", ha="left", va="top",
                            fontsize=7.2, weight="bold", transform=legend_ax.transAxes)
@@ -652,10 +664,14 @@ def fig5(ctx: Ctx) -> None:
             plot_map(ax, iso, data[iso], active)
             # Compact white legend box inside the map; count only active bins.
             leg = ax.inset_axes([0.61, 0.035, 0.365, 0.48])
-            leg.set_facecolor((1, 1, 1, 0.94)); leg.set_xlim(0, 1); leg.set_ylim(0, 1)
+            leg.set_facecolor((1, 1, 1, 0.94))
+            leg.set_xlim(0, 1)
+            leg.set_ylim(0, 1)
             for sp in leg.spines.values():
-                sp.set_color("#CCCCCC"); sp.set_linewidth(0.55)
-            leg.set_xticks([]); leg.set_yticks([])
+                sp.set_color("#CCCCCC")
+                sp.set_linewidth(0.55)
+            leg.set_xticks([])
+            leg.set_yticks([])
             leg.text(0.07, 0.94, "Carbon price (USD/tCO₂)", fontsize=5.8,
                      weight="bold", va="top")
             y = 0.82
@@ -750,12 +766,15 @@ def fig7(ctx: Ctx) -> None:
                     current_disp = disp
                 rows.append((iso, label, float(anchor.get("value")), sol, win,
                              lo, med, hi, lc_med, disp*100.0, region))
-            top.set_xticks(range(3)); top.set_xticklabels([])
-            bottom.set_xticks(range(3)); bottom.set_xticklabels(labels, fontsize=6.0)
+            top.set_xticks(range(3))
+            top.set_xticklabels([])
+            bottom.set_xticks(range(3))
+            bottom.set_xticklabels(labels, fontsize=6.0)
             top.set_title(iso, fontsize=7.5, weight="bold", pad=3)
             top.set_ylabel("Capacity bought (GW)" if c == 0 else "", fontsize=7)
             bottom.set_ylabel("Mean LCOE (USD/MWh)" if c == 0 else "", fontsize=7)
-            top.set_xlim(-0.55, 2.55); bottom.set_xlim(-0.55, 2.55)
+            top.set_xlim(-0.55, 2.55)
+            bottom.set_xlim(-0.55, 2.55)
             ymax = max(high_values)*1.27 if high_values else 1.0
             top.set_ylim(0, ymax)
             for j, med, hi in annotations:
@@ -766,12 +785,14 @@ def fig7(ctx: Ctx) -> None:
             bottom.set_ylim(30, 80)
             bottom.grid(axis="y", color="#DDDDDD", linewidth=0.45, alpha=0.65, zorder=0)
             if c > 0:
-                top.tick_params(labelleft=False); bottom.tick_params(labelleft=False)
+                top.tick_params(labelleft=False)
+                bottom.tick_params(labelleft=False)
             if iso == "BRA" and current_disp is not None and current_disp >= 0.999:
                 top.text(0.97, 0.96, "100% fossil displaced at Current",
                          transform=top.transAxes, ha="right", va="top",
                          fontsize=5.25, color="#555555")
-            _style_axes(top); _style_axes(bottom)
+            _style_axes(top)
+            _style_axes(bottom)
         handles = [Patch(facecolor=colors[0], label="Solar PV"),
                    Patch(facecolor=colors[1], label="Onshore wind"),
                    Patch(facecolor="white", edgecolor="#555555", hatch="//", label="Regional benchmark"),
@@ -818,7 +839,9 @@ def fig8(ctx: Ctx) -> None:
             if cap.size:
                 ax.scatter(ux, uy, s=4+18*np.sqrt(cap/max(1.0, float(np.nanmax(cap)))),
                            facecolors="none", edgecolors="#222222", linewidths=0.55, marker="^", zorder=3)
-            frame(ax, geo, 0); _scale_bar_inside(ax, geo, s.figures.scale_bar_km[iso]); _card_border(ax)
+            frame(ax, geo, 0)
+            _scale_bar_inside(ax, geo, s.figures.scale_bar_km[iso])
+            _card_border(ax)
             ax.set_title(iso, fontsize=7.5, weight="bold", pad=3)
             rows.extend((iso, "renewable_site", float(lon), float(lat), float(gw_solar), float(gw_wind))
                         for lon, lat, gw_solar, gw_wind in zip(st["lon"], st["lat"], st["gw_solar_pv"], st["gw_wind_onshore"], strict=True))

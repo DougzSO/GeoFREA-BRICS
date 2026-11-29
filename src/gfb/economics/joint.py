@@ -26,7 +26,6 @@ from gfb.core.config import load_parameters, load_settings
 from gfb.criteria import core as C
 from gfb.criteria import vectors
 from gfb.criteria.run import TECHS, Ctx, water_buffer_km
-from gfb.harmonize import landcover as LC
 from gfb.harmonize import masks as M
 from gfb.potential import mc as MC
 from gfb.potential.fslope import NODATA, SCALE, limits_grid
@@ -69,7 +68,8 @@ def domain_strips(ctx: Ctx, params, tech: str, settings, log=print, theta=None, 
         for r0 in range(0, H_, rows):
             r1 = min(H_, r0 + rows)
             win = Window(0, r0, W_, r1 - r0)
-            rd = lambda n, b=None: (srcs[n].read(b, window=win) if b else srcs[n].read(window=win))
+            def rd(n, b=None):
+                return srcs[n].read(b, window=win) if b else srcs[n].read(window=win)
             inside, flags = rd("mask", 1).astype(bool), rd("flags", 1)
             res = C.solar_cf(rd("pvout", 1)) if tech == "solar_pv" else C.wind_cf_by_class(rd("wspd", 1), rd("cf1", 1), rd("cf2", 1), rd("cf3", 1))[0]
             lcf = rd("lc")

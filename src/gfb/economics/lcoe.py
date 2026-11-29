@@ -28,7 +28,6 @@ from gfb.core.rng import RunRng, write_rng_manifest
 from gfb.criteria.run import TECHS, Ctx
 from gfb.economics import joint as J
 from gfb.economics.draft_closure import weighted_quantile
-from gfb.economics.propose import ISO
 from gfb.potential import mc as MC
 
 ECON_KEYS = ("capex", "fom", "wacc", "life", "spur", "poi")
@@ -113,7 +112,9 @@ def pixel_arrays(ctx: Ctx, params, tech: str, settings) -> Dict[str, np.ndarray]
     cf, dist, w = [], [], []
     for _, _, _, c, d, ww in J.domain_strips(ctx, params, tech, settings, lambda m: None):
         keep = ww > 0
-        cf.append(c[keep]); dist.append(d[keep]); w.append(ww[keep])
+        cf.append(c[keep])
+        dist.append(d[keep])
+        w.append(ww[keep])
     return {"cf": np.concatenate(cf), "dist": np.concatenate(dist), "w": np.concatenate(w)}
 
 

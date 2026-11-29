@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Dict, Tuple
+from typing import Tuple
 
 import numpy as np
 
@@ -65,9 +65,14 @@ def frame(ax, geo: GeoInfo, scale_km: float = 0) -> None:
         geo.admin1.boundary.plot(ax=ax, color="#666666", linewidth=0.35, alpha=0.5, zorder=4)
     geo.outline.boundary.plot(ax=ax, color="#333333", linewidth=0.8, zorder=5)
     x0, x1, y0, y1 = geo.extent
-    ax.set_xlim(x0, x1); ax.set_ylim(y0, y1); ax.set_aspect("equal"); ax.set_axis_off()
+    ax.set_xlim(x0, x1)
+    ax.set_ylim(y0, y1)
+    ax.set_aspect("equal")
+    ax.set_axis_off()
     if scale_km and scale_km > 0:
-        length = float(scale_km)*1000.0; y = y0 + 0.075*(y1-y0); x = x0 + 0.055*(x1-x0)
+        length = float(scale_km)*1000.0
+        y = y0 + 0.075*(y1-y0)
+        x = x0 + 0.055*(x1-x0)
         ax.plot([x, x+length], [y, y], color="#222222", lw=1.15, zorder=6)
         ax.text(x, y+0.018*(y1-y0), f"{scale_km:,.0f} km", ha="left", va="bottom", fontsize=5.8,
                 bbox={"facecolor":"white", "edgecolor":"none", "alpha":0.78, "pad":1.0}, zorder=6)

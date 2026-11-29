@@ -2,7 +2,6 @@
 
 import numpy as np
 import pytest
-import yaml
 
 from gfb.suitability import core as S
 from gfb.suitability.run import CRITERIA, load_weights

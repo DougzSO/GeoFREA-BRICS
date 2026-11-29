@@ -23,9 +23,14 @@ def slope_degrees(dem: np.ndarray, transform: Affine) -> np.ndarray:
     lat = transform.f + transform.e * (np.arange(h) + 0.5)
     dx = _R * np.cos(np.radians(lat)) * np.radians(abs(transform.a))
     dy = _R * np.radians(abs(transform.e))
-    a = z[:-2, :-2]; b = z[:-2, 1:-1]; c = z[:-2, 2:]
-    d = z[1:-1, :-2];                  f = z[1:-1, 2:]
-    g = z[2:, :-2]; hh = z[2:, 1:-1]; i = z[2:, 2:]
+    a = z[:-2, :-2]
+    b = z[:-2, 1:-1]
+    c = z[:-2, 2:]
+    d = z[1:-1, :-2]
+    f = z[1:-1, 2:]
+    g = z[2:, :-2]
+    hh = z[2:, 1:-1]
+    i = z[2:, 2:]
     dzdx = ((c + 2 * f + i) - (a + 2 * d + g)) / (8.0 * dx[1:-1, None])
     dzdy = ((g + 2 * hh + i) - (a + 2 * b + c)) / (8.0 * dy)
     out = np.full((h, w), np.nan, dtype=np.float32)

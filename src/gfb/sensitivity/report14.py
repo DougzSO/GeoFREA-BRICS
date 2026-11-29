@@ -125,7 +125,8 @@ def main(argv=None) -> int:
     for iso in ISO:
         for tech, d in sj.get(iso, {}).get("decomposition", {}).items():
             sh, ci = d["shares"], d["conf"]
-            cell = lambda key: f"{sh[key]:.2f} ({ci[key][0]:.2f}–{ci[key][1]:.2f})"
+            def cell(key):
+                return f"{sh[key]:.2f} ({ci[key][0]:.2f}–{ci[key][1]:.2f})"
             lines.append(f"| {iso} | {TECH_NAME.get(tech, tech)} | {cell('econ')} | {cell('location')} | {cell('cf')} | {cell('distance')} | {cell('interaction')} |")
     ind_path = run_dir / "sobol_independence.json"
     if ind_path.is_file():

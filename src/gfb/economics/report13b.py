@@ -163,7 +163,8 @@ def fig_level_b(s, res, cp):
             cap = np.array(up["capacity_mw"])
             sc = ax.scatter(up["lon"], up["lat"], c=pr, s=6 + 50 * cap / cap.max(), cmap="viridis_r", vmin=0, vmax=1, edgecolors="none")
             ax.set_title(NAME[t], fontsize=9)
-            ax.set_xlabel("longitude"); ax.set_ylabel("latitude")
+            ax.set_xlabel("longitude")
+            ax.set_ylabel("latitude")
             ax.set_aspect("equal", adjustable="datalim")
         if sc is not None:
             fig.colorbar(sc, ax=axs, shrink=0.8, label=f"probability that the unit is replaceable in energy against the going-forward cost (radius {cp.map_radius_km:g} km, capture rate {cp.map_capture_rate:.2f})")

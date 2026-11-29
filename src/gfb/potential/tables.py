@@ -19,7 +19,7 @@ import argparse
 import sys
 import time
 from pathlib import Path
-from typing import Dict, Sequence
+from typing import Dict
 
 import numpy as np
 import rasterio
@@ -71,7 +71,8 @@ def build_tables(ctx: Ctx, params, tech: str, settings, log=_say) -> Path:
         for r0 in range(0, H_, rows):
             r1 = min(H_, r0 + rows)
             win = Window(0, r0, W_, r1 - r0)
-            rd = lambda n, b=None: (srcs[n].read(b, window=win) if b else srcs[n].read(window=win))
+            def rd(n, b=None):
+                return srcs[n].read(b, window=win) if b else srcs[n].read(window=win)
             inside, flags = rd("mask", 1).astype(bool), rd("flags", 1)
             res = C.solar_cf(rd("pvout", 1)) if tech == "solar_pv" else C.wind_cf_by_class(rd("wspd", 1), rd("cf1", 1), rd("cf2", 1), rd("cf3", 1))[0]
             lcf = rd("lc")

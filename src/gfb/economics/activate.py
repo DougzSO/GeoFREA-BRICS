@@ -42,7 +42,8 @@ def _bench_param(e: Dict[str, object], unit: str, abnt: str, notes: str) -> Dict
 
 
 def build_benchmarks(prop: Dict[str, object], src: Dict[str, object], ab: Dict[str, str]) -> Dict[str, object]:
-    join = lambda keys: " | ".join(ab[k] for k in keys)
+    def join(keys):
+        return " | ".join(ab[k] for k in keys)
     tree: Dict[str, object] = {"fossil_lcoe_usd_mwh": {}, "fuel_price": {"coal_usd_per_t": {}, "gas_usd_per_mmbtu": {}}, "efficiency": {"coal": {}, "gas": {}}, "thermal_om_usd_per_mwh": {}}
     for iso in ISO:
         tree["fossil_lcoe_usd_mwh"][iso] = {}
@@ -69,7 +70,8 @@ def build_benchmarks(prop: Dict[str, object], src: Dict[str, object], ab: Dict[s
 
 def build_retirement(prop: Dict[str, object], src: Dict[str, object], ab: Dict[str, str]) -> Dict[str, object]:
     """Command 13b (D-50, D-51, D-52)."""
-    join = lambda keys: " | ".join(ab[k] for k in keys)
+    def join(keys):
+        return " | ".join(ab[k] for k in keys)
     rt = prop["economics.retirement"]
     tree: Dict[str, object] = {"retirement": {}}
     node = tree["retirement"]
@@ -94,7 +96,8 @@ def build_retirement(prop: Dict[str, object], src: Dict[str, object], ab: Dict[s
 
 def build(prop: Dict[str, object], src: Dict[str, object]) -> Dict[str, object]:
     ab = {k: v["abnt"] for k, v in src["sources"].items()}
-    join = lambda keys: " | ".join(ab[k] for k in keys)
+    def join(keys):
+        return " | ".join(ab[k] for k in keys)
     tree: Dict[str, object] = {"capex_usd_per_kw": {}, "fixed_om_usd_per_kw_year": {}, "wacc_real": {}, "life_years": {}, "poi_usd_per_kw": {}}
     names: List[str] = []
     for t in TECHS:

@@ -43,7 +43,8 @@ def cf_quantiles(tab, cum, ranges, qs: List[float]) -> Dict[str, float]:
     th0 = ranges["theta"][1]
     grid = np.arange(0, nb) * step
     n = len(grid)
-    one = lambda v: np.full(n, v)
+    def one(v):
+        return np.full(n, v)
     u = np.tile(np.array([[ranges[f"u{c}"][1] for c in MC.CODES]]), (n, 1))
     ev = T.evaluate(tab, cum, u, np.ones(n, dtype=int), one(ranges["water"][1]), one(ranges["slope"][1]), grid)
     area_above = ev["area"]

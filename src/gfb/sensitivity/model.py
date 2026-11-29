@@ -17,7 +17,7 @@ Commands 13 and 13b), and the scale of the perturbation of the AHP weights enter
 
 from __future__ import annotations
 
-from typing import Dict, List, Tuple
+from typing import Dict, Tuple
 
 import numpy as np
 

@@ -39,7 +39,6 @@ from gfb.economics import lcoe as E
 from gfb.economics import retirement as R
 from gfb.economics.anchors import anchor_budgets
 from gfb.economics.draft_closure import weighted_quantile
-from gfb.economics.propose import FUELS
 from gfb.economics.wdi import gdp_latest
 from gfb.potential import mc as MC
 from gfb.potential import tables as T
@@ -360,16 +359,22 @@ def central_facts(settings, params, ep, iso, name, rng, st, cells, allc, clat, c
             disp_by_unit[u] += amt
             co2_total += amt * ef[u]
         for t in TECHS:
-            ce = np.zeros(len(allc)); cg = np.zeros(len(allc)); cl = np.zeros(len(allc))
+            ce = np.zeros(len(allc))
+            cg = np.zeros(len(allc))
+            cl = np.zeros(len(allc))
             lc_vals, lc_w = [], []
             for (_, cells_u, e_c, l_c, g_c), w in zip(ev, wts, strict=True):
                 if w <= 0:
                     continue
-                np.add.at(ce, cells_u, e_c[t] * w); np.add.at(cg, cells_u, g_c[t] * w); np.add.at(cl, cells_u, l_c[t] * w)
+                np.add.at(ce, cells_u, e_c[t] * w)
+                np.add.at(cg, cells_u, g_c[t] * w)
+                np.add.at(cl, cells_u, l_c[t] * w)
                 nzm = e_c[t] > 0
                 if nzm.any():
-                    lc_vals.append(l_c[t][nzm] / e_c[t][nzm]); lc_w.append(e_c[t][nzm] * w)
-            lcv = np.concatenate(lc_vals) if lc_vals else np.array([]); lcw = np.concatenate(lc_w) if lc_w else np.array([])
+                    lc_vals.append(l_c[t][nzm] / e_c[t][nzm])
+                    lc_w.append(e_c[t][nzm] * w)
+            lcv = np.concatenate(lc_vals) if lc_vals else np.array([])
+            lcw = np.concatenate(lc_w) if lc_w else np.array([])
             regs = {}
             for r in np.unique(reg_idx[ce > 0]):
                 msk = (reg_idx == r) & (ce > 0)

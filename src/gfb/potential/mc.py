@@ -77,7 +77,8 @@ def run_draws(tab, cum, d: Dict[str, np.ndarray], theta: np.ndarray = None) -> D
 
 
 def central_eval(tab, cum, ranges) -> Dict[str, float]:
-    one = lambda v: np.array([v])
+    def one(v):
+        return np.array([v])
     u = np.array([[ranges[f"u{c}"][1] for c in CODES]])
     ev = T.evaluate(tab, cum, u, np.array([1]), one(ranges["water"][1]), one(ranges["slope"][1]), one(ranges["theta"][1]))
     rho = ranges["rho"][1]
@@ -85,7 +86,8 @@ def central_eval(tab, cum, ranges) -> Dict[str, float]:
 
 
 def ceiling_eval(tab, cum, ranges) -> Dict[str, float]:
-    one = lambda v: np.array([v])
+    def one(v):
+        return np.array([v])
     u = np.array([[1.0 if c in CEILING_CLASSES else ranges[f"u{c}"][1] for c in CODES]])
     ev = T.evaluate(tab, cum, u, np.array([1]), one(ranges["water"][1]), one(ranges["slope"][1]), one(0.0))
     rho = ranges["rho"][1]

@@ -14,7 +14,7 @@ import json
 import sys
 import time
 from pathlib import Path
-from typing import Callable, Dict, List, Tuple
+from typing import Callable, Dict, List
 
 import numpy as np
 import pandas as pd
@@ -141,13 +141,17 @@ def slope_from_dem_tiles(tiles: List[Path], out_dir: Path, log: Callable[[str], 
             with rasterio.open(t) as ds:
                 bounds.append(ds.bounds)
                 px = abs(ds.transform.a)
-        west = min(b.left for b in bounds); east = max(b.right for b in bounds)
-        south = min(b.bottom for b in bounds); north = max(b.top for b in bounds)
-        w = int(round((east - west) / px)); h = int(round((north - south) / px))
+        west = min(b.left for b in bounds)
+        east = max(b.right for b in bounds)
+        south = min(b.bottom for b in bounds)
+        north = max(b.top for b in bounds)
+        w = int(round((east - west) / px))
+        h = int(round((north - south) / px))
         dem = np.full((h, w), np.nan, dtype=np.float32)
         for t in group:
             with rasterio.open(t) as ds:
-                r0 = int(round((north - ds.bounds.top) / px)); c0 = int(round((ds.bounds.left - west) / px))
+                r0 = int(round((north - ds.bounds.top) / px))
+                c0 = int(round((ds.bounds.left - west) / px))
                 dem[r0 : r0 + ds.height, c0 : c0 + ds.width] = ds.read(1)
         dem = _block_mean(dem, block)
         px = px * block

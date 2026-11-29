@@ -1,11 +1,9 @@
 import csv
-import math
 
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-import numpy as np
 
 from gfb.figures import style
 

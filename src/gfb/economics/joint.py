@@ -25,7 +25,7 @@ from rasterio.windows import Window
 from gfb.core.config import load_parameters, load_settings
 from gfb.criteria import core as C
 from gfb.criteria import vectors
-from gfb.criteria.run import Ctx, TECHS, water_buffer_km
+from gfb.criteria.run import TECHS, Ctx, water_buffer_km
 from gfb.harmonize import landcover as LC
 from gfb.harmonize import masks as M
 from gfb.potential import mc as MC
@@ -146,7 +146,7 @@ def build_full(ctx: Ctx, params, tech: str, settings, log=print):
     hist = np.zeros(nb * nd)
     parts = []
     t0 = time.time()
-    for r0, r1, ok, cf, dist, w in domain_strips(ctx, params, tech, settings, log, theta=theta_low):
+    for r0, _, ok, cf, dist, w in domain_strips(ctx, params, tech, settings, log, theta=theta_low):
         b = np.minimum((cf / pot.cf_bin_step).astype(np.int64), nb - 1)
         d = np.minimum((dist / pot.joint_dist_step_km).astype(np.int64), nd - 1)
         hist += np.bincount(b * nd + d, weights=w, minlength=nb * nd)

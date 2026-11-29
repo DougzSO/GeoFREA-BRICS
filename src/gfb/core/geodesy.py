@@ -27,11 +27,11 @@ import math
 from typing import Iterable, Literal, Optional, Sequence, Tuple
 
 import numpy as np
+import shapely
 from affine import Affine
 from pyproj import Geod
 from shapely.geometry import MultiPolygon, Polygon, box
 from shapely.geometry.base import BaseGeometry
-import shapely
 
 from gfb.core.constants import WGS84_A_M, WGS84_INV_F
 
@@ -91,7 +91,7 @@ _GEOD = Geod(ellps="WGS84")
 
 
 def _ring_area_m2(coords: Iterable[Tuple[float, float]]) -> float:
-    xs, ys = zip(*coords)
+    xs, ys = zip(*coords, strict=True)
     return abs(_GEOD.polygon_area_perimeter(xs, ys)[0])
 
 

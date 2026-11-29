@@ -28,10 +28,10 @@ from rasterio.windows import Window
 from gfb.core.config import load_parameters, load_settings
 from gfb.criteria import core as C
 from gfb.criteria import vectors
-from gfb.criteria.run import Ctx, TECHS, water_buffer_km
+from gfb.criteria.run import TECHS, Ctx, water_buffer_km
 from gfb.harmonize import landcover as LC
 from gfb.harmonize import masks as M
-from gfb.potential.fslope import SCALE, NODATA, limits_grid
+from gfb.potential.fslope import NODATA, SCALE, limits_grid
 
 SCENARIOS = ("permissive", "central", "restrictive")
 LEVELS = ("low", "central", "high")
@@ -101,7 +101,7 @@ def build_tables(ctx: Ctx, params, tech: str, settings, log=_say) -> Path:
                 for wi in range(3):
                     y = (a * (1.0 - fp[pi]) * (1.0 - fw[wi]))[:, None] * lc            # (n, ncls)
                     ye = y * cf[:, None]
-                    for bi, l_, h_ in zip(bins, lo, hi):
+                    for bi, l_, h_ in zip(bins, lo, hi, strict=True):
                         fsb = fs[l_:h_]
                         area[pi, wi, :, :, bi] += y[l_:h_].T @ fsb
                         energy[pi, wi, :, :, bi] += ye[l_:h_].T @ fsb

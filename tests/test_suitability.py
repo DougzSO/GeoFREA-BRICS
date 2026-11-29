@@ -45,10 +45,10 @@ def test_closeness_in_unit_interval_and_ordering():
     rng = np.random.default_rng(1)
     crit = [rng.random(1000).astype(np.float32) for _ in range(4)]
     w = [0.4, 0.3, 0.2, 0.1]
-    vals = [S.weighted_values(c, wi, cost=False) for c, wi in zip(crit, w)]
+    vals = [S.weighted_values(c, wi, cost=False) for c, wi in zip(crit, w, strict=True)]
     c = S.closeness(vals, [v.max() for v in vals], [v.min() for v in vals])
     assert np.all((c >= 0) & (c <= 1))
-    best = np.argmax(sum(wi * ci for wi, ci in zip(w, crit)))
+    best = np.argmax(sum(wi * ci for wi, ci in zip(w, crit, strict=True)))
     assert c[best] >= np.quantile(c, 0.9)
     # a pixel at every ideal has C* = 1, at every anti-ideal C* = 0
     top = S.closeness([np.array([0.4], np.float32)], [0.4], [0.0])

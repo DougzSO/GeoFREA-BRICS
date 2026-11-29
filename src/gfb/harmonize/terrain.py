@@ -10,7 +10,6 @@ from __future__ import annotations
 import numpy as np
 from affine import Affine
 
-
 _R = 6371008.8  # mean Earth radius (m); cell sizes only, the area weights use geodesy.py
 
 

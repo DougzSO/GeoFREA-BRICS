@@ -2,12 +2,12 @@ import geopandas as gpd
 import pandas as pd
 import pytest
 import yaml
+from conftest import REPO, write_settings
 from shapely.geometry import LineString, box
 
 from gfb.core.config import load_settings
 from gfb.io import layers
 from gfb.io.layers import GEM_COLUMNS, LayerError
-from conftest import REPO, write_settings
 
 
 def _poly_shp(path, ids, x0=0.0, site_ids=None):

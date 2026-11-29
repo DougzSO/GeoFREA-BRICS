@@ -59,7 +59,7 @@ def match(observed: pd.DataFrame, units: pd.DataFrame, min_ratio: float, max_km:
     out = np.full(len(units), np.nan)
     best = np.zeros(len(units))
     pname = units["plant_name"].fillna("").astype(str)
-    names = [(_norm(p), _norm(f"{p} {u}")) for p, u in zip(pname, units["unit_name"].fillna("").astype(str))]
+    names = [(_norm(p), _norm(f"{p} {u}")) for p, u in zip(pname, units["unit_name"].fillna("").astype(str), strict=True)]
     plant_cap = units.groupby(pname)["capacity_mw"].transform("sum").to_numpy(float)
     lat, lon = units["latitude"].to_numpy(float), units["longitude"].to_numpy(float)
     have_xy = {"lat", "lon"} <= set(observed.columns)

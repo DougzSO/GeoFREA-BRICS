@@ -11,12 +11,12 @@ import time
 from pathlib import Path
 
 import pytest
+from conftest import REPO
 from shapely.ops import unary_union
 
 from gfb.core import geodesy as g
 from gfb.core.config import ConfigError, load_settings
 from gfb.io import layers
-from conftest import REPO
 
 pytestmark = pytest.mark.data
 

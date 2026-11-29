@@ -14,12 +14,17 @@ import numpy as np
 import pandas as pd
 import pytest
 import rasterio
+from conftest import REPO
 
-from gfb.core.config import ConfigError, assert_stage_ready, load_parameters, load_settings
+from gfb.core.config import (
+    ConfigError,
+    assert_stage_ready,
+    load_parameters,
+    load_settings,
+)
 from gfb.core.rng import RunRng
 from gfb.criteria import run as CR
 from gfb.harmonize import masks as M
-from conftest import REPO
 
 pytestmark = pytest.mark.data
 

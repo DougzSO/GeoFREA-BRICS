@@ -25,7 +25,7 @@ from rasterio.windows import Window
 
 from gfb.core import geodesy
 from gfb.core.config import load_settings
-from gfb.criteria.run import Ctx, TECHS
+from gfb.criteria.run import TECHS, Ctx
 from gfb.suitability import core as S
 
 CRITERIA = ("resource", "terrain", "grid", "road")
@@ -58,7 +58,7 @@ def suitability_country(ctx: Ctx, root: Path, shares: Sequence[float], log=_say)
         t0 = time.time()
         d = ctx.crit_dir / t
         w, cr, cfg = load_weights(root, t)
-        wd = dict(zip(CRITERIA, (float(x) for x in w)))
+        wd = dict(zip(CRITERIA, (float(x) for x in w), strict=True))
         srcs = {k: rasterio.open(d / f) for k, f in FILES.items()}
         favail, dom = rasterio.open(d / "f_avail.tif"), rasterio.open(d / "domain.tif")
         try:
@@ -108,7 +108,7 @@ def suitability_country(ctx: Ctx, root: Path, shares: Sequence[float], log=_say)
             bad = int((~fin).sum())
             c_all, w_all = c_all[fin], w_all[fin]
             q = geodesy.weighted_percentile(c_all, w_all, [100 * (1 - s) for s in shares])
-            thr = {f"top{int(round(s * 100))}": float(x) for s, x in zip(shares, q)}
+            thr = {f"top{int(round(s * 100))}": float(x) for s, x in zip(shares, q, strict=True)}
             avail_total = float(w_all.sum(dtype=np.float64))
             zone_area = {k: float(w_all[c_all >= v].sum(dtype=np.float64)) for k, v in thr.items()}
             stats = {

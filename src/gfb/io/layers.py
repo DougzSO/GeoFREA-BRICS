@@ -228,7 +228,7 @@ def road_sources(settings: Settings, iso3: str, check_coverage: bool = True) -> 
     if iso3 not in mapping:
         raise LayerError(f"no GRIP region mapping for {iso3} in {settings.roads.regions_file}")
     paths = tuple(grip_region_shapefile(settings, r) for r in mapping[iso3])
-    bounds = {r: tuple(float(x) for x in pyogrio.read_info(p)["total_bounds"]) for r, p in zip(mapping[iso3], paths)}
+    bounds = {r: tuple(float(x) for x in pyogrio.read_info(p)["total_bounds"]) for r, p in zip(mapping[iso3], paths, strict=True)}
     if not check_coverage:
         return RoadSources(paths=paths, bbox_coverage=float("nan"), region_bounds=bounds)
     national = unary_union(list(country_boundary(settings, iso3).geometry))

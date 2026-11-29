@@ -56,7 +56,7 @@ def polygonal(g):
 def _polys(gdf) -> Tuple[List, List[str]]:
     """Valid polygon geometries and their IUCN group; points and lines are skipped."""
     geoms, groups = [], []
-    for g, c in zip(gdf.geometry.values, gdf["IUCN_CAT"].values):
+    for g, c in zip(gdf.geometry.values, gdf["IUCN_CAT"].values, strict=True):
         if g is None or g.is_empty or g.geom_type not in ("Polygon", "MultiPolygon"):
             continue
         g = polygonal(g)
@@ -77,8 +77,8 @@ def load_wdpa_items(settings: Settings, iso: str, convention: str) -> Tuple[List
         gdf = L.load_wdpa(settings, iso, columns=["IUCN_CAT"]).data
     geoms, groups = _polys(gdf)
     geoms = to_grid_longitudes(geoms, convention)
-    code = dict(zip(WDPA_GROUPS, WDPA_CODES))
-    items = [(g, code[k]) for g, k in zip(geoms, groups)]
+    code = dict(zip(WDPA_GROUPS, WDPA_CODES, strict=True))
+    items = [(g, code[k]) for g, k in zip(geoms, groups, strict=True)]
     return items, pd.Series(groups).value_counts().to_dict()
 
 

@@ -8,11 +8,11 @@ import json
 import numpy as np
 import pytest
 import rasterio
+from conftest import REPO
 
 from gfb.core.config import ConfigError, load_parameters, load_settings
 from gfb.potential import mc
 from gfb.potential import tables as T
-from conftest import REPO
 
 pytestmark = pytest.mark.data
 

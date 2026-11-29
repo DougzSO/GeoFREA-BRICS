@@ -13,10 +13,10 @@ import json
 import numpy as np
 import pytest
 import rasterio
+from conftest import REPO
 
 from gfb.core.config import ConfigError, load_settings
 from gfb.harmonize import masks as M
-from conftest import REPO
 
 pytestmark = pytest.mark.data
 

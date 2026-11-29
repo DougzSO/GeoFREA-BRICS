@@ -58,7 +58,7 @@ def map_figure(settings, iso: str, res: dict) -> None:
     cp = settings.competitiveness
     fig, axs = plt.subplots(1, 2, figsize=(11, 4.6), dpi=110)
     sc = None
-    for ax, t in zip(axs, TECHS):
+    for ax, t in zip(axs, TECHS, strict=True):
         b = res["techs"][t].get("level_b", {})
         if not b.get("n_units"):
             ax.set_axis_off()
@@ -95,7 +95,7 @@ def main(argv=None) -> int:
          "LCOE / capture rate at or below the LCOE of the cheapest new-build fossil technology of the country (coal or gas, central range of `docs/ECONOMIC_SOURCES.md`).\n",
          "| Country | Tech | Technical capacity GW | " + " | ".join(f"Capacity GW at {r}" for r in rates) + " | Share of the technical capacity at 0.85 (%) | Energy TWh/yr at 0.85 | Unsupported area share (mean) |",
          "|---|---|---|" + "---|" * len(rates) + "---|---|---|"]
-    val, units = [], []
+    val = []
     res = {}
     for iso in ISO:
         res[iso] = json.loads((qc / f"competitiveness_{iso}.json").read_text(encoding="utf-8"))

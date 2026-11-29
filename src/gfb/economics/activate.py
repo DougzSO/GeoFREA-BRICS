@@ -130,7 +130,6 @@ def build(prop: Dict[str, object], src: Dict[str, object]) -> Dict[str, object]:
     # Command 13 (D-47, D-48): fossil benchmarks, fuel prices, efficiencies, thermal O&M
     comp = build_benchmarks(prop, src, ab)
     tree.update(comp)
-    walk_names: List[str] = []
     names.clear()
     walk("economics", tree)
     comp_names = [n for n in names if n not in lcoe_names]

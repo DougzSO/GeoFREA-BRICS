@@ -20,7 +20,7 @@ import rasterio
 
 from gfb.core.config import load_parameters, load_settings
 from gfb.criteria import core as C
-from gfb.criteria.run import Ctx, TECHS
+from gfb.criteria.run import TECHS, Ctx
 from gfb.io.layers import load_gem
 
 GEM_TYPE = {"solar_pv": "utility-scale solar", "wind_onshore": "wind"}

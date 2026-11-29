@@ -1,4 +1,5 @@
 """Command 11: tables evaluation, slope grid, Monte Carlo draws (synthetic)."""
+from itertools import pairwise
 
 import numpy as np
 import pytest
@@ -46,7 +47,7 @@ def test_potential_decreases_with_threshold_and_increases_with_slope_limit():
     u = np.ones((1, 2))
     base = dict(p=np.array([1]), water_km=np.array([0.5]))
     a = [T.evaluate(tab, cum, u, slope_deg=np.array([10.0]), theta=np.array([th]), **base)["area"][0] for th in (0.0, 0.2, 0.5, 0.9)]
-    assert all(x >= y for x, y in zip(a, a[1:]))
+    assert all(x >= y for x, y in pairwise(a))
     s = [T.evaluate(tab, cum, u, slope_deg=np.array([L]), theta=np.array([0.0]), **base)["area"][0] for L in (5.0, 10.0, 15.0)]
     assert s[0] < s[1] < s[2]
 

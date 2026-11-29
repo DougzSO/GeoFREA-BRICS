@@ -21,9 +21,9 @@ import numpy as np
 import yaml
 
 from gfb.core.config import load_parameters, load_settings
+from gfb.economics.propose import ISO, TECHS
 from gfb.potential import mc as MC
 from gfb.potential import tables as T
-from gfb.economics.propose import ISO, TECHS
 
 MARK_BEGIN, MARK_END = "<!-- DRAFT BEGIN -->", "<!-- DRAFT END -->"
 

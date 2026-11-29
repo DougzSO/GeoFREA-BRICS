@@ -123,7 +123,7 @@ def domestic_fuel_prices(src: Dict[str, object], base: Dict[str, object]) -> Dic
         mid = sum(g["gcv_kcal_kg"]) / 2.0
         vals.append(g["rs_per_t"] * ic["wpi_factor_2024"] / mid * conv["coal_reference_kcal_per_kg"] / fx["IND"][ic["price_year"]])
     out["IND.coal"] = {"low": min(vals), "central": statistics.median(vals), "high": base["IND.coal"]["central"], "n_sources": 1, "tier": "PARTIAL", "sources": ["CIL23", "CIL24", "WB"],
-                       "basis": "domestic (mine price, freight excluded: lower bound); high = import reference", "grades_usd_per_t": dict(zip([g["grade"] for g in ic["grades"]], vals))}
+                       "basis": "domestic (mine price, freight excluded: lower bound); high = import reference", "grades_usd_per_t": dict(zip([g["grade"] for g in ic["grades"]], vals, strict=True))}
     cc = d["CHN_coal"]                       # NDRC range of the long-term contract price at Qinhuangdao (5,500 kcal)
     f = conv["coal_reference_kcal_per_kg"] / cc["kcal_kg"] / fx["CHN"][cc["price_year"]]
     out["CHN.coal"] = {"low": cc["cny_per_t"]["low"] * f, "central": cc["cny_per_t"]["central"] * f, "high": cc["cny_per_t"]["high"] * f, "n_sources": 1, "tier": "PARTIAL",

@@ -73,7 +73,7 @@ def test_no_economic_parameter_is_open_and_ranges_are_ordered(prop):
     sp = prop["economics.connection"]["spur_usd_per_mw_km"]
     assert 0 < sp["low"] < sp["central"] < sp["high"]
     assert prop["economics.value_adjustment"]["capture_rate_scenarios"] == [1.0, 0.85, 0.7]
-    for tech, e in prop["economics.efficiency"]["gas"].items():
+    for _, e in prop["economics.efficiency"]["gas"].items():
         assert 0 < e["low"] <= e["central"] <= e["high"] < 1
 
 

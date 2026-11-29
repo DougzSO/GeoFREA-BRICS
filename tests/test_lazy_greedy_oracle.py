@@ -154,7 +154,7 @@ def _compare_optimized_and_reference(
             np.testing.assert_array_equal(actual[key], expected[key])
         elif key == "cells":
             assert len(actual[key]) == len(expected[key])
-            for got, want in zip(actual[key], expected[key]):
+            for got, want in zip(actual[key], expected[key], strict=True):
                 got_unit, got_cells, got_e, got_l, got_g = got
                 want_unit, want_cells, want_e, want_l, want_g = want
                 assert got_unit == want_unit
@@ -177,7 +177,7 @@ def _compare_optimized_and_reference(
             )
 
     # Both algorithms must also consume the same stock in place.
-    for got_map, want_map in zip(optimized_inputs, reference_inputs):
+    for got_map, want_map in zip(optimized_inputs, reference_inputs, strict=True):
         for tech in got_map:
             np.testing.assert_allclose(
                 got_map[tech], want_map[tech],

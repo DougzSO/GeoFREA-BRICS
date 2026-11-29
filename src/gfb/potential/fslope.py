@@ -24,7 +24,7 @@ from rasterio.warp import reproject
 from rasterio.windows import Window
 
 from gfb.core.config import load_parameters, load_settings
-from gfb.criteria.run import Ctx, TECHS
+from gfb.criteria.run import TECHS, Ctx
 from gfb.harmonize import grid as G
 
 SCALE = 254.0

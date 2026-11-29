@@ -42,7 +42,7 @@ def fig_carbon(s, res, cp):
 
     key = f"{cp.map_capture_rate:.2f}"
     fig, axs = plt.subplots(1, 5, figsize=(17, 3.4), dpi=110, sharey=True)
-    for ax, iso in zip(axs, ISO):
+    for ax, iso in zip(axs, ISO, strict=True):
         for t in TECHS:
             x = res[iso]["techs"][t]
             if not x.get("n_units"):
@@ -70,7 +70,7 @@ def fig_cost(s, res, cp):
     import matplotlib.pyplot as plt
 
     fig, axs = plt.subplots(1, 5, figsize=(17, 3.4), dpi=110)
-    for ax, iso in zip(axs, ISO):
+    for ax, iso in zip(axs, ISO, strict=True):
         for t in TECHS:
             x = res[iso]["techs"][t]
             if not x.get("n_units"):
@@ -99,15 +99,15 @@ def fig_stack(s, res, cp, share="0.50"):
 
     key = f"{cp.map_capture_rate:.2f}"
     fig, axs = plt.subplots(1, 2, figsize=(11, 3.8), dpi=110, sharey=False)
-    for ax, t in zip(axs, TECHS):
+    for ax, t in zip(axs, TECHS, strict=True):
         comp = {"a: cost difference": [], "b: firming": [], "c: early retirement (annualised)": []}
         for iso in ISO:
             x = res[iso]["techs"][t]
             r = x["replacement_cost"]["ab"][key][share] if x.get("n_units") else None
-            for k, kk in zip(comp, ("sub_a", "sub_b", "sub_c_ann")):
+            for k, kk in zip(comp, ("sub_a", "sub_b", "sub_c_ann"), strict=True):
                 comp[k].append(r[kk]["p50"] if r and np.isfinite(r[kk].get("p50", np.nan)) else 0.0)
         bottom = np.zeros(len(ISO))
-        for (lab, v), col in zip(comp.items(), ("#4c72b0", "#dd8452", "#55a868")):
+        for (lab, v), col in zip(comp.items(), ("#4c72b0", "#dd8452", "#55a868"), strict=True):
             ax.bar(ISO, v, bottom=bottom, label=lab, color=col)
             bottom += np.array(v)
         for tick in ax.get_xticklabels():
@@ -152,7 +152,7 @@ def fig_level_b(s, res, cp):
             plt.close(fig)
         fig, axs = plt.subplots(1, 2, figsize=(11, 4.6), dpi=110)
         sc = None
-        for ax, t in zip(axs, TECHS):
+        for ax, t in zip(axs, TECHS, strict=True):
             x = res[iso]["techs"][t]
             if not x.get("n_units"):
                 ax.set_axis_off()

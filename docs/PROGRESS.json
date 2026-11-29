@@ -1,10 +1,10 @@
 {
   "project": "GeoFREA-BRICS",
   "manuscript": "RENE-D-26-07749",
-  "commands_file": "D:\\Douglas\\GFB_COMANDOS_v2.md",
+  "commands_file": "GFB_COMANDOS_v2.md",
   "commands": {
-    "C1": {"title": "Read-only code audit", "status": "DONE", "date": "2026-11-23", "report": "C:\\dev\\_audits\\gfb_f0\\GFB_AUDIT_REPORT.md"},
-    "C2": {"title": "Read-only data audit", "status": "DONE", "date": "2026-11-23", "report": "C:\\dev\\_audits\\gfb_f0\\GFB_DATA_COVERAGE.md"},
+    "C1": {"title": "Read-only code audit", "status": "DONE", "date": "2026-11-23", "report": "GFB_AUDIT_REPORT.md"},
+    "C2": {"title": "Read-only data audit", "status": "DONE", "date": "2026-11-23", "report": "GFB_DATA_COVERAGE.md"},
     "C3": {"title": "Repository bootstrap and governance", "status": "DONE", "date": "2026-11-23", "report": "docs/METHODOLOGY.md"},
     "C4": {"title": "Port map (read-only on A)", "status": "DONE", "date": "2026-11-23", "report": "docs/PORT_MAP.md"},
     "C5": {"title": "Core port (config, geodesy, IO)", "status": "DONE", "date": "2026-11-23", "report": "docs/METHODOLOGY.md (D-04, D-05, D-16, D-17 implementation notes)"},

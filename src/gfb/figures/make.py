@@ -1,7 +1,7 @@
-"""Figures 1-8 of the manuscript (D-53): ``python -m gfb.figures.make [--figs 1,2,...] [--draft]``.
+"""Figures 1-5 and 7-8 of the manuscript (D-53): ``python -m gfb.figures.make [--figs 1,2,...]``.
 
-Five countries as columns (BRA, RUS, IND, CHN, ZAF), the same colour scale of a variable in every country, Elsevier widths, 300 dpi, PNG; one PNG per country and one CSV with the data of each
-figure (``figures/c13c/data``). Every value comes from the pipeline outputs (``outputs/qc`` and ``outputs``, rasters of ``interim`` and ``outputs/lcoe``); nothing is typed here.
+Five countries as columns (BRA, RUS, IND, CHN, ZAF), the same colour scale of a variable in every country, Elsevier widths, 300 dpi, PNG; PNG/PDF/SVG per country and one CSV with the data of each
+figure (``figures/manuscript/data``). Every value comes from the pipeline outputs (``outputs/qc`` and ``outputs``, rasters of ``interim`` and ``outputs/lcoe``); nothing is typed here.
 """
 
 from __future__ import annotations
@@ -35,10 +35,14 @@ class Ctx:
         self._geo: Dict[str, GeoInfo] = {}
         self._cache: Dict[str, object] = {}
 
-    def geo(self, iso):
-        if iso not in self._geo:
-            self._geo[iso] = GeoInfo(self.s, iso, self.names[iso])
-        return self._geo[iso]
+    def geo(self, iso, padding: float = 0.02):
+        key = f"{iso}_{padding:.3f}"
+        if key not in self._geo:
+            self._geo[key] = GeoInfo(self.s, iso, self.names[iso], padding=padding)
+        return self._geo[key]
+
+
+
 
     def js(self, kind, iso):
         key = f"{kind}_{iso}"
@@ -91,24 +95,175 @@ def _width(tag: str) -> str:
 
 
 # --------------------------------------------------------------------------------------------------------------------------------------------
+def _compass_rose(fig, rect=(0.90, 0.035, 0.075, 0.12)):
+    """Place the shared geometric compass rose in figure coordinates."""
+    ax = fig.add_axes(rect)
+    return _draw_compass(ax)
+
+
+
+
+def _style_axes(ax):
+    ax.tick_params(axis="both", labelsize=6.2, length=2, pad=2)
+    for spine in ax.spines.values():
+        spine.set_color("#B8B8B8")
+        spine.set_linewidth(0.5)
+
+
+
+
+def _scenario_anchor(inv, key):
+    anchor = inv.get("anchors", {}).get(key, {})
+    if anchor.get("value") is None:
+        return None, anchor
+    return inv.get("by_budget", {}).get(f"anchor_{key}"), anchor
+
+
+
+
+def _draw_compass(ax):
+    """Geometric eight-point compass rose; North alone is labelled."""
+    from matplotlib.patches import Polygon
+    ax.set_xlim(-1.22, 1.22); ax.set_ylim(-1.34, 1.18)
+    ax.set_aspect("equal"); ax.axis("off")
+    vertices = []
+    for i in range(16):
+        angle = np.deg2rad(90.0 - 22.5 * i)
+        if i % 2:
+            radius = 0.14
+        else:
+            radius = 1.0 if i % 4 == 0 else 0.70
+        vertices.append((radius*np.cos(angle), radius*np.sin(angle)))
+    for i in range(16):
+        tri = [(0.0, 0.0), vertices[i], vertices[(i+1) % 16]]
+        face = "#444444" if i % 2 == 0 else "#FFFFFF"
+        ax.add_patch(Polygon(tri, closed=True, facecolor=face,
+                             edgecolor="#444444", linewidth=0.45))
+    ax.add_patch(Polygon(vertices, closed=True, fill=False,
+                         edgecolor="#333333", linewidth=0.65))
+    ax.text(0, 1.10, "N", ha="center", va="bottom", fontsize=7.0,
+            weight="bold", color="#222222")
+    return ax
+
+
+def _card_border(ax, color="#CCCCCC", linewidth=0.8):
+    from matplotlib.patches import Rectangle
+    ax.add_patch(Rectangle((0, 0), 1, 1, transform=ax.transAxes,
+                           fill=False, edgecolor=color, linewidth=linewidth,
+                           zorder=30, clip_on=False))
+
+
+def _scale_bar_inside(ax, geo, scale_km):
+    """Draw one scale bar inside the lower-left map margin."""
+    if not scale_km or scale_km <= 0:
+        return
+    x0, x1, y0, y1 = geo.extent
+    xx = x0 + 0.055*(x1-x0)
+    yy = y0 + 0.075*(y1-y0)
+    length = float(scale_km)*1000.0
+    ax.plot([xx, xx+length], [yy, yy], color="#222222", lw=1.2,
+            solid_capstyle="butt", zorder=15)
+    ax.plot([xx, xx], [yy-0.006*(y1-y0), yy+0.006*(y1-y0)],
+            color="#222222", lw=0.8, zorder=15)
+    ax.plot([xx+length, xx+length], [yy-0.006*(y1-y0), yy+0.006*(y1-y0)],
+            color="#222222", lw=0.8, zorder=15)
+    ax.text(xx, yy+0.018*(y1-y0), f"{scale_km:,.0f} km", ha="left",
+            va="bottom", fontsize=5.8, color="#222222", zorder=15,
+            bbox={"facecolor":"white", "edgecolor":"none", "alpha":0.78, "pad":1.1})
+
+
+def _find_d55_facts(fact_doc):
+    """Find D-55 spatial facts across current and legacy JSON nesting layouts."""
+    def has_spatial(value):
+        return (isinstance(value, dict)
+                and isinstance(value.get("sites"), dict)
+                and isinstance(value.get("displaced_units"), dict))
+
+    def walk(node):
+        if isinstance(node, dict):
+            if has_spatial(node):
+                yield node
+            for child in node.values():
+                yield from walk(child)
+        elif isinstance(node, list):
+            for child in node:
+                yield from walk(child)
+
+    if not isinstance(fact_doc, dict):
+        raise TypeError(f"narrative_facts document must be an object, got {type(fact_doc).__name__}")
+
+    # Search explicitly named reference-scenario containers first; this avoids
+    # accidentally selecting the ordinary national anchors (i), (ii) or (iii).
+    for key, value in fact_doc.items():
+        norm = str(key).lower().replace("_", "").replace(" ", "")
+        if norm in {"reference_scenario", "referencescenario", "d55", "d-55"} or "d-55" in norm:
+            for candidate in walk(value):
+                return candidate
+
+    anchors = fact_doc.get("anchors", {})
+    if isinstance(anchors, dict):
+        for key, value in anchors.items():
+            norm = str(key).lower().replace("_", "").replace(" ", "")
+            if norm in {"d55", "d-55", "reference", "referencescenario", "1%gdp/yr"} or "d-55" in norm:
+                for candidate in walk(value):
+                    return candidate
+
+    top_keys = list(fact_doc.keys())
+    ref = fact_doc.get("reference_scenario")
+    ref_keys = list(ref.keys()) if isinstance(ref, dict) else type(ref).__name__
+    raise KeyError(
+        "central D-55 spatial facts not found; "
+        f"top-level keys={top_keys}; reference_scenario keys/type={ref_keys}"
+    )
+
+
+
 def fig1(ctx: Ctx) -> None:
+    """Publication schematic with separate suitability and technical-potential branches."""
+    from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+
     s = ctx.s
-    fig, ax = plt.subplots(figsize=S.size(s, "double", 62))
-    ax.set_axis_off()
-    boxes = [("Harmonised data\n(land cover, protection, terrain,\nresource, grid, roads)", 0.0), ("Suitability and priority zones\n(AHP weights, TOPSIS, Monte Carlo\nof the weights)", 1.0),
-             ("Technical potential\n(parametric Monte Carlo, minimum\ncapacity factor)", 2.0), ("Spatial LCOE\n(CAPEX, O&M, WACC, grid\nconnection; supply curves)", 3.0),
-             ("Competitiveness\n(new-build fossil; existing fleet,\ngoing-forward cost)", 4.0), ("Replacement and investment\n(carbon price, cost, budget\nscenarios, anchors)", 5.0)]
-    w, h = 0.145, 0.34
-    for k, (txt, i) in enumerate(boxes):
-        x = 0.01 + i * 0.165
-        ax.add_patch(plt.Rectangle((x, 0.42), w, h, fc="#F2F2F2", ec="#333333", lw=0.6, transform=ax.transAxes))
-        ax.text(x + w / 2, 0.42 + h / 2, txt, ha="center", va="center", transform=ax.transAxes)
-        if k < len(boxes) - 1:
-            ax.annotate("", xy=(x + 0.165 - 0.006, 0.59), xytext=(x + w + 0.003, 0.59), xycoords="axes fraction", arrowprops={"arrowstyle": "-|>", "lw": 0.8, "color": "#333333"})
-    ax.add_patch(plt.Rectangle((0.01, 0.06), 0.97, 0.2, fc="#E8F1F8", ec="#56B4E9", lw=0.6, transform=ax.transAxes))
-    ax.text(0.495, 0.16, "Uncertainty throughout: every parameter has a low, central and high value with its source; the Monte Carlo draws are paired by index across the stages;\n"
-                         "results are reported as median and P5-P95; BRA, RUS, IND, CHN and ZAF, solar PV and onshore wind", ha="center", va="center", transform=ax.transAxes)
+    fig, ax = plt.subplots(figsize=S.size(s, "double", 66))
+    ax.set_xlim(0, 1); ax.set_ylim(0, 1); ax.axis("off")
+
+    def box(x, y, w, h, title, subtitle, edge="#777777", face="#FFFFFF"):
+        patch = FancyBboxPatch((x, y), w, h, boxstyle="round,pad=0.008,rounding_size=0.012",
+                               transform=ax.transAxes, facecolor=face, edgecolor=edge, linewidth=0.8)
+        ax.add_patch(patch)
+        ax.text(x+w/2, y+h*0.64, title, ha="center", va="center", fontsize=7.2,
+                weight="bold", transform=ax.transAxes)
+        ax.text(x+w/2, y+h*0.29, subtitle, ha="center", va="center", fontsize=5.9,
+                color="#444444", transform=ax.transAxes)
+
+    def arrow(p1, p2, color="#555555", rad=0.0):
+        ax.add_patch(FancyArrowPatch(p1, p2, transform=ax.transAxes, arrowstyle="-|>",
+                                     mutation_scale=7, linewidth=0.8, color=color,
+                                     connectionstyle=f"arc3,rad={rad}"))
+
+    box(0.01, 0.37, 0.145, 0.28, "Harmonised data", "resources • land cover\nterrain • grid • roads")
+    box(0.19, 0.37, 0.145, 0.28, "Eligibility", "hard exclusions\navailable area")
+    box(0.39, 0.64, 0.18, 0.23, "Suitability", "AHP weights • TOPSIS\npriority-zone uncertainty", edge="#CC8A00", face="#FFF9EC")
+    box(0.39, 0.13, 0.18, 0.23, "Technical potential", "resource thresholds • power density\nparametric Monte Carlo", edge="#0072B2", face="#F0F7FB")
+    box(0.63, 0.37, 0.14, 0.28, "Spatial LCOE", "CAPEX • O&M • WACC\nconnection • supply curves")
+    box(0.81, 0.37, 0.085, 0.28, "Thermal\nscreening", "GFC • SRMC\ncarbon price")
+    box(0.92, 0.37, 0.075, 0.28, "Investment", "allocation\n& displacement")
+
+    arrow((0.155, 0.51), (0.19, 0.51))
+    arrow((0.335, 0.51), (0.365, 0.51), rad=0.0)
+    arrow((0.365, 0.51), (0.39, 0.755), rad=-0.12)
+    arrow((0.365, 0.51), (0.39, 0.245), rad=0.12)
+    arrow((0.57, 0.755), (0.63, 0.57), rad=-0.08)
+    arrow((0.57, 0.245), (0.63, 0.45), rad=0.08)
+    arrow((0.77, 0.51), (0.81, 0.51))
+    arrow((0.895, 0.51), (0.92, 0.51))
+
+    ax.text(0.5, 0.965, "GeoFREA-BRICS analytical workflow", ha="center", va="top",
+            fontsize=9, weight="bold", transform=ax.transAxes)
+    ax.text(0.5, 0.035,
+            "Five countries • solar PV and onshore wind • 0.01° grid • uncertainty propagated within declared model stages",
+            ha="center", va="bottom", fontsize=6.2, color="#444444", transform=ax.transAxes)
     S.save(s, fig, "fig1_framework")
+
 
 
 def _avail(ctx: Ctx, iso: str, tech: str):
@@ -122,140 +277,409 @@ def _avail(ctx: Ctx, iso: str, tech: str):
 
 
 def fig2(ctx: Ctx) -> None:
+    """Portrait 5x2 framed maps; excluded white, available P=0 grey, P>0 viridis."""
+    from matplotlib.cm import ScalarMappable
+    from matplotlib.colors import ListedColormap, Normalize
+    from matplotlib.patches import Patch
+
     s = ctx.s
     for tag, isos in _groups(list(S.ISO)):
         n = len(isos)
-        fig = plt.figure(figsize=S.size(s, _width(tag), 78 if tag == "all" else 105))
-        axs, cax = layout(fig, [1, 1], n)
-        rows = []
-        for r, t in enumerate(TECHS):
-            for c, iso in enumerate(isos):
-                ax, geo = axs[r, c], ctx.geo(iso)
-                fa, pt, lon, lat = _avail(ctx, iso, t)
-                draw_raster(ax, geo, np.where(fa > 0, 1.0, np.nan), lon, lat, cmap="Greys", vmin=0, vmax=2.5)
-                im = draw_raster(ax, geo, pt, lon, lat, cmap=s.figures.sequential_cmap, vmin=0, vmax=1)
-                frame(ax, geo, s.figures.scale_bar_km[iso])
-                if not np.isfinite(pt).any():
-                    ax.text(0.5, 0.5, "P(top 25%)\nraster not\nretained", transform=ax.transAxes, ha="center", va="center", color="#B03A2E")
-                if r == 0:
-                    col_title(fig, ax, iso, s.figures.min_font_pt + 1)
-                if c == 0:
-                    ax.text(-0.02, 0.5, NAME[t], rotation=90, ha="right", va="center", transform=ax.transAxes)
+        height = 218 if tag == "all" else 92
+        fig = plt.figure(figsize=S.size(s, "double", height))
+        gs = fig.add_gridspec(n, 2, left=0.115, right=0.985, top=0.925, bottom=0.205,
+                              wspace=0.045, hspace=0.105)
+        axs = np.array([[fig.add_subplot(gs[r, c]) for c in range(2)] for r in range(n)])
+        grey = ListedColormap(["#C8CDD3"])
+        sm = ScalarMappable(norm=Normalize(0, 1), cmap="viridis")
+        csv_rows = []
+        fig.text(0.32, 0.966, "Solar PV", ha="center", va="center", fontsize=7.5, weight="bold")
+        fig.text(0.75, 0.966, "Onshore wind", ha="center", va="center", fontsize=7.5, weight="bold")
+        for r, iso in enumerate(isos):
+            geo = ctx.geo(iso, padding=0.02)
+            for c, tech in enumerate(TECHS):
+                ax = axs[r, c]
+                ax.set_facecolor("white")
+                fa, pt, lon, lat = _avail(ctx, iso, tech)
+                eligible = np.isfinite(fa) & (fa > 0)
+                base = np.where(eligible, 1.0, np.nan)
+                positive_probability = np.where(eligible & np.isfinite(pt) & (pt > 0), pt, np.nan)
+                draw_raster(ax, geo, base, lon, lat, cmap=grey, vmin=0, vmax=1)
+                draw_raster(ax, geo, positive_probability, lon, lat,
+                            cmap="viridis", vmin=0, vmax=1)
+                frame(ax, geo, 0)
+                if c == 1:
+                    _scale_bar_inside(ax, geo, s.figures.scale_bar_km[iso])
+                _card_border(ax)
                 LON, LAT = np.meshgrid(lon, lat)
-                m = np.isfinite(pt) | (fa > 0)
-                rows += [(iso, t, float(a), float(b), float(f), float(p)) for a, b, f, p in zip(LON[m][::7], LAT[m][::7], fa[m][::7], pt[m][::7])]
-        cb = fig.colorbar(im, cax=cax, orientation="horizontal")
-        cb.set_label("P(top 25% of the suitability); grey = available area without a probability")
-        S.write_csv(s, _name("fig2_data", tag), ["country", "tech", "lon", "lat", "f_avail", "p_top25"], rows)
+                mask = eligible
+                step = max(1, int(np.ceil(np.count_nonzero(mask)/10000)))
+                for x, y, f, p in zip(LON[mask][::step], LAT[mask][::step],
+                                     fa[mask][::step], pt[mask][::step], strict=True):
+                    csv_rows.append((iso, tech, float(x), float(y), float(f),
+                                     float(p) if np.isfinite(p) else None))
+            pos = axs[r, 0].get_position()
+            fig.text(0.065, (pos.y0+pos.y1)/2, iso, ha="center", va="center",
+                     rotation=90, fontsize=7.2, weight="bold")
+        cax = fig.add_axes([0.30, 0.115, 0.47, 0.018])
+        cb = fig.colorbar(sm, cax=cax, orientation="horizontal")
+        cb.set_ticks([0, 1]); cb.set_ticklabels(["0.0 (Never)", "1.0 (Always)"])
+        cb.ax.tick_params(labelsize=6.2, length=2, pad=2)
+        fig.text(0.535, 0.151, "Probability of ranking in top 25% suitability, P(top 25%)",
+                 ha="center", va="bottom", fontsize=6.7)
+        fig.legend(handles=[Patch(facecolor="#C8CDD3", edgecolor="#888888",
+                                  label="Available area with P = 0")],
+                   loc="lower left", bbox_to_anchor=(0.08, 0.045), frameon=False, fontsize=6.2)
+        _compass_rose(fig, (0.84, 0.035, 0.105, 0.115))
+        S.write_csv(s, _name("fig2_data", tag),
+                    ["country", "tech", "lon", "lat", "f_avail", "p_top25"], csv_rows)
         S.save(s, fig, _name("fig2_available_ptop25", tag))
 
 
+
+
+
 def fig3(ctx: Ctx) -> None:
+    """Two-row 2x5 composite: technical potential and benchmark CO2-abatement bars."""
+    from matplotlib.patches import Patch
+
     s = ctx.s
+    benchmark_keys = ["i", "ii", "d55", "iii"]
+    benchmark_labels = ["Current", "Official", "1% GDP", "Paris"]
+    benchmark_colors = ["#666666", "#0072B2", "#D55E00", "#009E73"]
     for tag, isos in _groups(list(S.ISO)):
         n = len(isos)
-        fig, axs = plt.subplots(2, n, figsize=S.size(s, _width(tag), 64 if tag == "all" else 90), squeeze=False, sharex=False)
-        rows = []
-        for r, t in enumerate(TECHS):
-            for c, iso in enumerate(isos):
-                ax = axs[r, c]
-                d = ctx.js("potential", iso)["techs"][t]
-                th, gw = np.array(d["curve"]["theta"]), np.array(d["curve"]["gw"])
-                lo, hi = d["curve"]["literature_range"]
-                ax.axvspan(lo, hi, color=s.figures.colors["band"], alpha=0.25, lw=0)
-                ax.fill_between(th, gw[:, 0], gw[:, 2], color=s.figures.colors[t], alpha=0.25, lw=0)
-                ax.plot(th, gw[:, 1], color=s.figures.colors[t])
-                ax.axvline(d["curve"]["central_theta"], color=s.figures.colors["central"], lw=0.6, ls="--")
-                inst = d["sanity"]["installed_gw"]
-                if inst:
-                    ax.axhline(inst, color="black", lw=0.7, ls=":")
-                for p in d["sanity"]["published"]:
-                    pass
-                ax.set_yscale("log")
-                ax.set_ylim(bottom=max(float(gw[:, 1].max()) * 1e-4, 1e-3))
-                ax.text(0.97, 0.95, NAME[t], transform=ax.transAxes, ha="right", va="top")
-                if r == 0:
-                    ax.set_title(iso, fontsize=s.figures.min_font_pt + 1)
-                if r == 1:
-                    ax.set_xlabel("Minimum capacity factor")
-                if c == 0:
-                    ax.set_ylabel("Technical potential (GW)")
-                rows += [(iso, t, float(a), float(b[0]), float(b[1]), float(b[2]), lo, hi, inst) for a, b in zip(th, gw)]
-        handles = [Line2D([0], [0], color="#555555", label="median and P5-P95"), Line2D([0], [0], color=s.figures.colors["band"], lw=4, alpha=0.4, label="range of the literature threshold"),
-                   Line2D([0], [0], color=s.figures.colors["central"], ls="--", lw=0.8, label="central threshold"), Line2D([0], [0], color="black", ls=":", lw=0.8, label="installed (Ember)")]
-        fig.legend(handles=handles, loc="lower center", ncol=4, frameon=False)
-        fig.tight_layout(rect=(0, 0.07, 1, 1))
-        S.write_csv(s, _name("fig3_data", tag), ["country", "tech", "min_cf", "gw_p05", "gw_p50", "gw_p95", "literature_low", "literature_high", "installed_gw"], rows)
-        S.save(s, fig, _name("fig3_potential_threshold", tag))
+        fig = plt.figure(figsize=S.size(s, "double", 151 if tag == "all" else 137))
+        gs = fig.add_gridspec(2, n, left=0.075, right=0.99, top=0.94, bottom=0.285,
+                              wspace=0.20, hspace=0.42, height_ratios=[1.22, 1.0])
+        axs = np.empty((2, n), dtype=object)
+        for c in range(n):
+            axs[0, c] = fig.add_subplot(gs[0, c], sharey=axs[0, 0] if c else None)
+            axs[1, c] = fig.add_subplot(gs[1, c])
+        gw_all = []
+        for iso in isos:
+            pot = ctx.js("potential", iso)["techs"]
+            for tech in TECHS:
+                y = np.asarray(pot[tech]["curve"]["gw"], dtype=float)
+                v = y[np.isfinite(y) & (y > 0)]
+                if v.size:
+                    gw_all.extend(v.tolist())
+        if gw_all:
+            ymin = max(1e-3, float(np.min(gw_all))*0.75)
+            ymax = float(np.max(gw_all))*1.25
+        else:
+            ymin, ymax = 1e-3, 1.0
+        potential_rows, abatement_rows = [], []
+        for c, iso in enumerate(isos):
+            ax = axs[0, c]
+            tech_data = ctx.js("potential", iso)["techs"]
+            for tech, color in (("solar_pv", s.figures.colors["solar_pv"]),
+                                ("wind_onshore", s.figures.colors["wind_onshore"])):
+                curve = tech_data[tech]["curve"]
+                x = np.asarray(curve["theta"], dtype=float)
+                y = np.asarray(curve["gw"], dtype=float)
+                lo, hi = map(float, curve["literature_range"])
+                ax.axvspan(lo, hi, color=color, alpha=0.12, lw=0, zorder=0)
+                ax.fill_between(x, np.maximum(y[:, 0], 1e-4), np.maximum(y[:, 2], 1e-4),
+                                color=color, alpha=0.22, linewidth=0, zorder=1)
+                ax.plot(x, np.maximum(y[:, 1], 1e-4), color=color, lw=1.35, zorder=2)
+                if curve.get("central_theta") is not None:
+                    ax.axvline(float(curve["central_theta"]), color=color, lw=0.65,
+                               ls="--", alpha=0.8)
+                potential_rows.extend((iso, tech, float(xx), float(yy[0]),
+                                       float(yy[1]), float(yy[2]), lo, hi)
+                                      for xx, yy in zip(x, y, strict=True))
+            ax.set_yscale("log"); ax.set_ylim(ymin, ymax)
+            ax.set_title(iso, fontsize=7.4, weight="bold", pad=3)
+            ax.set_xlabel("")
+            if c == 0:
+                ax.set_ylabel("Technical potential (GW)", fontsize=7)
+            else:
+                ax.tick_params(labelleft=False)
+            _style_axes(ax)
+
+            inv = ctx.js("investment", iso)
+            bar_ax = axs[1, c]
+            grid = np.asarray(inv["budgets"]["grid_pct_gdp"], dtype=float)
+            matches = np.flatnonzero(np.isclose(grid, 1.0, atol=1e-8, rtol=0))
+            if not len(matches):
+                raise ValueError(f"{iso}: exact D-55 1% GDP point missing from investment grid")
+            d55_idx = int(matches[0])
+            labels_for_country = list(benchmark_labels)
+            bar_highs = []
+            for j, key in enumerate(benchmark_keys):
+                if key == "d55":
+                    budget = inv["by_budget"]["grid"]
+                    idx = d55_idx
+                    region = False
+                else:
+                    budget, anchor = _scenario_anchor(inv, key)
+                    idx = 0
+                    region = bool(anchor.get("region", False))
+                if budget is None:
+                    bar_ax.text(j, 0.025, "N/A", transform=bar_ax.get_xaxis_transform(),
+                                ha="center", va="bottom", fontsize=5.4, color="#888888")
+                    abatement_rows.append((iso, benchmark_labels[j], None, None, None, None, region))
+                    continue
+                co2 = budget["co2_mt_yr"]
+                disp = budget["disp_share"]
+                val = float(co2["p50"][idx]); low = float(co2["p05"][idx]); high = float(co2["p95"][idx])
+                share = 100*float(disp["p50"][idx])
+                bar_highs.append(high)
+                bar_ax.bar(j, val, width=0.62, color=benchmark_colors[j], alpha=0.9,
+                           edgecolor="#555555" if region else "white", linewidth=0.45,
+                           hatch="//" if region else None, zorder=2)
+                bar_ax.errorbar(j, val,
+                                yerr=[[max(0.0, val-low)], [max(0.0, high-val)]],
+                                fmt="none", ecolor="#222222", elinewidth=0.75,
+                                capsize=1.8, zorder=5)
+                abatement_rows.append((iso, benchmark_labels[j], val, low, high, share, region))
+                bar_ax.annotate(f"{share:.0f}%", (j, high), xytext=(0, 2),
+                                textcoords="offset points", ha="center", va="bottom",
+                                fontsize=5.1, color="#444444")
+            bar_ax.set_xticks(np.arange(4)); bar_ax.set_xticklabels(labels_for_country, rotation=90, ha="center", va="top", fontsize=5.2)
+            bar_ax.set_xlim(-0.65, 3.65)
+            bar_ax.set_ylim(0, max(bar_highs)*1.22 if bar_highs else 1.0)
+            if c == 0:
+                bar_ax.set_ylabel("Avoided emissions\n(MtCO₂/yr)", fontsize=6.5)
+            else:
+                bar_ax.tick_params(labelleft=False)
+            bar_ax.grid(axis="y", color="#DDDDDD", linewidth=0.4, alpha=0.65, zorder=0)
+            _style_axes(bar_ax)
+        axs[0, n//2].set_xlabel("Minimum capacity factor", fontsize=7, labelpad=7)
+        axs[1, n//2].set_xlabel("Investment benchmark", fontsize=6.7, labelpad=17)
+        potential_legend = [
+            Line2D([], [], color=s.figures.colors["solar_pv"], lw=1.4, label="Solar PV median"),
+            Patch(facecolor=s.figures.colors["solar_pv"], alpha=0.22, label="Solar PV P5–P95"),
+            Line2D([], [], color=s.figures.colors["wind_onshore"], lw=1.4, label="Onshore wind median"),
+            Patch(facecolor=s.figures.colors["wind_onshore"], alpha=0.22, label="Wind P5–P95"),
+            Patch(facecolor="white", edgecolor="#555555", hatch="//", label="Regional benchmark"),
+        ]
+        fig.legend(handles=potential_legend, loc="lower center", bbox_to_anchor=(0.5, 0.075),
+                   ncol=5, frameon=False, fontsize=5.8, columnspacing=1.1, handlelength=1.6)
+        fig.text(0.5, 0.018, "Percent labels above bars show the share of modelled fossil generation displaced.",
+                 ha="center", va="center", fontsize=5.7, color="#555555")
+        S.write_csv(s, _name("fig3_potential_data", tag),
+                    ["country", "tech", "minimum_cf", "gw_p05", "gw_p50", "gw_p95", "literature_low", "literature_high"],
+                    potential_rows)
+        S.write_csv(s, _name("fig3_abatement_data", tag),
+                    ["country", "benchmark", "co2_p50_mt_yr", "co2_p05_mt_yr", "co2_p95_mt_yr", "displaced_share_pct", "regional_scope"],
+                    abatement_rows)
+        S.save(s, fig, _name("fig3_potential_abatement", tag))
+
+
+
 
 
 def fig4(ctx: Ctx) -> None:
+    """Portrait 5x2 spatial LCOE maps only; grey available cells without valid LCOE."""
+    from matplotlib.cm import ScalarMappable
+    from matplotlib.colors import Normalize
+    from matplotlib.patches import Patch
+
     s = ctx.s
-    vals = []
-    for iso in S.ISO:
-        for t in TECHS:
-            a, _, _ = ctx.raster(s.data_dir("outputs") / "lcoe" / f"lcoe_central_{iso}_{t}.tif")
-            vals.append(a[np.isfinite(a)])
-    allv = np.concatenate(vals)
-    vmin, vmax = float(np.percentile(allv, 1)), float(np.percentile(allv, 99))
+    cmap = plt.get_cmap("viridis_r").copy()
+    cmap.set_under("#3B0F70")
+    cmap.set_over("#B2182B")
+    norm = Normalize(vmin=25.0, vmax=85.0, clip=False)
+    sm = ScalarMappable(norm=norm, cmap=cmap)
     for tag, isos in _groups(list(S.ISO)):
         n = len(isos)
-        fig = plt.figure(figsize=S.size(s, _width(tag), 112 if tag == "all" else 160))
-        axs, cax = layout(fig, [3, 1.1, 3, 1.1], n, hspace=0.45)
+        fig = plt.figure(figsize=S.size(s, "double", 218 if tag == "all" else 92))
+        gs = fig.add_gridspec(n, 2, left=0.115, right=0.985, top=0.925, bottom=0.205,
+                              wspace=0.045, hspace=0.105)
+        axs = np.array([[fig.add_subplot(gs[r, c]) for c in range(2)] for r in range(n)])
         rows = []
-        for r, t in enumerate(TECHS):
-            for c, iso in enumerate(isos):
-                ax, geo = axs[2 * r, c], ctx.geo(iso)
-                a, lon, lat = ctx.raster(s.data_dir("outputs") / "lcoe" / f"lcoe_central_{iso}_{t}.tif")
-                im = draw_raster(ax, geo, a, lon, lat, cmap=s.figures.sequential_cmap, vmin=vmin, vmax=vmax)
-                frame(ax, geo, s.figures.scale_bar_km[iso])
-                if r == 0:
-                    col_title(fig, ax, iso, s.figures.min_font_pt + 1)
-                if c == 0:
-                    ax.text(-0.02, 0.5, NAME[t], rotation=90, ha="right", va="center", transform=ax.transAxes)
-                axi = axs[2 * r + 1, c]
-                sc = ctx.js("lcoe", iso)["techs"][t]["supply_curve"]
-                sh, y = np.array(sc["share"]), np.array(sc["lcoe_usd_mwh"])
-                axi.fill_between(100 * sh, y[:, 0], y[:, 2], color=s.figures.colors[t], alpha=0.25, lw=0)
-                axi.plot(100 * sh, y[:, 1], color=s.figures.colors[t])
-                axi.set_xlabel("Capacity share (%)" if r == 1 else "")
-                axi.set_ylabel("LCOE (USD/MWh)" if c == 0 else "")
-                rows += [(iso, t, float(a_), float(b[0]), float(b[1]), float(b[2])) for a_, b in zip(100 * sh, y)]
-        cb = fig.colorbar(im, cax=cax, orientation="horizontal")
-        cb.set_label("LCOE, central parameters (USD/MWh); same scale in every country")
-        S.write_csv(s, _name("fig4_data", tag), ["country", "tech", "capacity_share_pct", "lcoe_p05", "lcoe_p50", "lcoe_p95"], rows)
+        fig.text(0.32, 0.966, "Solar PV", ha="center", va="center", fontsize=7.5, weight="bold")
+        fig.text(0.75, 0.966, "Onshore wind", ha="center", va="center", fontsize=7.5, weight="bold")
+        grey = plt.get_cmap("Greys")
+        from matplotlib.colors import ListedColormap
+        grey = ListedColormap(["#C8CDD3"])
+        for r, iso in enumerate(isos):
+            geo = ctx.geo(iso, padding=0.02)
+            for c, tech in enumerate(TECHS):
+                ax = axs[r, c]
+                fa, lon, lat = ctx.raster(s.data_dir("interim") / iso / "criteria" / tech / "f_avail.tif")
+                lcoe, llon, llat = ctx.raster(s.data_dir("outputs") / "lcoe" / f"lcoe_central_{iso}_{tech}.tif")
+                if fa.shape != lcoe.shape:
+                    raise ValueError(f"{iso} {tech}: available-area and LCOE raster shapes differ")
+                eligible = np.isfinite(fa) & (fa > 0)
+                base = np.where(eligible, 1.0, np.nan)
+                value = np.where(eligible & np.isfinite(lcoe), lcoe, np.nan)
+                draw_raster(ax, geo, base, lon, lat, cmap=grey, vmin=0, vmax=1)
+                draw_raster(ax, geo, value, llon, llat, cmap=cmap, norm=norm)
+                frame(ax, geo, 0)
+                if c == 1:
+                    _scale_bar_inside(ax, geo, s.figures.scale_bar_km[iso])
+                _card_border(ax)
+                mask = np.isfinite(value)
+                step = max(1, int(np.ceil(np.count_nonzero(mask)/10000)))
+                LON, LAT = np.meshgrid(lon, lat)
+                rows.extend((iso, tech, float(x), float(y), float(v))
+                            for x, y, v in zip(LON[mask][::step], LAT[mask][::step], value[mask][::step], strict=True))
+            pos = axs[r, 0].get_position()
+            fig.text(0.065, (pos.y0+pos.y1)/2, iso, ha="center", va="center",
+                     rotation=90, fontsize=7.2, weight="bold")
+        cax = fig.add_axes([0.30, 0.115, 0.47, 0.018])
+        cb = fig.colorbar(sm, cax=cax, orientation="horizontal", extend="both")
+        cb.set_ticks([25, 40, 55, 70, 85]); cb.ax.tick_params(labelsize=6.0, length=2, pad=2)
+        fig.text(0.535, 0.151, "Spatial LCOE, central parameters (USD/MWh)",
+                 ha="center", va="bottom", fontsize=6.7)
+        fig.legend(handles=[Patch(facecolor="#C8CDD3", edgecolor="#888888",
+                                  label="Available area without valid LCOE")],
+                   loc="lower left", bbox_to_anchor=(0.08, 0.045), frameon=False, fontsize=6.1)
+        _compass_rose(fig, (0.84, 0.035, 0.105, 0.115))
+        S.write_csv(s, _name("fig4_lcoe_map_data", tag),
+                    ["country", "tech", "lon", "lat", "lcoe_usd_mwh"], rows)
         S.save(s, fig, _name("fig4_lcoe", tag))
 
 
+
+
 def fig5(ctx: Ctx) -> None:
+    """Framed 2x3 country cards with data-driven active carbon-price tiers."""
+    from matplotlib.patches import Rectangle
+
     s = ctx.s
-    vmax = s.figures.carbon_price_cmap_max_usd_t
+    edges = np.array([0.0, 15.0, 30.0, 50.0, 75.0, 100.0, np.inf])
+    labels = ["<15", "15–30", "30–50", "50–75", "75–100", "≥100"]
+    colors = ["#355C7D", "#278DA5", "#38A169", "#E9C46A", "#F4A261", "#D94841"]
+
+    def country_data(iso):
+        res = ctx.js("retirement", iso)["techs"]
+        a, b = res[TECHS[0]], res[TECHS[1]]
+        ua, ub = a["unit_probability"], b["unit_probability"]
+        for key in ("lat", "lon", "capacity_mw", "fuel"):
+            v1, v2 = np.asarray(ua[key]), np.asarray(ub[key])
+            same = np.array_equal(v1, v2) if key == "fuel" else np.allclose(v1, v2, equal_nan=True)
+            if not same:
+                raise ValueError(f"{iso}: solar/wind thermal-unit order differs for {key}")
+        pa, pb = a["unit_carbon_price"], b["unit_carbon_price"]
+        if pa.get("capture_rate") != pb.get("capture_rate") or pa.get("radius_km") != pb.get("radius_km"):
+            raise ValueError(f"{iso}: solar/wind carbon-price settings do not match")
+        if float(pa["capture_rate"]) != float(s.competitiveness.map_capture_rate) or float(pa["radius_km"]) != float(s.competitiveness.map_radius_km):
+            raise ValueError(f"{iso}: F5 settings differ from active capture/radius configuration")
+        price = np.fmin(np.asarray(pa["p50_usd_t"], float), np.asarray(pb["p50_usd_t"], float))
+        return {"lat": np.asarray(ua["lat"], float), "lon": np.asarray(ua["lon"], float),
+                "capacity": np.asarray(ua["capacity_mw"], float),
+                "fuel": np.asarray(ua["fuel"], str), "price": price}
+
+    def active_bins(values):
+        finite = np.asarray(values, float)
+        finite = finite[np.isfinite(finite)]
+        counts = np.array([np.count_nonzero((finite >= edges[i]) & (finite < edges[i+1]))
+                           for i in range(len(labels))], dtype=int)
+        return [i for i, count in enumerate(counts) if count > 0], counts
+
+    def plot_map(ax, iso, d, active):
+        geo = ctx.geo(iso, padding=0.03)
+        ax.set_facecolor("#EFECE6")
+        geo.outline.plot(ax=ax, facecolor="#FAF8F5", edgecolor="none", zorder=0)
+        x, y = geo.xy(d["lon"], d["lat"])
+        price, fuel, cap = d["price"], d["fuel"], d["capacity"]
+        size = 7.0 + 8.0*np.sqrt(np.maximum(cap, 0)/max(1.0, float(np.nanmax(cap))))
+        for fuel_name, marker in (("coal", "o"), ("gas", "^")):
+            fm = np.char.lower(fuel).astype(str)
+            m_fuel = np.array([v.startswith(fuel_name) for v in fm])
+            for i in active:
+                m = m_fuel & np.isfinite(price) & (price >= edges[i]) & (price < edges[i+1])
+                if m.any():
+                    ax.scatter(x[m], y[m], s=size[m], marker=marker, c=colors[i],
+                               edgecolors="white", linewidths=0.25, alpha=0.96, zorder=3)
+            missing = m_fuel & ~np.isfinite(price)
+            if missing.any():
+                ax.scatter(x[missing], y[missing], s=size[missing], marker=marker,
+                           facecolors="none", edgecolors="#777777", linewidths=0.6, zorder=3)
+        frame(ax, geo, 0)
+        _scale_bar_inside(ax, geo, s.figures.scale_bar_km[iso])
+        _card_border(ax)
+        ax.text(0.035, 0.955, iso, transform=ax.transAxes, ha="left", va="top",
+                fontsize=7.8, weight="bold", color="#222222",
+                bbox={"facecolor":"white", "edgecolor":"none", "alpha":0.78, "pad":1.5})
+        return geo
+
     for tag, isos in _groups(list(S.ISO)):
-        n = len(isos)
-        fig = plt.figure(figsize=S.size(s, _width(tag), 62 if tag == "all" else 85))
-        axs, cax = layout(fig, [1], n)
-        rows = []
-        for c, iso in enumerate(isos):
-            ax, geo = axs[0, c], ctx.geo(iso)
-            frame(ax, geo, s.figures.scale_bar_km[iso])
-            col_title(fig, ax, iso, s.figures.min_font_pt + 1)
-            res = ctx.js("retirement", iso)["techs"]
-            ps = [np.array(res[t]["unit_carbon_price"]["p50_usd_t"], dtype=float) for t in TECHS if res[t].get("n_units")]
-            if not ps:
-                continue
-            with np.errstate(all="ignore"):
-                price = np.nanmin(np.vstack(ps), axis=0)
-            up = res[TECHS[0]]["unit_probability"]
-            x, y = geo.xy(up["lon"], up["lat"])
-            cap = np.array(up["capacity_mw"])
-            ok = np.isfinite(price)
-            ax.scatter(x[~ok], y[~ok], s=3 + 25 * cap[~ok] / cap.max(), c="#BBBBBB", edgecolors="none", label="not replaceable within the radius")
-            im = ax.scatter(x[ok], y[ok], s=3 + 25 * cap[ok] / cap.max(), c=np.minimum(price[ok], vmax), cmap=s.figures.sequential_cmap, vmin=0, vmax=vmax, edgecolors="none")
-            rows += [(iso, float(a), float(b), float(cp_), float(p) if np.isfinite(p) else None) for a, b, cp_, p in zip(up["lon"], up["lat"], cap, price)]
-        cb = fig.colorbar(im, cax=cax, orientation="horizontal")
-        cb.set_label("Break-even carbon price (USD/tCO2); grey = not replaceable; size = capacity")
-        S.write_csv(s, _name("fig5_data", tag), ["country", "lon", "lat", "capacity_mw", "carbon_price_usd_t"], rows)
+        data = {iso: country_data(iso) for iso in isos}
+        pooled = np.concatenate([data[iso]["price"] for iso in isos]) if data else np.array([])
+        active, counts = active_bins(pooled)
+        all_rows = []
+        if tag == "all":
+            fig = plt.figure(figsize=S.size(s, "double", 142))
+            gs = fig.add_gridspec(2, 3, left=0.035, right=0.985, top=0.965, bottom=0.055,
+                                  wspace=0.075, hspace=0.105)
+            axs = [fig.add_subplot(gs[r, c]) for r in range(2) for c in range(3)]
+            for index, iso in enumerate(isos):
+                plot_map(axs[index], iso, data[iso], active)
+                d = data[iso]
+                all_rows.extend((iso, float(lon), float(lat), str(fuel), float(cap),
+                                 float(p) if np.isfinite(p) else None)
+                                for lon, lat, fuel, cap, p in zip(d["lon"], d["lat"], d["fuel"], d["capacity"], d["price"], strict=True))
+            legend_ax = axs[5]
+            legend_ax.set_xlim(0, 1); legend_ax.set_ylim(0, 1); legend_ax.axis("off")
+            _card_border(legend_ax)
+            legend_ax.text(0.07, 0.94, "Break-even carbon price", ha="left", va="top",
+                           fontsize=7.2, weight="bold", transform=legend_ax.transAxes)
+            y = 0.82
+            for i in active:
+                legend_ax.add_patch(Rectangle((0.08, y-0.025), 0.075, 0.045,
+                                              transform=legend_ax.transAxes,
+                                              facecolor=colors[i], edgecolor="white"))
+                label = f"{labels[i]} USD/tCO₂   n={counts[i]}"
+                legend_ax.text(0.20, y, label, transform=legend_ax.transAxes,
+                               ha="left", va="center", fontsize=6.1)
+                y -= 0.095
+            legend_ax.plot([0.07, 0.93], [y-0.02, y-0.02], transform=legend_ax.transAxes,
+                           color="#DDDDDD", lw=0.6)
+            y -= 0.075
+            legend_ax.plot([0.12], [y], marker="o", color="#444444", ms=4,
+                           transform=legend_ax.transAxes, ls="")
+            legend_ax.text(0.23, y, "Coal", transform=legend_ax.transAxes, va="center", fontsize=6.0)
+            legend_ax.plot([0.53], [y], marker="^", color="#444444", ms=4,
+                           transform=legend_ax.transAxes, ls="")
+            legend_ax.text(0.64, y, "Gas", transform=legend_ax.transAxes, va="center", fontsize=6.0)
+            y -= 0.09
+            legend_ax.plot([0.12], [y], marker="o", markerfacecolor="none",
+                           markeredgecolor="#777777", ms=4, transform=legend_ax.transAxes, ls="")
+            legend_ax.text(0.23, y, "No eligible estimate", transform=legend_ax.transAxes,
+                           va="center", fontsize=6.0)
+            rose_ax = legend_ax.inset_axes([0.76, 0.025, 0.19, 0.25])
+            _draw_compass(rose_ax)
+        else:
+            iso = isos[0]
+            active, counts = active_bins(data[iso]["price"])
+            fig = plt.figure(figsize=S.size(s, "double", 112))
+            ax = fig.add_axes([0.035, 0.035, 0.93, 0.93])
+            plot_map(ax, iso, data[iso], active)
+            # Compact white legend box inside the map; count only active bins.
+            leg = ax.inset_axes([0.61, 0.035, 0.365, 0.48])
+            leg.set_facecolor((1, 1, 1, 0.94)); leg.set_xlim(0, 1); leg.set_ylim(0, 1)
+            for sp in leg.spines.values():
+                sp.set_color("#CCCCCC"); sp.set_linewidth(0.55)
+            leg.set_xticks([]); leg.set_yticks([])
+            leg.text(0.07, 0.94, "Carbon price (USD/tCO₂)", fontsize=5.8,
+                     weight="bold", va="top")
+            y = 0.82
+            for i in active:
+                leg.add_patch(Rectangle((0.07, y-0.023), 0.09, 0.045,
+                                        transform=leg.transAxes, facecolor=colors[i], edgecolor="white"))
+                leg.text(0.22, y, f"{labels[i]}  n={counts[i]}", fontsize=5.35,
+                         transform=leg.transAxes, va="center")
+                y -= 0.105
+            y -= 0.015
+            leg.text(0.07, y, "● Coal     ▲ Gas", fontsize=5.4, transform=leg.transAxes, va="center")
+            y -= 0.10
+            leg.text(0.07, y, "○ No eligible estimate", fontsize=5.4,
+                     transform=leg.transAxes, va="center")
+            rose_ax = ax.inset_axes([0.82, 0.80, 0.15, 0.16])
+            _draw_compass(rose_ax)
+            d = data[iso]
+            all_rows.extend((iso, float(lon), float(lat), str(fuel), float(cap),
+                             float(p) if np.isfinite(p) else None)
+                            for lon, lat, fuel, cap, p in zip(d["lon"], d["lat"], d["fuel"], d["capacity"], d["price"], strict=True))
+        S.write_csv(s, _name("fig5_data", tag),
+                    ["country", "lon", "lat", "fuel", "capacity_mw", "carbon_price_usd_t"], all_rows)
         S.save(s, fig, _name("fig5_thermal_carbon_price", tag))
+
 
 
 def _anchor_pct(ctx: Ctx, iso: str) -> Dict[str, float]:
@@ -263,136 +687,162 @@ def _anchor_pct(ctx: Ctx, iso: str) -> Dict[str, float]:
     return {k: v["pct_gdp"] for k, v in a.items() if v.get("value") is not None and v.get("pct_gdp") is not None}
 
 
-def fig6(ctx: Ctx) -> None:
+def fig7(ctx: Ctx) -> None:
+    """2x5 capacity and LCOE panels with total-value labels and foreground intervals."""
+    from matplotlib.patches import Patch
+
     s = ctx.s
+    labels, keys = ["Current", "Official", "Paris"], ["i", "ii", "iii"]
+    colors = [s.figures.colors["solar_pv"], s.figures.colors["wind_onshore"]]
     for tag, isos in _groups(list(S.ISO)):
         n = len(isos)
-        fig, axs = plt.subplots(1, n, figsize=S.size(s, _width(tag), 62 if tag == "all" else 85), squeeze=False)
+        fig = plt.figure(figsize=S.size(s, "double", 116 if tag == "all" else 122))
+        gs = fig.add_gridspec(2, n, left=0.06, right=0.99, top=0.865, bottom=0.17,
+                              wspace=0.18, hspace=0.30, height_ratios=[1.2, 0.88])
+        axs = np.array([[fig.add_subplot(gs[r, c]) for c in range(n)] for r in range(2)])
+        for c in range(1, n):
+            axs[1, c].sharey(axs[1, 0])
         rows = []
+        error_proxy = None
         for c, iso in enumerate(isos):
-            ax = axs[0, c]
-            d = ctx.js("investment", iso)
-            g = np.array(d["budgets"]["grid_pct_gdp"])
-            b = d["by_budget"]["grid"]
-            ax.fill_between(g, 100 * np.array(b["disp_share"]["p05"]), 100 * np.array(b["disp_share"]["p95"]), color=s.figures.colors["solar_pv"], alpha=0.25, lw=0)
-            ax.plot(g, 100 * np.array(b["disp_share"]["p50"]), color=s.figures.colors["solar_pv"])
-            ax.set_ylim(0, 100)
-            ax.set_xlim(0, g.max())
-            ax.set_xlabel("Investment (% of GDP/yr)")
-            ax.set_title(iso, fontsize=s.figures.min_font_pt + 1)
-            if c == 0:
-                ax.set_ylabel("Fossil generation displaced (%), orange")
-            ax2 = ax.twinx()
-            ax2.spines["right"].set_visible(True)
-            ax2.fill_between(g, b["co2_mt_yr"]["p05"], b["co2_mt_yr"]["p95"], color=s.figures.colors["wind_onshore"], alpha=0.2, lw=0)
-            ax2.plot(g, b["co2_mt_yr"]["p50"], color=s.figures.colors["wind_onshore"])
-            ax2.set_ylim(bottom=0)
-            if c == n - 1:
-                ax2.set_ylabel("MtCO2/yr avoided, blue")
-            for k, pc in _anchor_pct(ctx, iso).items():
-                ax.axvline(min(pc, g.max()), color="black", lw=0.8, ls=ANCHOR_LS[k])
-                if pc > g.max():
-                    ax.text(g.max(), 97 - 7 * ("i", "ii", "iii").index(k), f"({k}) {pc:.1f}%", ha="right", va="top", fontsize=s.figures.min_font_pt)
-            rows += [(iso, float(x), float(a), float(bb), float(cc_), float(e0), float(e1), float(e2)) for x, a, bb, cc_, e0, e1, e2 in zip(
-                g, b["disp_share"]["p05"], b["disp_share"]["p50"], b["disp_share"]["p95"], b["co2_mt_yr"]["p05"], b["co2_mt_yr"]["p50"], b["co2_mt_yr"]["p95"])]
-        handles = [Line2D([0], [0], color="black", ls=ANCHOR_LS[k], lw=0.8, label=ANCHOR_LABEL[k]) for k in ("i", "ii", "iii")]
-        fig.legend(handles=handles, loc="lower center", ncol=3, frameon=False)
-        fig.tight_layout(rect=(0, 0.1, 1, 1))
-        S.write_csv(s, _name("fig6_data", tag), ["country", "pct_gdp", "displaced_p05", "displaced_p50", "displaced_p95", "mtco2_p05", "mtco2_p50", "mtco2_p95"], rows)
-        S.save(s, fig, _name("fig6_displaced_vs_investment", tag))
+            inv = ctx.js("investment", iso)
+            top, bottom = axs[0, c], axs[1, c]
+            annotations = []
+            high_values = []
+            current_disp = None
+            for j, (key, label) in enumerate(zip(keys, labels, strict=True)):
+                budget, anchor = _scenario_anchor(inv, key)
+                if budget is None:
+                    top.text(j, 0.025, "N/A", transform=top.get_xaxis_transform(),
+                             ha="center", va="bottom", fontsize=5.8, color="#888888")
+                    bottom.text(j, 0.025, "N/A", transform=bottom.get_xaxis_transform(),
+                                ha="center", va="bottom", fontsize=5.8, color="#888888")
+                    rows.append((iso, label, None, None, None, None, None, None, None, None, bool(anchor.get("region", False))))
+                    continue
+                sol = float(budget["gw_solar_pv"]["p50"][0])
+                win = float(budget["gw_wind_onshore"]["p50"][0])
+                total = budget["gw_total"]
+                med, lo, hi = (float(total[k][0]) for k in ("p50", "p05", "p95"))
+                region = bool(anchor.get("region", False))
+                hatch = "//" if region else None
+                top.bar(j, sol, width=0.62, color=colors[0], edgecolor="white", linewidth=0.35,
+                        hatch=hatch, zorder=2)
+                top.bar(j, win, width=0.62, bottom=sol, color=colors[1], edgecolor="white",
+                        linewidth=0.35, hatch=hatch, zorder=2)
+                top.errorbar(j, med, yerr=[[max(0, med-lo)], [max(0, hi-med)]], fmt="none",
+                             ecolor="#222222", elinewidth=0.8, capsize=2, zorder=5)
+                lcoe = budget["lcoe"]
+                lc_med, lc_lo, lc_hi = (float(lcoe[k][0]) for k in ("p50", "p05", "p95"))
+                err = bottom.errorbar(j, lc_med,
+                                      yerr=[[max(0, lc_med-lc_lo)], [max(0, lc_hi-lc_med)]],
+                                      fmt="o", color="#333333", ms=3, ecolor="#333333",
+                                      elinewidth=0.8, capsize=2, zorder=5)
+                err.set_label("Median & P5–P95")
+                if error_proxy is None:
+                    error_proxy = err
+                bottom.annotate(f"{lc_med:.0f}", (j, lc_med), xytext=(4, 2),
+                                textcoords="offset points", fontsize=5.5, color="#444444",
+                                ha="left", va="bottom", zorder=6)
+                high_values.append(hi)
+                annotations.append((j, med, hi))
+                disp = float(budget["disp_share"]["p50"][0])
+                if key == "i":
+                    current_disp = disp
+                rows.append((iso, label, float(anchor.get("value")), sol, win,
+                             lo, med, hi, lc_med, disp*100.0, region))
+            top.set_xticks(range(3)); top.set_xticklabels([])
+            bottom.set_xticks(range(3)); bottom.set_xticklabels(labels, fontsize=6.0)
+            top.set_title(iso, fontsize=7.5, weight="bold", pad=3)
+            top.set_ylabel("Capacity bought (GW)" if c == 0 else "", fontsize=7)
+            bottom.set_ylabel("Mean LCOE (USD/MWh)" if c == 0 else "", fontsize=7)
+            top.set_xlim(-0.55, 2.55); bottom.set_xlim(-0.55, 2.55)
+            ymax = max(high_values)*1.27 if high_values else 1.0
+            top.set_ylim(0, ymax)
+            for j, med, hi in annotations:
+                top.annotate(f"{med:.0f} GW", (j, hi), xytext=(0, 3),
+                             textcoords="offset points", ha="center", va="bottom",
+                             fontsize=5.25, color="#333333", zorder=7)
+            top.grid(axis="y", color="#DDDDDD", linewidth=0.45, alpha=0.65, zorder=0)
+            bottom.set_ylim(30, 80)
+            bottom.grid(axis="y", color="#DDDDDD", linewidth=0.45, alpha=0.65, zorder=0)
+            if c > 0:
+                top.tick_params(labelleft=False); bottom.tick_params(labelleft=False)
+            if iso == "BRA" and current_disp is not None and current_disp >= 0.999:
+                top.text(0.97, 0.96, "100% fossil displaced at Current",
+                         transform=top.transAxes, ha="right", va="top",
+                         fontsize=5.25, color="#555555")
+            _style_axes(top); _style_axes(bottom)
+        handles = [Patch(facecolor=colors[0], label="Solar PV"),
+                   Patch(facecolor=colors[1], label="Onshore wind"),
+                   Patch(facecolor="white", edgecolor="#555555", hatch="//", label="Regional benchmark"),
+                   error_proxy if error_proxy is not None else Line2D([], [], marker="o", linestyle="none", color="#333333", label="Median & P5–P95")]
+        fig.legend(handles=handles, loc="upper center", bbox_to_anchor=(0.52, 0.985),
+                   ncol=4, frameon=False, fontsize=6.4, columnspacing=1.4, handlelength=1.6)
+        fig.text(0.52, 0.055, "Investment benchmark", ha="center", va="center", fontsize=7)
+        S.write_csv(s, _name("fig7_data", tag),
+                    ["country", "benchmark", "budget_usd_bn_yr", "solar_gw_p50", "wind_gw_p50",
+                     "total_gw_p05", "total_gw_p50", "total_gw_p95", "mean_lcoe_p50",
+                     "displaced_share_pct", "regional_scope"], rows)
+        S.save(s, fig, _name("fig7_mix_and_lcoe_by_anchor", tag))
 
-
-def fig7(ctx: Ctx) -> None:
-    s = ctx.s
-    keys = ("i", "ii", "iii")
-    fig, axs = plt.subplots(2, 1, figsize=S.size(s, "one_and_half", 110), sharex=True)
-    rows = []
-    x = np.arange(len(S.ISO))
-    wd = 0.26
-    for ki, k in enumerate(keys):
-        for xi, iso in enumerate(S.ISO):
-            d = ctx.js("investment", iso)
-            a = d["anchors"][k]
-            pos = xi + (ki - 1) * wd
-            if a.get("value") is None:
-                axs[0].text(pos, 0.5, "n/a", ha="center", va="bottom", rotation=90)
-                continue
-            b = d["by_budget"][f"anchor_{k}"]
-            sol, win, tot = b["gw_solar_pv"]["p50"][0], b["gw_wind_onshore"]["p50"][0], b["gw_total"]
-            axs[0].bar(pos, sol, wd, color=s.figures.colors["solar_pv"], hatch="//" if a.get("region") else None, edgecolor="white", lw=0.3)
-            axs[0].bar(pos, win, wd, bottom=sol, color=s.figures.colors["wind_onshore"], hatch="//" if a.get("region") else None, edgecolor="white", lw=0.3)
-            axs[0].errorbar(pos, sol + win, yerr=[[sol + win - tot["p05"][0]], [tot["p95"][0] - sol - win]], color="black", lw=0.6, capsize=1.5)
-            lc = b["lcoe"]
-            axs[1].errorbar(pos, lc["p50"][0], yerr=[[lc["p50"][0] - lc["p05"][0]], [lc["p95"][0] - lc["p50"][0]]], fmt="o", color="black", ms=3, lw=0.6, capsize=1.5)
-            rows.append((iso, k, a["value"], bool(a.get("region")), sol, win, tot["p05"][0], tot["p50"][0], tot["p95"][0], lc["p05"][0], lc["p50"][0], lc["p95"][0], b["saturated_share"][0]))
-    axs[0].set_ylabel("Capacity bought (GW)")
-    axs[1].set_ylabel("Mean LCOE (USD/MWh)")
-    axs[1].set_xticks(x); axs[1].set_xticklabels(S.ISO)
-    handles = [plt.Rectangle((0, 0), 1, 1, color=s.figures.colors["solar_pv"], label="solar PV"), plt.Rectangle((0, 0), 1, 1, color=s.figures.colors["wind_onshore"], label="onshore wind"),
-               plt.Rectangle((0, 0), 1, 1, fc="white", ec="black", hatch="//", label="regional value (no country value)")]
-    axs[0].legend(handles=handles, frameon=False, loc="upper left", bbox_to_anchor=(0.0, 1.0), ncol=1)
-    for ki, k in enumerate(keys):
-        axs[1].text(0.01 + ki * 0.14, -0.28, f"bars left to right in each country: {ANCHOR_LABEL['i']}, {ANCHOR_LABEL['ii']}, {ANCHOR_LABEL['iii']}" if ki == 0 else "", transform=axs[1].transAxes, va="top")
-    fig.tight_layout()
-    S.write_csv(s, "fig7_data", ["country", "anchor", "budget_usd_bn_yr", "regional", "gw_solar_p50", "gw_wind_p50", "gw_total_p05", "gw_total_p50", "gw_total_p95", "lcoe_p05", "lcoe_p50", "lcoe_p95", "share_of_draws_exhausting_stock"], rows)
-    S.save(s, fig, "fig7_mix_and_lcoe_by_anchor")
-    for iso in S.ISO:
-        fig, ax = plt.subplots(figsize=S.size(s, "single", 70))
-        d = ctx.js("investment", iso)
-        for ki, k in enumerate(keys):
-            a = d["anchors"][k]
-            if a.get("value") is None:
-                ax.text(ki, 0.5, "n/a", ha="center", rotation=90)
-                continue
-            b = d["by_budget"][f"anchor_{k}"]
-            sol, win = b["gw_solar_pv"]["p50"][0], b["gw_wind_onshore"]["p50"][0]
-            ax.bar(ki, sol, 0.6, color=s.figures.colors["solar_pv"]); ax.bar(ki, win, 0.6, bottom=sol, color=s.figures.colors["wind_onshore"])
-        ax.set_xticks(range(3)); ax.set_xticklabels(["(i)", "(ii)", "(iii)"]); ax.set_ylabel("Capacity bought (GW)"); ax.set_title(iso)
-        fig.tight_layout()
-        S.save(s, fig, f"fig7_mix_and_lcoe_by_anchor_{iso}")
 
 
 def fig8(ctx: Ctx) -> None:
+    """Five-country map of the central-parameter D-55 allocation (1% GDP/year)."""
+
     s = ctx.s
     for tag, isos in _groups(list(S.ISO)):
         n = len(isos)
-        fig = plt.figure(figsize=S.size(s, _width(tag), 66 if tag == "all" else 88))
-        axs, cax = layout(fig, [1], n)
-        cax.set_axis_off()
+        fig = plt.figure(figsize=S.size(s, "double" if tag == "all" else "single", 78 if tag == "all" else 96))
+        gs = fig.add_gridspec(1, n, left=0.045, right=0.985, top=0.90, bottom=0.20, wspace=0.18)
+        axs = [fig.add_subplot(gs[0, c]) for c in range(n)]
         rows = []
         for c, iso in enumerate(isos):
-            ax, geo = axs[0, c], ctx.geo(iso)
-            frame(ax, geo, s.figures.scale_bar_km[iso])
-            col_title(fig, ax, iso, s.figures.min_font_pt + 1)
-            f = ctx.facts(iso)["anchors"].get("ii")
-            if f is None:
-                ax.text(0.5, 0.5, "no numeric\nplan value\nfor this scope", transform=ax.transAxes, ha="center", va="center")
-                continue
-            st = f["sites"]
+            ax, geo = axs[c], ctx.geo(iso, padding=0.03)
+            ax.set_facecolor("#EFECE6")
+            geo.outline.plot(ax=ax, facecolor="#FAF8F5", edgecolor="none", zorder=0)
+            fact_doc = ctx.facts(iso)
+            f = _find_d55_facts(fact_doc)
+            st, du = f["sites"], f["displaced_units"]
             x, y = geo.xy(st["lon"], st["lat"])
-            for t in TECHS:
-                gw = np.array(st[f"gw_{t}"])
-                m = gw > 0
-                ax.scatter(x[m], y[m], s=2 + 40 * gw[m] / max(1e-9, np.nanmax([np.max(st["gw_solar_pv"]), np.max(st["gw_wind_onshore"])])), c=s.figures.colors[t], alpha=0.8, edgecolors="none", marker="s")
-            du = f["displaced_units"]
+            max_gw = max(float(np.nanmax(np.asarray(st.get(f"gw_{t}", [0]), float))) for t in TECHS)
+            max_gw = max(max_gw, 1e-12)
+            for tech in TECHS:
+                gw = np.asarray(st[f"gw_{tech}"], dtype=float)
+                mask = np.isfinite(gw) & (gw > 0)
+                if mask.any():
+                    ax.scatter(x[mask], y[mask], s=3+26*np.sqrt(gw[mask]/max_gw),
+                               c=s.figures.colors[tech], alpha=0.86, edgecolors="none", marker="s", zorder=2)
             ux, uy = geo.xy(du["lon"], du["lat"])
-            ax.scatter(ux, uy, s=3 + 20 * np.array(du["capacity_mw"]) / max(1.0, max(du["capacity_mw"])), facecolors="none", edgecolors="black", linewidths=0.5, marker="^")
-            rows += [(iso, "site", float(a), float(b), float(g1), float(g2)) for a, b, g1, g2 in zip(st["lon"], st["lat"], st["gw_solar_pv"], st["gw_wind_onshore"])]
-            rows += [(iso, "thermal", float(a), float(b), float(cp_), float(sh)) for a, b, cp_, sh in zip(du["lon"], du["lat"], du["capacity_mw"], du["displaced_share"])]
-        handles = [Line2D([0], [0], marker="s", ls="", color=s.figures.colors["solar_pv"], label="solar PV sites bought"), Line2D([0], [0], marker="s", ls="", color=s.figures.colors["wind_onshore"], label="onshore wind sites bought"),
-                   Line2D([0], [0], marker="^", ls="", mfc="none", mec="black", label="thermal units displaced")]
-        cax.legend(handles=handles, loc="center", ncol=3, frameon=False)
-        S.write_csv(s, _name("fig8_data", tag), ["country", "kind", "lon", "lat", "value1", "value2"], rows)
-        S.save(s, fig, _name("fig8_anchor_ii_map", tag))
+            cap = np.asarray(du["capacity_mw"], dtype=float)
+            if cap.size:
+                ax.scatter(ux, uy, s=4+18*np.sqrt(cap/max(1.0, float(np.nanmax(cap)))),
+                           facecolors="none", edgecolors="#222222", linewidths=0.55, marker="^", zorder=3)
+            frame(ax, geo, 0); _scale_bar_inside(ax, geo, s.figures.scale_bar_km[iso]); _card_border(ax)
+            ax.set_title(iso, fontsize=7.5, weight="bold", pad=3)
+            rows.extend((iso, "renewable_site", float(lon), float(lat), float(gw_solar), float(gw_wind))
+                        for lon, lat, gw_solar, gw_wind in zip(st["lon"], st["lat"], st["gw_solar_pv"], st["gw_wind_onshore"], strict=True))
+            rows.extend((iso, "displaced_thermal_unit", float(lon), float(lat), float(cap_mw), float(share))
+                        for lon, lat, cap_mw, share in zip(du["lon"], du["lat"], du["capacity_mw"], du["displaced_share"], strict=True))
+            _style_axes(ax)
+        handles = [Line2D([], [], marker="s", ls="", color=s.figures.colors["solar_pv"], label="Solar PV sites"),
+                   Line2D([], [], marker="s", ls="", color=s.figures.colors["wind_onshore"], label="Onshore-wind sites"),
+                   Line2D([], [], marker="^", ls="", markerfacecolor="none", markeredgecolor="#222222", label="Thermal units displaced")]
+        fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 0.045),
+                   ncol=3, frameon=False, fontsize=6.3, columnspacing=1.5)
+        S.write_csv(s, _name("fig8_d55_data", tag),
+                    ["country", "feature", "lon", "lat", "value1", "value2"], rows)
+        S.save(s, fig, _name("fig8_d55_spatial_allocation", tag))
 
 
-FIGS = {1: fig1, 2: fig2, 3: fig3, 4: fig4, 5: fig5, 6: fig6, 7: fig7, 8: fig8}
+
+FIGS = {1: fig1, 2: fig2, 3: fig3, 4: fig4, 5: fig5, 7: fig7, 8: fig8}
 
 
 def main(argv=None) -> int:
     root = Path(__file__).resolve().parents[3]
     ap = argparse.ArgumentParser()
-    ap.add_argument("--figs", default="1,2,3,4,5,6,7,8")
+    ap.add_argument("--figs", default="1,2,3,4,5,7,8")
     a = ap.parse_args(argv)
     s = load_settings(root / "config" / "settings.yaml")
     S.apply(s)

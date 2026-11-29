@@ -10,7 +10,7 @@ import numpy as np
 class GeoInfo:
     """Albers equal-area projection fitted to the extent of the country outline."""
 
-    def __init__(self, settings, iso: str, name: str):
+    def __init__(self, settings, iso: str, name: str, padding: float = 0.02):
         import geopandas as gpd
         from pyproj import CRS, Transformer
 
@@ -24,8 +24,13 @@ class GeoInfo:
         self.crs = CRS.from_proj4(f"+proj=aea +lat_1={lat1:.4f} +lat_2={lat2:.4f} +lat_0={(b[1] + b[3]) / 2:.4f} +lon_0={lon0:.4f} +datum=WGS84 +units=m +no_defs")
         self.tf = Transformer.from_crs("EPSG:4326", self.crs, always_xy=True)
         self.outline = g.to_crs(self.crs)
+        p1 = settings.paths.raw_root / "countries_borders" / name / f"gadm41_{iso}_1.shp"
+        try:
+            self.admin1 = gpd.read_file(p1).to_crs(self.crs) if p1.is_file() else None
+        except Exception:
+            self.admin1 = None
         xmin, ymin, xmax, ymax = self.outline.total_bounds
-        pad = 0.02 * max(xmax - xmin, ymax - ymin)
+        pad = float(padding) * max(xmax - xmin, ymax - ymin)
         self.extent = (xmin - pad, xmax + pad, ymin - pad, ymax + pad)
         self.iso = iso
 
@@ -55,16 +60,17 @@ def draw_raster(ax, geo: GeoInfo, a: np.ndarray, lon: np.ndarray, lat: np.ndarra
     return ax.pcolormesh(X, Y, np.ma.masked_invalid(a), shading="auto", rasterized=True, **kw)
 
 
-def frame(ax, geo: GeoInfo, scale_km: float) -> None:
-    """Outline, equal aspect, no axes; scale bar and compass in a strip below the map (no overlap with the data)."""
-    geo.outline.boundary.plot(ax=ax, color="#333333", linewidth=0.4)
+def frame(ax, geo: GeoInfo, scale_km: float = 0) -> None:
+    if getattr(geo, "admin1", None) is not None:
+        geo.admin1.boundary.plot(ax=ax, color="#666666", linewidth=0.35, alpha=0.5, zorder=4)
+    geo.outline.boundary.plot(ax=ax, color="#333333", linewidth=0.8, zorder=5)
     x0, x1, y0, y1 = geo.extent
-    ax.set_xlim(x0, x1); ax.set_ylim(y0, y1)
-    ax.set_aspect("equal")
-    ax.set_axis_off()
-    L = scale_km * 1000.0
-    ax.plot([x0, x0 + L], [y0 - 0.03 * (y1 - y0)] * 2, color="black", lw=1.4, clip_on=False, solid_capstyle="butt")
-    ax.text(x0, y0 - 0.075 * (y1 - y0), f"{scale_km:,.0f} km", ha="left", va="top", clip_on=False)
-    xa = x1 - 0.04 * (x1 - x0)
-    ax.annotate("", xy=(xa, y0 - 0.0 * (y1 - y0)), xytext=(xa, y0 - 0.075 * (y1 - y0)), arrowprops={"arrowstyle": "-|>", "color": "black", "lw": 0.8}, annotation_clip=False)
-    ax.text(xa, y0 - 0.10 * (y1 - y0), "N", ha="center", va="top", clip_on=False)
+    ax.set_xlim(x0, x1); ax.set_ylim(y0, y1); ax.set_aspect("equal"); ax.set_axis_off()
+    if scale_km and scale_km > 0:
+        length = float(scale_km)*1000.0; y = y0 + 0.075*(y1-y0); x = x0 + 0.055*(x1-x0)
+        ax.plot([x, x+length], [y, y], color="#222222", lw=1.15, zorder=6)
+        ax.text(x, y+0.018*(y1-y0), f"{scale_km:,.0f} km", ha="left", va="bottom", fontsize=5.8,
+                bbox={"facecolor":"white", "edgecolor":"none", "alpha":0.78, "pad":1.0}, zorder=6)
+
+
+

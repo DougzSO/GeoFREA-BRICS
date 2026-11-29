@@ -12,7 +12,7 @@
     "C6b": {"title": "Approved downloads", "status": "DONE"},
     "C7": {"title": "Spatial harmonization", "status": "PARTIAL"},
     "C8": {"title": "Criteria and correlation matrix", "status": "DONE"},
-    "C8b": {"title": "Parameter source compilation (no decisions)", "status": "DONE"},
+    "C8b": {"title": "Parameter source compilation (no decisions)", "status": "PARCIAL"},
     "C8c": {"title": "Literature reading and source closure; D-31..D-37", "status": "PARCIAL"},
     "C8d": {"title": "Paywalled PDFs and parameter closure; D-38", "status": "DONE"},
     "C9": {"title": "Deterministic suitability (median AHP + TOPSIS 4 criteria); D-39, D-40", "status": "DONE"},
@@ -24,8 +24,8 @@
     "C13": {"title": "Competitiveness and thermal screening; D-47, D-48, D-49", "status": "DONE"},
     "C13b": {"title": "Going-forward cost, carbon price, replacement cost; D-50, D-51, D-52 (observed costs pending: OQ-34, OQ-35)", "status": "PARTIAL"},
     "C13c": {"title": "Observed costs, investment scenarios (D-54), figure plan (D-53); anchors partial (OQ-36..OQ-40)", "status": "PARTIAL"},
-    "C14": {"title": "Global sensitivity", "status": "PENDING"},
-    "C15": {"title": "Independent validation", "status": "PENDING"},
+    "C14": {"title": "Global sensitivity", "status": "DONE", "date": "2026-11-26", "report": "run C14_FIXED_20261126_A"},
+    "C15": {"title": "Independent validation", "status": "PARTIAL"},
     "C16": {"title": "Final run, figures, manuscript numbers", "status": "PENDING"},
     "C17": {"title": "Independent audit (new session)", "status": "PENDING"}
   }

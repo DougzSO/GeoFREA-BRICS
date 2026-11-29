@@ -4,7 +4,6 @@ This index is the navigation page for the project documentation. Paths below des
 
 ## Active continuity
 
-- [`HANDOFF.md`](HANDOFF.md) — the single active project handoff. Start here when resuming work.
 - [`METHODOLOGY.md`](METHODOLOGY.md) — authoritative formal decision history (D-01…D-56).
 - [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md) — unresolved methodological/data questions.
 - [`LIMITATIONS.md`](LIMITATIONS.md) — limitations, their origin and treatment.
@@ -22,16 +21,14 @@ This index is the navigation page for the project documentation. Paths below des
 
 - `RESULTS_C*.md` — generated command results. These remain at the `docs/` root until report generators and their tests are updated to support a new path.
 - [`FIGURE_PLAN.md`](FIGURE_PLAN.md) — canonical eight-figure plan; preserve this file.
-- [`FIGURE_DESIGN_GUIDE.md`](FIGURE_DESIGN_GUIDE.md) — publication design guidance.
-- [`MANUSCRIPT_SKELETON.md`](MANUSCRIPT_SKELETON.md) — current manuscript outline.
-- [`ARTICLE_TEXT_BANK.md`](ARTICLE_TEXT_BANK.md) — approved/reusable English methodological and interpretative wording.
 
 ## Review and quality
 
-- [`REVIEWER_RESPONSE_MATRIX.md`](REVIEWER_RESPONSE_MATRIX.md) and A7 documents are legacy working registers pending consolidation into one canonical matrix at `review/REVIEWER_CLOSURE_MATRIX.md`.
-- [`C14_REMEDIATION_PLAN.md`](C14_REMEDIATION_PLAN.md) — current C14 correction, provenance and rerun specification.
-- [`TERMINAL_PLAYBOOK.md`](TERMINAL_PLAYBOOK.md) — operational PowerShell procedures.
 - [`PORT_MAP.md`](PORT_MAP.md) — historical architecture-porting provenance.
+
+## Local-only documents
+
+Editorial and working documents (project handoff, manuscript drafts, text and figure design guidance, reviewer registers, working specifications and operational procedures) are kept locally and are not part of this repository.
 
 ## Reorganization policy
 

@@ -15,15 +15,19 @@ import csv
 import json
 import sys
 import time
-import urllib.error
 import urllib.parse
-import urllib.request
 import zipfile
-from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List
 
-from gfb.acquisition.http import MANIFEST_FIELDS, UA, sha256_file
+from gfb.acquisition.http import (
+    MANIFEST_FIELDS,
+    atomic_output,
+    fetch_bytes,
+    fetch_range,
+    redirect_location,
+    sha256_file,
+    utc_now,
+)
 from gfb.core.config import load_settings
 
 API = "https://api.globalsolaratlas.info/download"
@@ -38,18 +42,18 @@ def _say(msg: str) -> None:
     print(msg, flush=True)
 
 
-class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *a, **k):
-        return None
 
 
-def catalog(name: str) -> List[Dict[str, object]]:
-    req = urllib.request.Request(f"{API}/{urllib.parse.quote(name)}", headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.loads(r.read().decode("utf-8"))
+def catalog(name: str) -> list[dict[str, object]]:
+    url = f"{API}/{urllib.parse.quote(name)}"
+    body, _ = fetch_bytes(url, timeout=60, max_bytes=32 * 1024 * 1024)
+    data = json.loads(body.decode("utf-8"))
+    if not isinstance(data, list):
+        raise TypeError(f"Global Solar Atlas catalog for {name} is not a JSON list")
+    return data
 
 
-def package_file(name: str) -> Dict[str, object]:
+def package_file(name: str) -> dict[str, object]:
     hits = [f for f in catalog(name) if PACKAGE_MARK in f["name"] and f["name"].endswith(f"{PACKAGE_KIND}.zip")]
     if len(hits) != 1:
         raise RuntimeError(f"{name}: expected one {PACKAGE_MARK} {PACKAGE_KIND} package, found {[h['name'] for h in hits]}")
@@ -57,22 +61,19 @@ def package_file(name: str) -> Dict[str, object]:
 
 
 def signed_url(name: str, filename: str) -> str:
-    """The 302 target of the download endpoint (a signed S3 URL, valid 15 minutes)."""
-    opener = urllib.request.build_opener(_NoRedirect)
-    req = urllib.request.Request(f"{API}/{urllib.parse.quote(name)}/{urllib.parse.quote(filename)}", headers={"User-Agent": UA})
-    try:
-        opener.open(req, timeout=60)
-    except urllib.error.HTTPError as e:
-        if e.code in (301, 302, 303, 307) and e.headers.get("Location"):
-            return e.headers["Location"]
-        raise
-    raise RuntimeError("the download endpoint did not redirect")
+    """Capture and validate the 302 target (signed S3 URL, valid for 15 minutes)."""
+    url = (
+        f"{API}/{urllib.parse.quote(name)}/{urllib.parse.quote(filename)}"
+    )
+    return redirect_location(url, timeout=60)
 
 
 class RangeFile:
-    """Read-only seekable file over HTTP ``Range`` requests (enough for ``zipfile``)."""
+    """Read-only seekable file over strictly validated HTTP Range responses."""
 
     def __init__(self, url: str, size: int):
+        if size < 0:
+            raise ValueError("size must be non-negative")
         self.url, self.size, self.pos = url, size, 0
         self.bytes_transferred = 0
 
@@ -83,25 +84,38 @@ class RangeFile:
         return self.pos
 
     def seek(self, off: int, whence: int = 0) -> int:
-        self.pos = off if whence == 0 else self.pos + off if whence == 1 else self.size + off
+        if whence == 0:
+            new_pos = off
+        elif whence == 1:
+            new_pos = self.pos + off
+        elif whence == 2:
+            new_pos = self.size + off
+        else:
+            raise ValueError(f"Invalid whence value: {whence}")
+        if new_pos < 0:
+            raise ValueError("Negative seek position")
+        self.pos = new_pos
         return self.pos
 
     def read(self, n: int = -1) -> bytes:
-        if n < 0 or self.pos + n > self.size:
-            n = self.size - self.pos
+        remaining = max(0, self.size - self.pos)
+        if n is None or n < 0:
+            n = remaining
+        else:
+            n = min(n, remaining)
         if n <= 0:
             return b""
-        end = self.pos + n - 1
-        for attempt in range(5):
-            try:
-                req = urllib.request.Request(self.url, headers={"User-Agent": UA, "Range": f"bytes={self.pos}-{end}"})
-                with urllib.request.urlopen(req, timeout=120) as r:
-                    data = r.read()
-                break
-            except (urllib.error.URLError, TimeoutError, ConnectionError):
-                if attempt == 4:
-                    raise
-                time.sleep(2 * (attempt + 1))
+
+        start = self.pos
+        end = start + n - 1
+        data = fetch_range(
+            self.url,
+            start,
+            end,
+            self.size,
+            timeout=120,
+            retries=5,
+        )
         self.pos += len(data)
         self.bytes_transferred += len(data)
         return data
@@ -111,7 +125,7 @@ def open_package(url: str, size: int) -> zipfile.ZipFile:
     return zipfile.ZipFile(RangeFile(url, size))
 
 
-def append_manifest(path: Path, rows: List[Dict[str, object]]) -> None:
+def append_manifest(path: Path, rows: list[dict[str, object]]) -> None:
     new = not path.is_file()
     with open(path, "a", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=MANIFEST_FIELDS)
@@ -158,9 +172,8 @@ def main(argv=None) -> int:
                 _say(f"   already complete: {dest.name}")
             else:
                 t0 = time.time()
-                part = dest.with_name(dest.name + ".part")
-                with zf.open(zi) as src, open(part, "wb") as dst:
-                    done = 0
+                done = 0
+                with zf.open(zi) as src, atomic_output(dest) as dst:
                     while True:
                         b = src.read(1 << 22)
                         if not b:
@@ -168,14 +181,15 @@ def main(argv=None) -> int:
                         dst.write(b)
                         done += len(b)
                         _say(f"   {m}: {done / 1e6:.0f}/{zi.file_size / 1e6:.0f} MB ({time.time() - t0:.0f}s)")
-                if part.stat().st_size != zi.file_size:
-                    raise RuntimeError(f"{iso} {m}: size {part.stat().st_size} differs from the zip entry {zi.file_size}")
-                part.replace(dest)
+                    if done != zi.file_size:
+                        raise RuntimeError(
+                            f"{iso} {m}: extracted {done} bytes; expected {zi.file_size}"
+                        )
             rows.append({"id": "DL-09", "layer": f"gsa_{Path(m).stem.lower()}_daily", "country": iso,
                          "url_requested": f"{API}/{urllib.parse.quote(name)}/{urllib.parse.quote(f['name'])}#member={zi.filename}",
                          "url_final": urllib.parse.urlsplit(url)._replace(query="", fragment="").geturl() + f"#member={zi.filename}",
                          "dest": f"gsa_country/{iso}/{m}", "bytes": dest.stat().st_size, "sha256": sha256_file(dest),
-                         "accessed_utc": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "license": LICENSE,
+                         "accessed_utc": utc_now(), "license": LICENSE,
                          "note": f"extracted by HTTP range from the country package {f['name']} ({int(f['size'])} bytes, catalog date {f['lastModified']}); signed URL query not stored"})
         append_manifest(man, rows)
         _say(f"   {iso}: {rf.bytes_transferred / 1e6:.0f} MB transferred in total")

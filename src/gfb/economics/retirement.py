@@ -28,7 +28,7 @@ from typing import Dict, List, Tuple
 import numpy as np
 
 from gfb.core.config import load_parameters, load_settings
-from gfb.core.rng import RunRng
+from gfb.core.rng import RunRng, write_rng_manifest
 from gfb.criteria.run import TECHS
 from gfb.economics import competitiveness as K
 from gfb.economics import joint as J
@@ -171,7 +171,7 @@ def _summ(x: np.ndarray, pcts: List[float]) -> Dict[str, float]:
     out: Dict[str, float] = {"feasible_share": float(ok.mean())}
     if ok.any():
         q = np.percentile(x[ok], pcts)
-        out |= {f"p{int(p):02d}": float(v) for p, v in zip(pcts, q)} | {"mean": float(x[ok].mean())}
+        out |= {f"p{int(p):02d}": float(v) for p, v in zip(pcts, q, strict=True)} | {"mean": float(x[ok].mean())}
     else:
         out |= {f"p{int(p):02d}": float("nan") for p in pcts} | {"mean": float("nan")}
     return out
@@ -215,7 +215,7 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
     cap_mw = units["capacity_mw"].to_numpy(float)
     fuel = units["fuel_group"].to_numpy()
     is_coal = fuel == "coal"
-    gidx = np.array([GROUPS.index(gfc_group(f, k)) for f, k in zip(fuel, units["cls"])])
+    gidx = np.array([GROUPS.index(gfc_group(f, k)) for f, k in zip(fuel, units["cls"], strict=True)])
     start = units["start_year"].to_numpy(float)
     age = rs.reference_year - start
     n_unknown_age = int(np.isnan(age).sum())
@@ -270,7 +270,7 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
             Hi = np.bincount(flat, weights=ene * 1.0e6 * inv_kw / (cf_e * hours / 1000.0), minlength=nb_).reshape(len(ucid), n_l)
             C0 = np.cumsum(He, axis=1)
             # unit quantities of the draw
-            eff_u = np.array([effs[fu][cl][i] for fu, cl in zip(fuel, units["cls"])])
+            eff_u = np.array([effs[fu][cl][i] for fu, cl in zip(fuel, units["cls"], strict=True)])
             pr_u = np.where(is_coal, price["coal"][i], price["gas"][i])
             om_u = np.where(is_coal, om["coal"][i], om["gas"][i]) * bench["vshare"][i]
             srmc_mod = K.srmc_matrix(pr_u, eff_u, om_u, c)
@@ -352,7 +352,7 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
                         so["gen_twh"][i, ci_, si] = float((w * gen).sum())
                         so["cap_gw"][i, ci_, si] = float((w * cap_mw).sum()) / 1000.0
                 if ci_ == rates.index(cp.map_capture_rate):
-                    for o, key, extra in (("ab", ab, 0.0), ("abc", abc, 0.0)):
+                    for o, key, _ in (("ab", ab, 0.0), ("abc", abc, 0.0)):
                         idx = np.flatnonzero(served)
                         idx = idx[np.argsort(key[idx], kind="stable")]
                         cg = np.concatenate([[0.0], np.cumsum(gen[idx])]) / frac
@@ -449,14 +449,7 @@ def main(argv=None) -> int:
         for t in TECHS:
             res["techs"][t] = country_tech(s, params, ep, iso, t, rng, gdp)
         (qc / f"retirement_{iso}.json").write_text(json.dumps(res, indent=1, default=float), encoding="utf-8")
-    mp = qc / "retirement_rng_manifest.json"
-    man = rng.manifest()
-    if mp.is_file():
-        old = json.loads(mp.read_text(encoding="utf-8"))
-        keep = {(x["country"], x["tech"], x["analysis"]): x for x in old.get("streams", [])}
-        keep.update({(x["country"], x["tech"], x["analysis"]): x for x in man["streams"]})
-        man["streams"] = [keep[k] for k in sorted(keep)]
-    mp.write_text(json.dumps(man, indent=1), encoding="utf-8")
+    write_rng_manifest(qc / "retirement_rng_manifest.json", rng.manifest())
     _say("DONE")
     return 0
 

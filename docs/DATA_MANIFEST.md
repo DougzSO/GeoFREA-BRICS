@@ -1,27 +1,30 @@
 # Data manifest
 
-Empty until Command 6. Machine-readable manifests live in `GFB_DATA_ROOT/manifests/*.csv`; this file
-is the human-readable summary.
+This file is the human-readable index for the project's data-provenance records. Machine-readable
+registries are maintained separately under `GFB_DATA_ROOT/manifests/` and in the external-validation
+records described below. This document is a curated summary, not a generated inventory and not a
+substitute for the row-level manifests.
 
 ## Manifest format
 
-One row per file, columns:
+The current `raw_new_manifest.csv` schema has one row per recorded acquisition or extracted
+file output, with these columns:
 
 | Column | Meaning |
 |---|---|
-| `layer` | Layer name (e.g. `wdpa`, `gwa_cf_iec1`, `worldcover_2020_v100`) |
-| `country` | ISO3 code or `GLOBAL` |
-| `path` | Absolute path of the file |
-| `url` | Source URL (empty for local copies) |
-| `sha256` | SHA-256 of the file |
-| `bytes` | File size in bytes |
-| `accessed_utc` | UTC timestamp of acquisition (ISO 8601) |
-| `license` | License or terms of use |
-| `version` | Dataset version or release date |
-| `status` | `OK` or `PARCIAL` |
-| `notes` | Free text. Substituted sources are recorded here and in METHODOLOGY |
+| `id` | Acquisition batch or source identifier (e.g. `DL-09`); may repeat across outputs |
+| `layer` | Data-layer identifier |
+| `country` | ISO3 code or `GLOBAL`; blank for non-country-specific source anchors |
+| `url_requested` | URL requested by the acquisition workflow |
+| `url_final` | Final/resolved resource URL recorded by the workflow |
+| `dest` | Destination path relative to `GFB_DATA_ROOT/raw_new/` |
+| `bytes` | Size in bytes of the stored or extracted output file |
+| `sha256` | SHA-256 of the stored or extracted output file |
+| `accessed_utc` | UTC timestamp recorded by the acquisition workflow (ISO 8601) |
+| `license` | Source license or terms as recorded by the project |
+| `note` | Additional context, substitutions, or acquisition limitations |
 
-## Summary table (filled from Command 6)
+## Selected data coverage (curated summary)
 
 | Layer | Countries | Source | Version | Status |
 |---|---|---|---|---|
@@ -33,9 +36,47 @@ One row per file, columns:
 | Ember yearly electricity | GLOBAL | Ember, `raw_new\ember` (stored as `.csv.gz`) | data to 2025 | OK (generation, capacity and demand present) |
 | GEM Global Integrated Power Tracker | 5 countries | GEM, reused in place, path from `local_reuse.csv` (D-19) | 2026-08-09 | OK |
 
-Acquisitions of Command 6b are listed with `url_requested`, `url_final`, `sha256`, `bytes`, `accessed_utc`
-and `license` in `manifests/raw_new_manifest.csv` (23 files, 9.713 GB) in `GFB_DATA_ROOT`. Reused files
-are listed with `sha256` in `manifests/local_reuse.csv` (1,403 files).
+## Machine-readable acquisition and reuse registries
+
+The read-only audit dated 2026-11-28 found **48 records** in
+`GFB_DATA_ROOT/manifests/raw_new_manifest.csv`. They cover recorded acquisition and extraction
+outputs, including wind and solar resource data, elevation, land cover, Ember, World Bank indicators,
+and source anchors. These are manifest records, not counts of unique source datasets. The five
+records with a blank `country` field are non-country-specific source anchors.
+
+The separate `GFB_DATA_ROOT/manifests/local_reuse.csv` contained **1,406 records** in this audit.
+Six records had no SHA-256 value. Its `mtime` field is a local file modification time, not a verified
+source-retrieval timestamp. The `coverage_fraction` field was blank in 315 records; blank values
+must not be interpreted as zero. Some license entries include explicit qualifications such as
+"to confirm"; a non-empty license field does not by itself mean that the licensing review is complete.
+
+## Literature-source registry
+
+The repository's `manifests/literature_manifest.csv` is a distinct 54-row register of literature
+files and access outcomes. Eleven `PW_*` records are classified in the manifest as author-supplied
+PDFs; their URL fields are intentionally blank and their terms state that they are not versioned
+or redistributed. `UYAN13` is marked not supplied and has no file hash, size, or license.
+`MIL18_dl` records an unsuccessful IOP PDF request (HTTP 403); the author-supplied `PW_MIL18`
+and `PW_MIL18C` records are the documented replacements. Do not fill absent provenance fields
+with inferred values.
+
+## External-validation source pilot (C15 Phase 6)
+
+The pilot manifest is stored separately at
+`GFB_DATA_ROOT/external_validation/C15_PHASE6_20261126_153303/source_metadata_manifest.json`.
+It records four source checks: the current ANEEL SIGA snapshot, one ONS December 2023 monthly
+Parquet sample, the ONS data dictionary, and a CCEE metadata/HEAD check. The three downloaded
+files have recorded sizes and SHA-256 hashes, but `retrieval_timestamp_exact` is false; the
+manifest preserves local file modification times instead. Those modification times must not be
+presented as exact retrieval timestamps. The CCEE check returned HTTP 403 and no content was
+downloaded, so its size and hash are absent.
+
+This pilot accepted no source as independent and did not perform full-year joins, validation
+metrics, or model comparisons. ANEEL SIGA is a current snapshot, not a 2023 historical snapshot;
+the ONS December file is one monthly sample, not a full-year dataset. See
+`docs/C15_PHASE6_SOURCE_METADATA_PILOT_20261126_153303.md` for the detailed scope and limitations.
+
+## Command 11 — Global Solar Atlas extraction
 
 Command 11 (DL-09, `python -m gfb.acquisition.gsa`): Global Solar Atlas long-term daily GHI and PVOUT of the five country packages
 (`raw_new/gsa_country/<ISO>/GHI.tif` and `PVOUT.tif`, 10 files, license CC BY 4.0, World Bank Group / Solargis), extracted by HTTP range

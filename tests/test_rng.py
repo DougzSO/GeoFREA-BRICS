@@ -42,6 +42,15 @@ def test_manifest_records_seed_and_spawn_keys():
     m = r.manifest()
     assert m["root_seed"] == 11 and len(m["streams"]) == 2
     assert all(len(s["spawn_key"]) == 3 for s in m["streams"])
+    assert all(
+        m[field]
+        for field in (
+            "python_version",
+            "python_implementation",
+            "platform_system",
+            "platform_machine",
+        )
+    )
 
 
 def test_invalid_seed_rejected():

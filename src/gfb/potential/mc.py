@@ -24,7 +24,7 @@ import numpy as np
 import yaml
 
 from gfb.core.config import load_parameters, load_settings
-from gfb.core.rng import RunRng
+from gfb.core.rng import RunRng, write_rng_manifest
 from gfb.criteria.run import TECHS
 from gfb.harmonize import landcover as LC
 from gfb.potential import tables as T
@@ -94,7 +94,7 @@ def ceiling_eval(tab, cum, ranges) -> Dict[str, float]:
 
 def summarize(x: np.ndarray, pcts: List[float]) -> Dict[str, float]:
     q = np.percentile(x, pcts)
-    return {f"p{int(p):02d}": float(v) for p, v in zip(pcts, q)} | {"mean": float(x.mean())}
+    return {f"p{int(p):02d}": float(v) for p, v in zip(pcts, q, strict=True)} | {"mean": float(x.mean())}
 
 
 def read_ember(settings) -> Dict[Tuple[str, str], Tuple[int, float]]:
@@ -134,7 +134,7 @@ def country_tech(settings, params, root: Path, iso: str, tech: str, rng: RunRng,
                     "literature_range": [ranges["theta"][0], ranges["theta"][2]], "central_theta": ranges["theta"][1]}
     # the literature range of the minimum CF: potential with the threshold fixed at its low, central and high (D-41)
     at = {}
-    for name, th in zip(("low", "central", "high"), ranges["theta"]):
+    for name, th in zip(("low", "central", "high"), ranges["theta"], strict=True):
         r = run_draws(tab, cum, d_main, np.full(n_c, th))
         at[name] = {"theta": th, "gw": summarize(r["gw"], pcts), "twh_yr": summarize(r["twh"], pcts)}
     out["at_literature_theta"] = at
@@ -220,7 +220,7 @@ def main(argv=None) -> int:
             res["techs"][t] = country_tech(s, params, root, iso, t, rng, ember, published, not a.no_figures)
             fails += [(iso, t, f) for f in res["techs"][t]["sanity"]["failures"]]
         (qc / f"potential_{iso}.json").write_text(json.dumps(res, indent=1, default=float), encoding="utf-8")
-    (qc / "potential_rng_manifest.json").write_text(json.dumps(rng.manifest(), indent=1), encoding="utf-8")
+    write_rng_manifest(qc / "potential_rng_manifest.json", rng.manifest())
     if fails:
         raise SanityError(f"sanity failed: {fails}")
     _say("DONE")

@@ -28,7 +28,7 @@ from rasterio.windows import Window
 
 from gfb.core import geodesy
 from gfb.core.config import assert_stage_ready, load_parameters, load_settings
-from gfb.core.rng import RunRng
+from gfb.core.rng import RunRng, write_rng_manifest
 from gfb.core.schemas import Parameter, Settings
 from gfb.criteria import core as C
 from gfb.criteria import fine, proximity, vectors
@@ -238,7 +238,7 @@ OUT_RAW = ("resource_raw", "terrain", "grid_raw", "road_raw", "f_avail")
 
 
 def criteria_pass(ctx: Ctx, params, log=_say) -> Dict[str, object]:
-    s, grid, iso = ctx.settings, ctx.grid, ctx.iso
+    grid = ctx.grid
     H_, W_ = grid.shape
     rows = max(32, int(3_000_000 / W_))
     gcodes = list(vectors.WDPA_GROUPS)
@@ -542,13 +542,13 @@ def main(argv=None) -> int:
     pairs: List[dict] = []
     for iso in isos:
         r = run_country(s, params, iso, a.force, not a.no_maps, rng, a.protected, a.water_buffer, a.tag)
-        for t, x in r["correlation"].items():
+        for _, x in r["correlation"].items():
             pairs += x.get("pairs", [])
     qc = s.data_dir("outputs") / "qc"
     tag = ("" if (a.protected, a.water_buffer) == ("central", "central") else f"_{a.protected}_{a.water_buffer}") + (f"_{a.tag}" if a.tag else "")
     if pairs:
         pd.DataFrame(pairs).to_csv(qc / f"criteria_correlation_pairs{tag}.csv", index=False)
-    (qc / f"criteria_rng_manifest{tag}.json").write_text(json.dumps(rng.manifest(), indent=1), encoding="utf-8")
+    write_rng_manifest(qc / f"criteria_rng_manifest{tag}.json", rng.manifest())
     _say("DONE")
     return 0
 

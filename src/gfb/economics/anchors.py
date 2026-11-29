@@ -12,15 +12,18 @@
 from __future__ import annotations
 
 import hashlib
-import json
 import sys
-import urllib.request
 from pathlib import Path
-from typing import Dict
 
 import yaml
 
-from gfb.acquisition.http import UA, append_manifest, utc_now
+from gfb.acquisition.http import (
+    UA,
+    append_manifest,
+    atomic_write_bytes,
+    fetch_bytes,
+    utc_now,
+)
 from gfb.core.config import load_settings
 from gfb.economics.wdi import fx_year, gdp_latest
 
@@ -31,7 +34,7 @@ class AnchorError(Exception):
     pass
 
 
-def load_anchors(root: Path) -> Dict[str, object]:
+def load_anchors(root: Path) -> dict[str, object]:
     return yaml.safe_load((root / "config" / "anchors.yaml").read_text(encoding="utf-8"))
 
 
@@ -40,15 +43,31 @@ def fetch(settings, root: Path) -> None:
     d = settings.data_dir("raw_new") / "anchors"
     d.mkdir(parents=True, exist_ok=True)
     man = settings.data_dir("manifests") / "raw_new_manifest.csv"
-    for key, s in doc["sources"].items():
-        req = urllib.request.Request(s["url"], headers={"User-Agent": "Mozilla/5.0 " + UA})
-        with urllib.request.urlopen(req, timeout=120) as r:
-            body = r.read()
-            final = r.geturl()
-        dest = d / s["file"]
-        dest.write_bytes(body)
-        append_manifest(man, {"id": DL_ID, "layer": f"anchor_{key}", "country": "", "url_requested": s["url"], "url_final": final, "dest": f"anchors/{s['file']}", "bytes": len(body),
-                              "sha256": hashlib.sha256(body).hexdigest(), "accessed_utc": utc_now(), "license": s["license"], "note": "anchor of the budget axis of the investment scenarios (D-54d)"})
+
+    for key, source in doc["sources"].items():
+        body, final = fetch_bytes(
+            source["url"],
+            timeout=120,
+            headers={"User-Agent": "Mozilla/5.0 " + UA},
+        )
+        dest = d / source["file"]
+        atomic_write_bytes(dest, body)
+        append_manifest(
+            man,
+            {
+                "id": DL_ID,
+                "layer": f"anchor_{key}",
+                "country": "",
+                "url_requested": source["url"],
+                "url_final": final,
+                "dest": f"anchors/{source['file']}",
+                "bytes": len(body),
+                "sha256": hashlib.sha256(body).hexdigest(),
+                "accessed_utc": utc_now(),
+                "license": source["license"],
+                "note": "anchor of the budget axis of the investment scenarios (D-54d)",
+            },
+        )
         print(f"{key}: {len(body)} bytes", flush=True)
 
 
@@ -57,15 +76,15 @@ def _deflate(settings, usd: float, from_year: int) -> float:
     return usd * cpi[settings.retirement.base_year] / cpi[from_year]
 
 
-def anchor_budgets(settings, root: Path) -> Dict[str, Dict[str, object]]:
+def anchor_budgets(settings, root: Path) -> dict[str, dict[str, object]]:
     doc = load_anchors(root)
     rt = settings.retirement
     gdp = gdp_latest(settings)
-    out: Dict[str, Dict[str, object]] = {}
+    out: dict[str, dict[str, object]] = {}
     for c in settings.countries:
         iso = c.iso3
         gdp_bn = gdp[iso][1] / 1e9
-        a: Dict[str, object] = {}
+        a: dict[str, object] = {}
         # (i)
         e = doc["current_investment"][iso]
         if e["usd_bn_per_year"] is None:
@@ -90,11 +109,15 @@ def anchor_budgets(settings, root: Path) -> Dict[str, Dict[str, object]]:
         rows = pr["rows"][key]
         parts = [rows["renewables"], rows["transmission_distribution_storage"]]
         mean, lo, hi = (sum(x[k] for x in parts) for k in (0, 1, 2))
-        f = lambda x: _deflate(settings, float(x), int(pr["usd_year"]))
+        usd_year = int(pr["usd_year"])
+        mean, lo, hi = (
+            _deflate(settings, float(value), usd_year)
+            for value in (mean, lo, hi)
+        )
         is_region = iso in pr["regions_are_not_countries"]
-        a["iii"] = {"value": f(mean), "low": f(lo), "high": f(hi), "region": is_region, "mapped_to": key, "scenario": pr["scenario"], "source": pr["source"], "locator": pr["locator"],
+        a["iii"] = {"value": mean, "low": lo, "high": hi, "region": is_region, "mapped_to": key, "scenario": pr["scenario"], "source": pr["source"], "locator": pr["locator"],
                     "scope": "electricity: non-biomass renewables plus transmission, distribution and storage, multi-model mean (sum of the component minima and maxima as outer bounds), average 2016-2050",
-                    "pct_gdp": None if is_region else 100.0 * f(mean) / gdp_bn,
+                    "pct_gdp": None if is_region else 100.0 * mean / gdp_bn,
                     "pct_gdp_note": "region: the paper gives no regional GDP, so no share is derived" if is_region else "derived with the WDI GDP of the latest year (declared: the paper's average is over 2016-2050)"}
         out[iso] = {"gdp_usd_bn": gdp_bn, "gdp_year": gdp[iso][0], "anchors": a}
     return out

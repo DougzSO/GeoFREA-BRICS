@@ -10,7 +10,8 @@ import shutil
 import sys
 from pathlib import Path
 
-from gfb.acquisition import http, items as plan
+from gfb.acquisition import http
+from gfb.acquisition import items as plan
 from gfb.core.config import load_settings
 
 

@@ -24,8 +24,8 @@ import rasterio
 from rasterio.windows import Window
 
 from gfb.core.config import load_parameters, load_settings
-from gfb.core.rng import RunRng
-from gfb.criteria.run import Ctx, TECHS
+from gfb.core.rng import RunRng, write_rng_manifest
+from gfb.criteria.run import TECHS, Ctx
 from gfb.economics import joint as J
 from gfb.economics.draft_closure import weighted_quantile
 from gfb.economics.propose import ISO
@@ -134,7 +134,7 @@ def validate_bins_vs_pixels(cells, pixels, e: Dict[str, np.ndarray], tol: float)
 
 def summarize(x: np.ndarray, pcts: List[float]) -> Dict[str, float]:
     q = np.percentile(x, pcts)
-    return {f"p{int(p):02d}": float(v) for p, v in zip(pcts, q)} | {"mean": float(x.mean())}
+    return {f"p{int(p):02d}": float(v) for p, v in zip(pcts, q, strict=True)} | {"mean": float(x.mean())}
 
 
 def lcoe_map(ctx: Ctx, params, tech: str, eparams, settings, rng_central: Dict[str, np.ndarray], iso: str, log=_say) -> Path:
@@ -220,7 +220,7 @@ def country_tech(settings, params, eparams, iso: str, tech: str, rng: RunRng, ma
         r = run_draws(cells, e, shares, ec.chunk_draws)
         out[label] = {"distribution": dist, "n_draws": ec.n_draws, "lcoe_median_usd_mwh": summarize(r["median"], pcts)}
         if label == "main":
-            d_main, r_main = e, r
+            d_main = e
             out["supply_curve"] = {"share": shares.tolist(), "capacity_gw": (shares * cap_gw).tolist(), "percentiles": pcts, "lcoe_usd_mwh": np.percentile(r["supply"], pcts, axis=0).T.tolist(),
                                    "lcoe_central": sup_c.tolist()}
             out["lcoe_at_share_usd_mwh"] = {f"{int(sh * 100)}": summarize(r["supply"][:, int(round(sh * (len(shares) - 1)))], pcts) for sh in (0.1, 0.25, 0.5, 0.75, 0.9)}
@@ -271,14 +271,7 @@ def main(argv=None) -> int:
         for t in TECHS:
             res["techs"][t] = country_tech(s, params, eparams, iso, t, rng, not a.no_maps)
         (qc / f"lcoe_{iso}.json").write_text(json.dumps(res, indent=1, default=float), encoding="utf-8")
-    mp = qc / "lcoe_rng_manifest.json"
-    man = rng.manifest()
-    if mp.is_file():     # countries run separately keep their streams in the manifest
-        old = json.loads(mp.read_text(encoding="utf-8"))
-        keep = {(x["country"], x["tech"], x["analysis"]): x for x in old.get("streams", [])}
-        keep.update({(x["country"], x["tech"], x["analysis"]): x for x in man["streams"]})
-        man["streams"] = [keep[k] for k in sorted(keep)]
-    mp.write_text(json.dumps(man, indent=1), encoding="utf-8")
+    write_rng_manifest(qc / "lcoe_rng_manifest.json", rng.manifest())
     _say("DONE")
     return 0
 

@@ -31,7 +31,7 @@ from typing import Dict, List, Tuple
 import numpy as np
 
 from gfb.core.config import load_parameters, load_settings
-from gfb.core.rng import RunRng, merge_rng_manifests
+from gfb.core.rng import RunRng, write_rng_manifest
 from gfb.criteria.run import TECHS
 from gfb.economics import competitiveness as K
 from gfb.economics import joint as J
@@ -173,7 +173,7 @@ def admin1_of(settings, iso: str, name: str, lat: np.ndarray, lon: np.ndarray) -
 def _summ(x: np.ndarray, pcts: List[float]) -> Dict[str, float]:
     x = np.asarray(x, dtype=float)
     q = np.percentile(x, pcts, axis=0)
-    return {f"p{int(p):02d}": v.tolist() if np.ndim(v) else float(v) for p, v in zip(pcts, q)}
+    return {f"p{int(p):02d}": v.tolist() if np.ndim(v) else float(v) for p, v in zip(pcts, q, strict=True)}
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -181,7 +181,7 @@ def _summ(x: np.ndarray, pcts: List[float]) -> Dict[str, float]:
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 
 def run_country(settings, params, ep, iso: str, name: str, rng: RunRng, anchors: Dict[str, object], gdp_usd: float, log=_say) -> Dict[str, object]:
-    cp, inv_s, rs = settings.competitiveness, settings.investment, settings.retirement
+    cp, inv_s = settings.competitiveness, settings.investment
     c = cp.constants
     n = settings.potential.mc.n_draws
     nd_ = cp.n_draws_units
@@ -219,7 +219,7 @@ def run_country(settings, params, ep, iso: str, name: str, rng: RunRng, anchors:
     nbr = K.neighbours(clat, clon, units["latitude"].to_numpy(float), units["longitude"].to_numpy(float), cp.map_radius_km, c.earth_radius_km)
     s0 = st[TECHS[0]]
     def unit_draw(i):
-        eff_u = np.array([s0["bench"][f"eff_{fu}.{cl}"][i] for fu, cl in zip(fuel, units["cls"])])
+        eff_u = np.array([s0["bench"][f"eff_{fu}.{cl}"][i] for fu, cl in zip(fuel, units["cls"], strict=True)])
         cfi = np.where(is_coal, cfs["coal"][1] + s0["bench"]["cf_u"][i] * (cfs["coal"][2] - cfs["coal"][1]), cfs["gas"][1] + s0["bench"]["cf_u"][i] * (cfs["gas"][2] - cfs["gas"][1]))
         gen = cap_mw * cfi * hours / 1e6
         ef = R.emission_factor(np.where(is_coal, s0["ret"]["ef.coal"][i], s0["ret"]["ef.gas"][i]), eff_u, c.kj_per_kwh)
@@ -303,7 +303,7 @@ def run_country(settings, params, ep, iso: str, name: str, rng: RunRng, anchors:
 
 def central_facts(settings, params, ep, iso, name, rng, st, cells, allc, clat, clon, cidx, nb, units, nbr, unit_draw, build_stock, anc, h, k_max, cumf, gdp_usd) -> Dict[str, object]:
     """Cell-level purchases of the central parameters (the median of the triangular draws is not the mode: the draw closest to the central one is used) at each anchor."""
-    inv_s, cp = settings.investment, settings.competitiveness
+    inv_s = settings.investment
     # central draw: the pass with the central parameters, built as a one-draw problem
     cen = {}
     for t in TECHS:
@@ -353,7 +353,7 @@ def central_facts(settings, params, ep, iso, name, rng, st, cells, allc, clat, c
         per_tech: Dict[str, Dict[str, object]] = {}
         disp_by_unit = np.zeros(len(units))
         co2_total = 0.0
-        for (u, cells_u, e_c, l_c, g_c), w in zip(ev, wts):
+        for (u, _, e_c, _, _), w in zip(ev, wts, strict=True):
             if w <= 0:
                 continue
             amt = sum(float(e_c[t].sum()) for t in TECHS) * w
@@ -362,7 +362,7 @@ def central_facts(settings, params, ep, iso, name, rng, st, cells, allc, clat, c
         for t in TECHS:
             ce = np.zeros(len(allc)); cg = np.zeros(len(allc)); cl = np.zeros(len(allc))
             lc_vals, lc_w = [], []
-            for (u, cells_u, e_c, l_c, g_c), w in zip(ev, wts):
+            for (_, cells_u, e_c, l_c, g_c), w in zip(ev, wts, strict=True):
                 if w <= 0:
                     continue
                 np.add.at(ce, cells_u, e_c[t] * w); np.add.at(cg, cells_u, g_c[t] * w); np.add.at(cl, cells_u, l_c[t] * w)
@@ -384,9 +384,8 @@ def central_facts(settings, params, ep, iso, name, rng, st, cells, allc, clat, c
         thermal_reg: Dict[str, float] = {}
         for ui in np.flatnonzero(disp_by_unit > 0):
             thermal_reg[reg_names[ureg_idx[ui]]] = thermal_reg.get(reg_names[ureg_idx[ui]], 0.0) + float(disp_by_unit[ui])
-        ce_all = {x: np.zeros(len(allc)) for x in TECHS}
         cg_all = {x: np.zeros(len(allc)) for x in TECHS}
-        for (u, cells_u, e_c, l_c, g_c), w in zip(ev, wts):
+        for (_, cells_u, _, _, g_c), w in zip(ev, wts, strict=True):
             if w > 0:
                 for x in TECHS:
                     np.add.at(cg_all[x], cells_u, g_c[x] * w)
@@ -431,12 +430,7 @@ def main(argv=None) -> int:
         (qc / f"investment_{iso}.json").write_text(json.dumps({"country": iso, **res}, indent=1, default=float), encoding="utf-8")
         if facts is not None:
             (narr / f"narrative_facts_{iso}.json").write_text(json.dumps({"country": iso, **facts}, indent=1, default=float), encoding="utf-8")
-    mp = qc / "investment_rng_manifest.json"
-    previous = json.loads(mp.read_text(encoding="utf-8")) if mp.is_file() else None
-    man = merge_rng_manifests(previous, rng.manifest())
-    tmp = mp.with_name(mp.name + ".tmp")
-    tmp.write_text(json.dumps(man, indent=1), encoding="utf-8")
-    tmp.replace(mp)
+    write_rng_manifest(qc / "investment_rng_manifest.json", rng.manifest())
     _say("DONE")
     return 0
 

@@ -31,8 +31,8 @@ import yaml
 from rasterio.windows import Window
 
 from gfb.core.config import load_parameters, load_settings
-from gfb.core.rng import RunRng
-from gfb.criteria.run import Ctx, TECHS
+from gfb.core.rng import RunRng, write_rng_manifest
+from gfb.criteria.run import TECHS, Ctx
 from gfb.suitability import core as S
 from gfb.suitability.run import COST, CRITERIA, FILES, _strips
 
@@ -286,7 +286,7 @@ def main(argv=None) -> int:
             if not a.no_maps:
                 render_maps(ctx, t, s.data_dir("figures") / "c10", head)
         (qc / f"uncertainty_{iso}.json").write_text(json.dumps(out, indent=1, default=float), encoding="utf-8")
-    (qc / "uncertainty_rng_manifest.json").write_text(json.dumps(rng.manifest(), indent=1), encoding="utf-8")
+    write_rng_manifest(qc / "uncertainty_rng_manifest.json", rng.manifest())
     _say("DONE")
     return 0
 

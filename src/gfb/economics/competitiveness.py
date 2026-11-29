@@ -28,8 +28,8 @@ import numpy as np
 import yaml
 
 from gfb.core.config import load_parameters, load_settings
-from gfb.core.rng import RunRng
-from gfb.criteria.run import Ctx, TECHS
+from gfb.core.rng import RunRng, write_rng_manifest
+from gfb.criteria.run import TECHS, Ctx
 from gfb.economics import joint as J
 from gfb.economics import lcoe as E
 from gfb.economics.activate import norm_tech
@@ -189,7 +189,7 @@ def fossil_units(settings, iso: str):
     u = pd.concat([coal, gas], ignore_index=True)
     u = u[u["capacity_mw"] >= settings.competitiveness.min_unit_mw].copy()
     tech = u["technology"].astype("string").fillna("unknown").map(norm_tech)
-    cls = [t if t in CLASSES[f] else "unknown" for t, f in zip(tech, u["fuel_group"])]
+    cls = [t if t in CLASSES[f] else "unknown" for t, f in zip(tech, u["fuel_group"], strict=True)]
     u["cls"] = cls
     return u.reset_index(drop=True)
 
@@ -255,7 +255,6 @@ def screen_units(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec
     ci, cj = ucid // 100000, ucid % 100000
     cdeg = float(cells["cell_deg"])
     clat, clon = (ci + 0.5) * cdeg - 90.0, (cj + 0.5) * cdeg - 180.0
-    nb = int(cells["b"].max()) + 1
     cf_e = (cells["b"] + 0.5) * float(cells["cf_bin_step"])
     dist_e = (cells["d"] + 0.5) * float(cells["dist_step_km"])
     n_l = int(np.ceil(cp.lcoe_max_usd_mwh / cp.lcoe_bin_usd_mwh)) + 1
@@ -296,7 +295,7 @@ def screen_units(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec
             lb = np.minimum((lc / cp.lcoe_bin_usd_mwh).astype(np.int64), n_l - 1)
             Hh = np.bincount(inv * n_l + lb, weights=ene, minlength=len(ucid) * n_l).reshape(len(ucid), n_l)
             C0 = np.cumsum(Hh, axis=1)
-            eff_u = np.array([effs[fu][cl][i] for fu, cl in zip(fuel, units["cls"])])
+            eff_u = np.array([effs[fu][cl][i] for fu, cl in zip(fuel, units["cls"], strict=True)])
             pr_u = np.where(fuel == "coal", price["coal"][i], price["gas"][i])
             om_u = np.where(fuel == "coal", om["coal"][i], om["gas"][i]) * bench["vshare"][i]
             srmc = srmc_matrix(pr_u, eff_u, om_u, c)
@@ -452,14 +451,7 @@ def main(argv=None) -> int:
         failed = [(t, x["validation_d49"]["worst_rel_diff_median"]) for t, x in res["techs"].items() if "validation_d49" in x and not x["validation_d49"]["passed"]]
         if failed:
             raise CompetitivenessError(f"{iso}: D-49 validation failed (worst relative difference of the median, tolerance {s.competitiveness.validation_tolerance}): {failed}")
-    mp = qc / "competitiveness_rng_manifest.json"
-    man = rng.manifest()
-    if mp.is_file():
-        old = json.loads(mp.read_text(encoding="utf-8"))
-        keep = {(x["country"], x["tech"], x["analysis"]): x for x in old.get("streams", [])}
-        keep.update({(x["country"], x["tech"], x["analysis"]): x for x in man["streams"]})
-        man["streams"] = [keep[k] for k in sorted(keep)]
-    mp.write_text(json.dumps(man, indent=1), encoding="utf-8")
+    write_rng_manifest(qc / "competitiveness_rng_manifest.json", rng.manifest())
     _say("DONE")
     return 0
 

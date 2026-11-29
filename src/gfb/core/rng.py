@@ -9,6 +9,14 @@ the run manifest.
 from __future__ import annotations
 
 import hashlib
+import json
+import os
+import platform
+import tempfile
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
 from typing import Dict, List, Tuple
 
 import numpy as np
@@ -46,6 +54,10 @@ class RunRng:
         return {
             "root_seed": self.root_seed,
             "numpy_version": np.__version__,
+            "python_version": platform.python_version(),
+            "python_implementation": platform.python_implementation(),
+            "platform_system": platform.system(),
+            "platform_machine": platform.machine(),
             "bit_generator": "PCG64",
             "streams": streams,
         }
@@ -60,7 +72,15 @@ def merge_rng_manifests(previous: dict | None, current: dict) -> dict:
     """
     if previous is None:
         return current
-    for field in ("root_seed", "numpy_version", "bit_generator"):
+    for field in (
+        "root_seed",
+        "numpy_version",
+        "python_version",
+        "python_implementation",
+        "platform_system",
+        "platform_machine",
+        "bit_generator",
+    ):
         old_value, new_value = previous.get(field), current.get(field)
         if old_value is not None and new_value is not None and old_value != new_value:
             raise ValueError(f"Cannot merge RNG manifests with different {field}: {old_value!r} != {new_value!r}")
@@ -74,4 +94,92 @@ def merge_rng_manifests(previous: dict | None, current: dict) -> dict:
             streams[key] = item
     merged = {**previous, **current}
     merged["streams"] = [streams[k] for k in sorted(streams)]
+    return merged
+
+
+@contextmanager
+def _manifest_file_lock(path: Path) -> Iterator[None]:
+    """Serialize read/merge/write operations for one manifest.
+
+    The sidecar lock file is intentionally retained: deleting it can let
+    concurrent writers lock different file objects for the same manifest.
+    """
+    lock_path = path.with_name(path.name + ".lock")
+    with lock_path.open("a+b") as lock_file:
+        lock_file.seek(0, os.SEEK_END)
+        if lock_file.tell() == 0:
+            lock_file.write(b"\\0")
+            lock_file.flush()
+
+        if os.name == "nt":
+            import msvcrt
+
+            deadline = time.monotonic() + 120.0
+            while True:
+                lock_file.seek(0)
+                try:
+                    msvcrt.locking(lock_file.fileno(), msvcrt.LK_NBLCK, 1)
+                    break
+                except OSError:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError(f"Timed out locking RNG manifest: {path}")
+                    time.sleep(0.05)
+
+            try:
+                yield
+            finally:
+                lock_file.seek(0)
+                msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+
+def _atomic_write_manifest(path: Path, manifest: dict) -> None:
+    """Write JSON through a unique same-directory temporary file."""
+    fd, temp_name = tempfile.mkstemp(
+        prefix=f".{path.name}.",
+        suffix=".tmp",
+        dir=path.parent,
+    )
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            fd = -1
+            handle.write(json.dumps(manifest, indent=1))
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temp_name, path)
+    except BaseException:
+        if fd >= 0:
+            os.close(fd)
+        try:
+            os.unlink(temp_name)
+        except FileNotFoundError:
+            pass
+        raise
+
+
+def write_rng_manifest(path: str | Path, current: dict) -> dict:
+    """Lock, merge and atomically write a partial-run RNG manifest.
+
+    Existing manifests from before runtime metadata was introduced remain
+    readable. Their missing metadata is filled from the current manifest.
+    """
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+
+    with _manifest_file_lock(target):
+        previous = (
+            json.loads(target.read_text(encoding="utf-8"))
+            if target.is_file()
+            else None
+        )
+        merged = merge_rng_manifests(previous, current)
+        _atomic_write_manifest(target, merged)
+
     return merged

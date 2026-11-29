@@ -8,9 +8,11 @@ keys are unique and that every entry names its source. Numbers are stored at ful
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import math
+import shutil
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -44,8 +46,9 @@ def _sha(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-def build(root: Path, settings) -> Dict[str, object]:
+def build(root: Path, settings, c14_dir: Path | None = None) -> Dict[str, object]:
     qc = settings.data_dir("outputs") / "qc"
+    c14_qc = Path(c14_dir) if c14_dir is not None else qc
     nums: Dict[str, Dict[str, object]] = {}
 
     def add(key, value, unit, src, cmd):
@@ -195,6 +198,56 @@ def build(root: Path, settings) -> Dict[str, object]:
             for key, unit in units.items():
                 for q in ("p05", "p50", "p95"):
                     add(f"{iso}.investment.{a_name}.{key}.{q}", ij["by_budget"][a_name][key][q][0], unit, f"{f}: by_budget.{a_name}.{key}.{q}[0]", "C13c")
+    sp = qc / "sobol_independence.json"
+    if sp.is_file():
+        sj = json.loads(sp.read_text(encoding="utf-8"))
+        add("sobol.independence.max_abs_rank_correlation", sj["max_abs_rank_correlation"], "dimensionless", "outputs/qc/sobol_independence.json: max_abs_rank_correlation", "C14")
+        add("sobol.independence.same_seed_rank_correlation_of_A_pattern", sj["same_seed_pattern_of_A"]["spearman_between_default_rng42_triangular_calls"], "dimensionless",
+            "outputs/qc/sobol_independence.json: same_seed_pattern_of_A", "C14")
+    for iso in ISO:
+        sp = c14_qc / f"sobol_{iso}.json"
+        if not sp.is_file():
+            continue
+        sj = json.loads(sp.read_text(encoding="utf-8"))
+        f = f"outputs/qc/sobol_{iso}.json"
+        for t, d in sj.get("decomposition", {}).items():
+            for nm, v in d["shares"].items():
+                add(f"{iso}.{t}.lcoe_variance_share.{nm}", v, "fraction", f"{f}: decomposition.{t}.shares.{nm}", "C14")
+        groups = [(f"{iso}.{t}", f"potential.{t}", d) for t, d in sj.get("potential", {}).items()]
+        if "displacement" in sj:
+            groups.append((f"{iso}.displacement_reference", "displacement", sj["displacement"]))
+        for key, path, d in groups:
+            add(f"{key}.sobol.n_final", d["n_final"], "count", f"{f}: {path}.n_final", "C14")
+            unit_by_output = {
+                "available_area_km2": "km2", "gw": "GW", "twh_yr": "TWh/yr",
+                "lcoe_median": "USD/MWh", "disp_share": "fraction",
+                "co2_mt_yr": "MtCO2/yr", "energy_twh": "TWh/yr",
+            }
+            for o, r in d["outputs"].items():
+                base = f"{f}: {path}.outputs.{o}"
+                unit = unit_by_output.get(o, "dimensionless")
+                variance = r.get("var", r.get("variance"))
+                if variance is not None:
+                    add(f"{key}.sobol.{o}.variance", variance, f"({unit})^2", base + ".variance", "C14")
+                for q, value in r.get("output_percentiles", {}).items():
+                    add(f"{key}.sobol.{o}.{q}", value, unit, base + f".output_percentiles.{q}", "C14")
+                if not r.get("estimable", True):
+                    continue
+                if "sum_S1" in r:
+                    add(f"{key}.sobol.{o}.sum_S1", r["sum_S1"], "dimensionless", base + ".sum_S1", "C14")
+                delta = r.get("max_abs_delta_ST_half_to_full")
+                if delta is not None:
+                    add(f"{key}.sobol.{o}.max_abs_delta_ST", delta, "dimensionless", base + ".max_abs_delta_ST_half_to_full", "C14")
+                for nm in d["factors"]:
+                    for ix in ("S1", "ST"):
+                        if nm in r.get(ix, {}):
+                            add(f"{key}.sobol.{o}.{ix}.{nm}", r[ix][nm], "dimensionless", base + f".{ix}.{nm}", "C14")
+                        if nm in r.get(ix + "_conf", {}):
+                            add(f"{key}.sobol.{o}.{ix}_conf.{nm}", r[ix + "_conf"][nm], "dimensionless", base + f".{ix}_conf.{nm}", "C14")
+            for diagnostic, values in d.get("diagnostics", {}).items():
+                for field in ("mean", "variance", "fraction_true", "count_true", "p05", "p50", "p95"):
+                    if field in values:
+                        add(f"{key}.sobol.diagnostic.{diagnostic}.{field}", values[field], "fraction" if field == "fraction_true" else "count" if field == "count_true" else "dimensionless", f"{f}: {path}.diagnostics.{diagnostic}.{field}", "C14")
     gem_p = qc / "gem_threshold.json"
     if gem_p.is_file():
         gem = json.loads(gem_p.read_text(encoding="utf-8"))
@@ -219,11 +272,19 @@ def build(root: Path, settings) -> Dict[str, object]:
 
 def main(argv=None) -> int:
     root = Path(__file__).resolve().parents[3]
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--c14-dir", default="", help="C14 run directory; defaults to legacy outputs/qc inputs")
+    a = ap.parse_args(argv)
     s = load_settings(root / "config" / "settings.yaml")
-    doc = build(root, s)
+    doc = build(root, s, Path(a.c14_dir) if a.c14_dir else None)
     out = s.data_dir("outputs") / "manuscript_numbers.json"
-    out.write_text(json.dumps(doc, indent=1), encoding="utf-8")
-    print(f"{doc['meta']['n_numbers']} numbers written", flush=True)
+    if out.is_file():
+        backup = out.with_name(out.stem + ".before_C14_" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + out.suffix)
+        shutil.copy2(out, backup)
+    tmp = out.with_suffix(out.suffix + ".tmp")
+    tmp.write_text(json.dumps(doc, indent=1), encoding="utf-8")
+    tmp.replace(out)
+    print(f"{doc['meta']['n_numbers']} numbers written | {out}", flush=True)
     return 0
 
 

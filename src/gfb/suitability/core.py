@@ -51,7 +51,7 @@ def closeness(values: Sequence[np.ndarray], pis: Sequence[float], nis: Sequence[
     Where both distances are 0 (every criterion equal for ideal and anti-ideal) the result is NaN."""
     dp = np.zeros(values[0].shape, dtype=np.float32)
     dm = np.zeros(values[0].shape, dtype=np.float32)
-    for v, p, n in zip(values, pis, nis):
+    for v, p, n in zip(values, pis, nis, strict=True):
         dp += (v - np.float32(p)) ** 2
         dm += (v - np.float32(n)) ** 2
     dp, dm = np.sqrt(dp), np.sqrt(dm)
@@ -60,24 +60,51 @@ def closeness(values: Sequence[np.ndarray], pis: Sequence[float], nis: Sequence[
 
 
 def sample_pairwise_weights(rng: np.random.Generator, p10: np.ndarray, p90: np.ndarray, n_accept: int,
-                            cr_limit: float = CR_LIMIT) -> Tuple[np.ndarray, Dict[str, int]]:
-    """Weight vectors from perturbed pairwise matrices (Command 10, R2.7, D-12). For every pair i < j the log-ratio is drawn
-    uniform between the P10 and P90 limits of the studies (``p10``, ``p90`` are ratio matrices); the lower triangle is the
-    reciprocal. Matrices with CR above ``cr_limit`` are rejected. Returns ``(weights[n_accept, n], {"proposed", "accepted"})``."""
+                            cr_limit: float = CR_LIMIT, max_proposals: int | None = None) -> Tuple[np.ndarray, Dict[str, int]]:
+    """Sample consistent AHP weights with a finite rejection budget.
+
+    ``p10`` and ``p90`` are reciprocal-ratio matrices. Only their upper triangles
+    define the sampled log-ratio intervals; the lower triangle is reconstructed.
+    The default proposal budget is generous relative to the requested batch while
+    guaranteeing that an impossible CR constraint cannot hang a pipeline run.
+    """
+    p10 = np.asarray(p10, dtype=float)
+    p90 = np.asarray(p90, dtype=float)
+    if p10.ndim != 2 or p10.shape[0] != p10.shape[1] or p10.shape[0] not in (3, 4):
+        raise ValueError("p10 must be a square 3x3 or 4x4 matrix")
+    if p90.shape != p10.shape:
+        raise ValueError("p90 must have the same shape as p10")
+    if isinstance(n_accept, (bool, np.bool_)) or not isinstance(n_accept, (int, np.integer)) or n_accept <= 0:
+        raise ValueError("n_accept must be a positive integer")
+    if not np.isfinite(cr_limit) or not 0.0 <= float(cr_limit) <= 1.0:
+        raise ValueError("cr_limit must be finite and between 0 and 1")
     n = p10.shape[0]
     iu = np.triu_indices(n, 1)
-    lo, hi = np.log(np.minimum(p10[iu], p90[iu])), np.log(np.maximum(p10[iu], p90[iu]))
+    lo_values, hi_values = p10[iu], p90[iu]
+    if not np.isfinite(lo_values).all() or not np.isfinite(hi_values).all() or np.any(lo_values <= 0) or np.any(hi_values <= 0):
+        raise ValueError("upper-triangle P10/P90 ratios must be finite and positive")
+    if max_proposals is None:
+        max_proposals = max(1000, 100 * int(n_accept))
+    if isinstance(max_proposals, (bool, np.bool_)) or not isinstance(max_proposals, (int, np.integer)) or max_proposals < n_accept:
+        raise ValueError("max_proposals must be an integer >= n_accept")
+    lo = np.log(np.minimum(lo_values, hi_values))
+    hi = np.log(np.maximum(lo_values, hi_values))
     out, proposed = [], 0
-    while len(out) < n_accept:
+    while len(out) < n_accept and proposed < max_proposals:
         r = np.exp(rng.uniform(lo, hi))
         m = np.eye(n)
         m[iu] = r
         m[(iu[1], iu[0])] = 1.0 / r
         proposed += 1
         w, cr = ahp_eigen(m)
-        if cr <= cr_limit:
+        if np.isfinite(cr) and cr <= cr_limit:
             out.append(w)
-    return np.array(out), {"proposed": proposed, "accepted": len(out)}
+    if len(out) != n_accept:
+        raise RuntimeError(
+            f"AHP sampler accepted {len(out)}/{n_accept} matrices after "
+            f"{proposed} proposals (CR limit={cr_limit:g}); check pairwise ranges"
+        )
+    return np.asarray(out, dtype=float), {"proposed": proposed, "accepted": len(out)}
 
 
 def closeness_batch(x: np.ndarray, w2: np.ndarray, xmax: np.ndarray, xmin: np.ndarray) -> np.ndarray:

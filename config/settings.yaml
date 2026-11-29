@@ -135,6 +135,24 @@ investment:                        # Command 13c (D-54)
   facts_top_regions: 5
   admin1_dir: countries_borders            # GADM 4.1 level-1 boundaries under raw_root
 
+sensitivity:                       # Command 14 (D-56)
+  reference_budget_pct_gdp: 1.0            # D-55: reference scenario, 1% of the GDP per year
+  n_start: 512                             # Saltelli base sample (power of two); evaluations = N x (k + 2)
+  n_max: 8192
+  n_start_displacement: 64                 # the outputs that run the purchase pass are expensive: start small, double until the criterion is met
+  n_max_displacement: 512
+  convergence_tolerance: 0.05              # largest change of ST between N/2 and N (Command 14)
+  sum_s1_tolerance: 0.10                   # AUTHOR_ASSUMPTION: sum of S1 <= 1 + 0.10 (estimation noise of the first-order indices)
+  bootstrap_resamples: 200
+  confidence_level: 0.95
+  chunk_draws: 256
+  decomposition_cells: 4000                # AUTHOR_ASSUMPTION: Monte Carlo sizes of the variance decomposition of the spatial LCOE
+  decomposition_draws: 2000
+  decomposition_bins: 40
+  independence_streams: 40                 # numerical test of D-17: rank correlation between streams of different countries and technologies
+  independence_draws: 5000
+  independence_max_abs_rank_corr: 0.05
+
 figures:                           # Command 13c (D-53): one style
   width_mm: {single: 90.0, one_and_half: 140.0, double: 190.0}
   dpi: 300
@@ -145,7 +163,7 @@ figures:                           # Command 13c (D-53): one style
   colors: {solar_pv: "#E69F00", wind_onshore: "#0072B2", coal: "#555555", gas: "#CC79A7", central: "#D55E00", band: "#56B4E9", ok: "#009E73"}   # Okabe-Ito
   carbon_price_cmap_max_usd_t: 200.0
   scale_bar_km: {BRA: 1000.0, RUS: 2000.0, IND: 500.0, CHN: 1000.0, ZAF: 500.0}
-  out_dir: c13c
+  out_dir: manuscript
 
 roads:
   regions_file: grip_regions.yaml   # relative to this file

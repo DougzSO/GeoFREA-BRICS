@@ -1,5 +1,6 @@
 import pytest
 import yaml
+from conftest import REPO, write_settings
 
 from gfb.core.config import (
     ConfigError,
@@ -12,7 +13,6 @@ from gfb.core.config import (
     read_dotenv,
 )
 from gfb.core.schemas import Parameter
-from conftest import REPO, write_settings
 
 GOOD = {"low": 1.0, "central": 2.0, "high": 3.0, "unit": "USD/kW", "source_abnt": "AUTOR. Titulo. 2024."}
 
@@ -164,3 +164,72 @@ def test_structural_tier():
         Parameter(status="STRUCTURAL", unit="dimensionless", low=0.0, central=0.0, high=0.0)            # source required
     with pytest.raises(ValidationError):
         Parameter(status="STRUCTURAL", unit="dimensionless", low=0.0, central=0.3, high=0.5, source_abnt="x")
+
+
+# SensitivitySettings contract tests
+def _sensitivity_settings_payload():
+    """Return a valid baseline payload for SensitivitySettings tests."""
+    return {
+        "reference_budget_pct_gdp": 1.0,
+        "n_start": 16,
+        "n_max": 64,
+        "n_max_displacement": 32,
+        "n_start_displacement": 8,
+        "convergence_tolerance": 0.01,
+        "sum_s1_tolerance": 0.05,
+        "bootstrap_resamples": 100,
+        "confidence_level": 0.95,
+        "chunk_draws": 16,
+        "decomposition_cells": 100,
+        "decomposition_draws": 100,
+        "decomposition_bins": 10,
+        "independence_streams": 8,
+        "independence_draws": 100,
+        "independence_max_abs_rank_corr": 0.05,
+    }
+
+
+def test_sensitivity_settings_accepts_valid_power_of_two_sizes():
+    from gfb.core.schemas import SensitivitySettings
+
+    settings = SensitivitySettings(**_sensitivity_settings_payload())
+    assert settings.n_start == 16
+    assert settings.n_max == 64
+    assert settings.n_start_displacement == 8
+    assert settings.n_max_displacement == 32
+
+
+def test_sensitivity_settings_rejects_non_power_of_two_sizes():
+    import pytest
+    from pydantic import ValidationError
+
+    from gfb.core.schemas import SensitivitySettings
+
+    for field, bad_value in (
+        ("n_start", 3),
+        ("n_max", 6),
+        ("n_start_displacement", 3),
+        ("n_max_displacement", 6),
+    ):
+        payload = _sensitivity_settings_payload()
+        payload[field] = bad_value
+        with pytest.raises(ValidationError) as exc:
+            SensitivitySettings(**payload)
+        assert f"{field} must be a power of two" in str(exc.value)
+
+
+def test_sensitivity_settings_rejects_maximum_below_start():
+    import pytest
+    from pydantic import ValidationError
+
+    from gfb.core.schemas import SensitivitySettings
+
+    for max_field, bad_value in (
+        ("n_max", 8),
+        ("n_max_displacement", 4),
+    ):
+        payload = _sensitivity_settings_payload()
+        payload[max_field] = bad_value
+        with pytest.raises(ValidationError) as exc:
+            SensitivitySettings(**payload)
+        assert f"{max_field} must be >=" in str(exc.value)

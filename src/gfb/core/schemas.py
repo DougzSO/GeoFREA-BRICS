@@ -7,6 +7,7 @@ Rule 4 of the project: no parameter is a single value. A parameter is
 
 from __future__ import annotations
 
+from itertools import pairwise
 from pathlib import Path
 from typing import Dict, List, Literal, Optional
 
@@ -214,7 +215,7 @@ class SuitabilitySettings(BaseModel):
     @field_validator("priority_zone_shares")
     @classmethod
     def _shares(cls, v: List[float]) -> List[float]:
-        if any(not (0.0 < x < 1.0) for x in v) or any(b <= a for a, b in zip(v, v[1:])):
+        if any(not (0.0 < x < 1.0) for x in v) or any(b <= a for a, b in pairwise(v)):
             raise ValueError("priority_zone_shares must be strictly increasing values in (0, 1)")
         return v
 
@@ -339,6 +340,40 @@ class InvestmentSettings(BaseModel):
     admin1_dir: str                                            # GADM level-1 boundaries under the raw root (<country name>/gadm41_<ISO>_1.shp)
 
 
+class SensitivitySettings(BaseModel):
+    """Global sensitivity (Command 14; D-56): Saltelli/Sobol over the tables by bin, convergence by doubling N."""
+
+    model_config = ConfigDict(extra="forbid")
+    reference_budget_pct_gdp: float = Field(gt=0)              # D-55: annual investment of the reference scenario, share of the GDP
+    n_start: int = Field(gt=1)                                 # first base sample size N (power of two); the design has N x (k + 2) evaluations (no second order)
+    n_max: int = Field(gt=1)                                   # largest N tried when the convergence criterion is not met
+    n_max_displacement: int = Field(gt=1)                      # idem for the outputs that run the purchase pass (expensive)
+    n_start_displacement: int = Field(gt=1)
+    convergence_tolerance: float = Field(gt=0)                 # largest change of ST between N/2 and N
+    sum_s1_tolerance: float = Field(ge=0)                      # sum of S1 must not exceed 1 + this tolerance
+    bootstrap_resamples: int = Field(gt=1)
+    confidence_level: float = Field(gt=0, lt=1)
+    chunk_draws: int = Field(gt=0)
+    decomposition_cells: int = Field(gt=1)                     # cells drawn from the area weights in the variance decomposition of the spatial LCOE
+    decomposition_draws: int = Field(gt=1)                     # economic draws of the decomposition
+    decomposition_bins: int = Field(gt=1)                      # bins of the conditional means by CF and by distance
+    independence_streams: int = Field(gt=1)                    # streams in the numerical independence test of the D-17 streams
+    independence_draws: int = Field(gt=1)
+    independence_max_abs_rank_corr: float = Field(gt=0, le=1)
+
+    @model_validator(mode="after")
+    def _validate_sobol_sizes(self) -> "SensitivitySettings":
+        for name in ("n_start", "n_max", "n_start_displacement", "n_max_displacement"):
+            value = getattr(self, name)
+            if value & (value - 1):
+                raise ValueError(f"{name} must be a power of two")
+        if self.n_max < self.n_start:
+            raise ValueError("n_max must be >= n_start")
+        if self.n_max_displacement < self.n_start_displacement:
+            raise ValueError("n_max_displacement must be >= n_start_displacement")
+        return self
+
+
 class FiguresSettings(BaseModel):
     """Figure style of the manuscript (Command 13c; D-53): one style for all figures."""
 
@@ -371,6 +406,7 @@ class Settings(BaseModel):
     competitiveness: CompetitivenessSettings
     retirement: RetirementSettings
     investment: InvestmentSettings
+    sensitivity: SensitivitySettings
     figures: FiguresSettings
     gem: GemSettings
     masks: MaskSettings = Field(default_factory=MaskSettings)

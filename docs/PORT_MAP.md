@@ -128,9 +128,9 @@ Destination uses the proposed package tree of section 6.
 
 ## 3. Functions of the KEEP and ADAPT files, dependencies and known bugs
 
-Complete function lists with line numbers are in the audit file
-`C:\dev\_audits\gfb_f0\c4_funcs.csv` (593 functions and classes). Internal import graph:
-`C:\dev\_audits\gfb_f0\c4_imports.csv`. Key chain (A): `suitability_builder` imports `ahp`,
+Complete function lists with line numbers are in the local audit file
+`c4_funcs.csv` (593 functions and classes). Internal import graph:
+`c4_imports.csv`. Key chain (A): `suitability_builder` imports `ahp`,
 `exclusion`, `owa`, `topsis`, `raster_io`, `constants`, `schemas`; `lcoe_calculator` and
 `potential_calculator` import `geo_stats`, `economics`, `constants`; `grid_aligner` imports
 `constants`, `utils`. `constants` imports `schemas` (so schemas cannot import constants).

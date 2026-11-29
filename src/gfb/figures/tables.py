@@ -857,4 +857,4 @@ counts of distinct power plants.
     print(json.dumps(manifest, indent=2, ensure_ascii=False))
 
 if __name__ == "__main__":
-    main()
+    main()

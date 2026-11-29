@@ -574,7 +574,7 @@ uncertainty, not thresholds on C*. The tau threshold is removed (it was not pres
   dependent on a cited study and not counted.
 - **Speed to CF conversion:** the CF of the IEC class chosen per pixel (D-21) in the GWA layers, which apply the turbine curves of DAVIS et al. (2023) to the local
   wind distribution, median over pixels with mean speed within 0.1 m/s of the threshold; the medians of the five countries are within 0.14-0.18 (4.5 m/s)
-  and 0.29-0.32 (6 m/s) (`C:/dev/_audits` script 04_speed_cf, summarized in `docs/PARAMETER_SOURCES.md`).
+  and 0.29-0.32 (6 m/s) (local audit script `04_speed_cf`, summarized in `docs/PARAMETER_SOURCES.md`).
 - **Wind range:** low 0.162 (Ryberg), central 0.30 (Lopez; median of 0.162, 0.30, 0.301), high 0.301 (Deng); n = 3.
 - **Solar values read:** DENG et al. (2015), pp. 241-242: no area excluded by PV resource (lowest GHI of the study about 800 kWh/m2/yr): 0. LOPEZ et al. (2012): utility PV with no
   resource cut: 0. DUPONT et al. (2020): no resource cut (EROI limits, not a resource threshold): 0. RYBERG et al. (2018), Table 2 (p. 5): below 3.0 kWh/m2/day GHI

@@ -1,4 +1,4 @@
-"""WDPA acquisition (G15-D2): synthetic sites and zips only, no network and no real credential."""
+"""WDPA acquisition (G15-D2, G15-D2c): synthetic sites and zips only, no network and no real credential."""
 import gzip
 import io
 import json
@@ -230,7 +230,8 @@ def test_fetch_refuses_a_day_change_during_the_download(cfg, tmp_path):
 # ---- register ----------------------------------------------------------------------------
 
 
-def make_zip(folder, shapes, iso3="ZAF", parts=(0, 1, 2), drop=None, name="site.zip", gis_area=100.0):
+def make_zip(folder, shapes, iso3="ZAF", parts=(0, 1, 2), drop=None, name="site.zip", gis_area=100.0,
+             realms=None):
     """A nested zip as delivered by the site: one inner zip per part, polygons only."""
     folder.mkdir(parents=True, exist_ok=True)
     outer = folder / name
@@ -246,6 +247,7 @@ def make_zip(folder, shapes, iso3="ZAF", parts=(0, 1, 2), drop=None, name="site.
                 "SITE_ID": ids, "NAME": [f"Site {i}" for i in ids], "DESIG": ["Reserve"] * n,
                 "STATUS": ["Designated"] * n, "IUCN_CAT": ["Not Reported"] * n, "SITE_TYPE": ["PA"] * n,
                 "GOV_TYPE": ["x"] * n, "GIS_AREA": [gis_area] * n, "PRNT_ISO3": [iso3] * n,
+                "REALM": [(realms or {}).get(i, "Terrestrial") for i in ids],
             }, geometry=[shapes[i] for i in ids], crs="EPSG:4326").to_file(work / f"{base}.shp")
             buffer = io.BytesIO()
             with zipfile.ZipFile(buffer, "w") as inner:
@@ -344,7 +346,7 @@ def test_verify_passes_within_tolerance(cfg, tmp_path):
     moved = box(21, -30, 21.1005, -29.9)   # one edge about 48 m away, area 0.5% larger
     result = both(cfg, tmp_path, [site(1, geometry=moved)] + [site(i) for i in (2, 3, 4)])
     assert result["passed"] and not failed(result)
-    distance = next(c for c in result["checks"] if c["name"] == "vertex_distance_m")
+    distance = check(result, "vertex_distance_m")
     assert 40 < distance["value"] < 60
     assert (tmp_path / "manifests" / "wdpa_verify_ZAF_2026-11.json").is_file()
 
@@ -353,22 +355,24 @@ def test_verify_fails_outside_tolerance(cfg, tmp_path):
     larger = box(21, -30, 21.11, -29.9)    # about 960 m and 10% larger
     api = [site(1, geometry=larger), site(2, gis_area="150.0"), site(3), site(9)]
     result = both(cfg, tmp_path, api)
-    assert not result["passed"]
-    assert failed(result) == {"ids_one_side_rel", "gis_area_rel_per_site", "total_geometric_area_rel",
-                              "site_geometric_area_rel", "vertex_distance_m"}
+    assert result["result"] == aq.NOT_PASSED
+    assert failed(result) == {"ids_one_side_fraction", "total_geometric_area_rel", "outlier_sites_fraction"}
+    assert {c["name"] for c in result["site_checks"] if not c["passed"]} == {
+        "gis_area_rel_per_site", "site_geometric_area_rel", "vertex_distance_m"}
     assert result["report_only"]["only_api"] == [9] and result["report_only"]["only_zip"] == [4]
 
 
 def test_verify_counts_a_site_without_geometry_as_missing_area(cfg, tmp_path):
     result = both(cfg, tmp_path, [site(1, geometry=None)] + [site(i) for i in (2, 3, 4)])
     assert result["report_only"]["api_without_geometry"] == [1]
-    assert {"total_geometric_area_rel", "site_geometric_area_rel"} <= failed(result)
+    assert {"total_geometric_area_rel", "outlier_sites_fraction"} <= failed(result)
 
 
 def test_verify_total_and_small_site_report_only(cfg, tmp_path):
     larger = box(21, -30, 21.1008, -29.9)  # 0.8% on a site recorded as below 10 km2
     result = both(cfg, tmp_path, [site(i, geometry=larger if i == 1 else "square") for i in (1, 2, 3)], area=5.0)
-    assert failed(result) == {"total_sites_rel", "ids_one_side_rel"}
+    assert failed(result) == {"ids_one_side_fraction"}
+    assert result["report_only"]["total_sites_rel"] == pytest.approx(0.25)   # no longer a check
     assert result["report_only"]["small_sites"] == 3
     assert result["report_only"]["small_sites_max_area_rel"] == pytest.approx(0.008, rel=0.05)
 
@@ -422,7 +426,7 @@ def test_geometry_error_is_listed_not_verified_and_verify_finishes(cfg, tmp_path
     break_geos(monkeypatch, "make_valid", dense)
     break_geos(monkeypatch, "buffer", dense)
     result = both(cfg, tmp_path, with_dense_site())
-    assert not result["passed"] and not failed(result)   # not approved, although the six checks pass
+    assert not result["passed"] and failed(result) == {"untreated_geometry_errors"}
     unverified = result["unverified"]
     assert unverified["sites"] == 1 and unverified["site_ids"] == [1]
     assert unverified["sites_by_side"] == {"api": 1, "zip": 0, "distance": 0}
@@ -434,7 +438,7 @@ def test_geometry_error_is_listed_not_verified_and_verify_finishes(cfg, tmp_path
     saved = json.loads((tmp_path / "manifests" / "wdpa_verify_ZAF_2026-11.json").read_text(encoding="utf-8"))
     assert saved["unverified"]["sites"] == 1
     out = capsys.readouterr().out
-    assert "not verified (geometry_error): 1 sites" in out and "NOT PASSED" in out
+    assert "not verified: 1 sites (1 with untreated geometry_error" in out and "NOT PASSED" in out
 
 
 def test_verify_finishes_when_no_site_can_be_measured(cfg, tmp_path, monkeypatch):
@@ -454,8 +458,9 @@ def test_distance_failure_does_not_abort(cfg, tmp_path, monkeypatch):
 
     monkeypatch.setattr(aq, "max_vertex_distance_m", refuse)
     result = both(cfg, tmp_path, [site(i) for i in SHAPES])
-    assert not result["passed"]
+    assert failed(result) == {"outlier_sites_fraction"}
     assert result["unverified"]["sites_by_side"] == {"api": 0, "zip": 0, "distance": 4}
+    assert result["unverified"]["untreated_geometry_error_sites"] == 0
 
 
 def test_unreadable_api_geometry_is_a_geometry_error(cfg, tmp_path):
@@ -499,7 +504,7 @@ def test_collection_counts_only_polygon_area(cfg, tmp_path):
 
 def test_point_on_the_api_side_has_no_area_and_is_counted(cfg, tmp_path):
     result = both(cfg, tmp_path, [site(1, geometry=Point(21.05, -29.95))] + [site(i) for i in (2, 3, 4)])
-    assert {"total_geometric_area_rel", "site_geometric_area_rel"} <= failed(result)
+    assert {"total_geometric_area_rel", "outlier_sites_fraction"} <= failed(result)
     assert result["unverified"]["sites"] == 0
     assert result["report_only"]["non_polygon_parts"]["api"]["points"] == 1
     assert result["report_only"]["counts"]["api"]["geometry_type"] == {"Point": 1, "Polygon": 3}
@@ -604,3 +609,405 @@ def test_a_bad_env_file_fails_without_the_value(tmp_path, capsys, text, encoding
     shown = "".join(traceback.format_exception(err.value)) + repr(err.value)
     out = capsys.readouterr()
     assert TOKEN not in shown + out.out + out.err and err.value.__context__ is None
+
+
+# ---- revised criterion (G15-D2c) ---------------------------------------------------------
+
+
+MANY = {i: square(i) for i in range(1, 121)}   # one site is 0.83% of the zip
+
+
+def many(cfg, root, edit=None, realms=None):
+    """120 equal sites on both sides; ``edit`` changes the API list before the fetch."""
+    area = aq_area(square(1))
+    register(cfg, root, make_zip(root / "in", MANY, gis_area=area, realms=realms))
+    api = [site(i, gis_area=str(area)) for i in MANY]
+    if edit:
+        edit(api)
+    fetch(cfg, root, open_fn=server(api))
+    return aq.verify(cfg, "ZAF", root, root / "manifests")
+
+
+def check(result, name):
+    return next(c for c in result["checks"] + result["site_checks"] if c["name"] == name)
+
+
+def extra_sites(n):
+    return [site(500 + k, geometry=square(1)) for k in range(n)]
+
+
+def other_gis_area(*ids):
+    def edit(api):
+        for s in api:
+            if s["site_id"] in ids:
+                s["gis_area"] = "9999.0"
+    return edit
+
+
+def test_identical_sides_pass_without_exceptions(cfg, tmp_path):
+    result = many(cfg, tmp_path)
+    assert result["result"] == aq.PASSED and result["passed"]
+    assert result["exceptions"]["count_outlier_sites"] == 0 and result["exceptions"]["count_only_api"] == 0
+    assert "after seeing the ZAF result" in result["criterion"]
+    assert {c["kind"] for c in result["checks"]} == {"hard", "fraction"}
+
+
+def test_exceptions_within_the_fractions_pass_and_are_listed(cfg, tmp_path, capsys):
+    def edit(api):
+        other_gis_area(5)(api)
+        api.pop()                       # site 120 only in the zip
+        api.append(site(500, geometry=square(1)))   # only in the API
+
+    result = many(cfg, tmp_path, edit)
+    assert result["result"] == aq.WITH_EXCEPTIONS and result["passed"] and not failed(result)
+    exceptions = result["exceptions"]
+    assert (exceptions["only_api"], exceptions["only_zip"]) == ([500], [120])
+    [outlier] = exceptions["outlier_sites"]
+    assert (outlier["site_id"], outlier["reasons"], outlier["name"]) == (5, ["gis_area"], "Site 5")
+    assert exceptions["count_by_reason"] == {"gis_area": 1, "area": 0, "vertex": 0, "vertex_not_verified": 0}
+    assert check(result, "ids_one_side_fraction")["value"] == pytest.approx(2 / 120)
+    assert check(result, "outlier_sites_fraction")["value"] == pytest.approx(1 / 119)
+    out = capsys.readouterr().out
+    assert "5 Site 5: gis_area" in out and "ZAF: PASSED_WITH_EXCEPTIONS" in out
+
+
+@pytest.mark.parametrize("edit, name", [
+    (other_gis_area(5, 6), "outlier_sites_fraction"),                                   # 2 of 120 = 1.7%
+    (lambda api: api.extend(extra_sites(4)), "ids_one_side_fraction"),  # 4 of 120 = 3.3%
+    (lambda api: api.__setitem__(4, site(5, geometry=square(5, 0.15), gis_area=api[4]["gis_area"])),
+     "total_geometric_area_rel"),                                                       # hard lock, 1.0% larger
+    (lambda api: api.__setitem__(4, site(5, geometry=None, geojson={"geometry": {"type": "Polygon",
+                                 "coordinates": [[[25, -30], [25.1, -30]]]}}, gis_area=api[4]["gis_area"])),
+     "untreated_geometry_errors"),                                                      # hard lock, one site
+])
+def test_each_limit_alone_fails_the_gate(cfg, tmp_path, edit, name):
+    result = many(cfg, tmp_path, edit)
+    assert result["result"] == aq.NOT_PASSED and failed(result) == {name}
+
+
+def test_three_one_side_ids_stay_within_the_fraction(cfg, tmp_path):
+    result = many(cfg, tmp_path, lambda api: api.extend(extra_sites(3)))
+    assert result["result"] == aq.WITH_EXCEPTIONS
+
+
+def test_the_limits_come_from_the_configuration(cfg, tmp_path):
+    configured = aq.load_config()["verify"]
+    assert configured["ids_one_side_max_fraction"]["central"] == 0.03
+    assert configured["outlier_sites_max_fraction"]["central"] == 0.01
+    cfg["verify"]["outlier_sites_max_fraction"]["central"] = 0.0
+    result = many(cfg, tmp_path, other_gis_area(5))
+    assert failed(result) == {"outlier_sites_fraction"}
+
+
+def test_an_incomplete_download_is_a_hard_lock(cfg, tmp_path):
+    many(cfg, tmp_path)
+    manifest = tmp_path / "manifests" / aq.API_MANIFEST
+    [row] = aq.read_manifest(manifest)
+    aq.write_manifest(manifest, [{**row, "total_announced": "121"}])
+    result = aq.verify(cfg, "ZAF", tmp_path, tmp_path / "manifests")
+    assert result["result"] == aq.NOT_PASSED and failed(result) == {"download_complete"}
+    assert "total_announced" in check(result, "download_complete")["value"][0]
+
+
+def test_a_vertex_distance_failure_is_counted_and_reported_but_is_not_a_hard_lock(cfg, tmp_path, monkeypatch):
+    real, calls = aq.max_vertex_distance_m, []
+
+    def once(*args):
+        calls.append(1)
+        if len(calls) == 1:
+            raise GEOSException("synthetic")
+        return real(*args)
+
+    monkeypatch.setattr(aq, "max_vertex_distance_m", once)
+    result = many(cfg, tmp_path)
+    assert result["result"] == aq.WITH_EXCEPTIONS
+    unverified = result["unverified"]
+    assert (unverified["sites"], unverified["untreated_geometry_error_sites"],
+            unverified["vertex_distance_only_sites"]) == (1, 0, 1)
+    assert result["exceptions"]["outlier_sites"][0]["reasons"] == ["vertex_not_verified"]
+
+
+def test_land_figures_are_reported_without_a_limit(cfg, tmp_path, capsys):
+    realms = {i: "Marine" if i > 60 else "Terrestrial" for i in MANY}
+    result = many(cfg, tmp_path, lambda api: api.__setitem__(4, site(5, geometry=square(5, 0.12),
+                  gis_area=api[4]["gis_area"])), realms=realms)
+    figures = result["area_figures"]
+    assert figures["land_realms"] == ["Terrestrial"]
+    assert figures["matched_by_realm"] == {"Terrestrial": 60, "Marine": 60}
+    everyone, land = figures["all_realms"], figures["land"]
+    assert (everyone["sites"], land["sites"]) == (120, 60) and land["limit"] is None
+    assert land["sum"]["rel"] == pytest.approx(0.44 / 60, rel=0.05)
+    assert everyone["sum"]["rel"] == pytest.approx(0.44 / 120, rel=0.05)
+    assert land["union"]["rel"] == pytest.approx(land["sum"]["rel"], rel=0.01)   # no overlap here
+    weight = land["outside_tolerance"]["any"]
+    assert weight["sites"] == 1 and weight["weight_zip"] == pytest.approx(1 / 60, rel=0.05)
+    assert weight["weight_api"] > weight["weight_zip"]
+    assert everyone["outside_tolerance"]["vertex"]["weight_zip"] == pytest.approx(1 / 120, rel=0.05)
+    assert result["result"] == aq.WITH_EXCEPTIONS                                # land +0.7% fails nothing
+    assert "land (no limit): 60 sites" in capsys.readouterr().out
+
+
+def test_the_verify_report_can_go_to_another_directory(cfg, tmp_path, capsys):
+    many(cfg, tmp_path)
+    old = tmp_path / "manifests" / "wdpa_verify_ZAF_2026-11.json"
+    old.write_text("old report", encoding="utf-8")
+    capsys.readouterr()
+    args = ["verify", "--country", "ZAF", "--data-root", str(tmp_path)]
+    assert aq.main([*args, "--report-dir", str(tmp_path / "reports")], env={}) == 0
+    assert old.read_text(encoding="utf-8") == "old report"
+    saved = json.loads((tmp_path / "reports" / old.name).read_text(encoding="utf-8"))
+    assert saved["result"] == aq.PASSED
+    assert aq.main([*args, "--report-dir", str(aq.REPO / "out")], env={}) == 2
+    assert not (aq.REPO / "out").exists()
+
+
+# ---- ensure (G15-D2c) --------------------------------------------------------------------
+
+
+FIVE = ["BRA", "CHN", "IND", "RUS", "ZAF"]
+LATER = "2027-01-05T00:10:00Z"      # 36 days after NOW
+LIMIT = "2027-01-04T00:10:00Z"      # 35 days after NOW
+
+
+def land_and_sea():
+    return [site(1, realm={"name": "Terrestrial"}), site(2, realm={"name": "Marine"})]
+
+
+def country_of(request):
+    return urllib.parse.parse_qs(urllib.parse.urlsplit(request.full_url).query)["country"][0]
+
+
+def ensure(cfg, root, sites=None, now=NOW, open_fn=None, env=None, seen=None, **flags):
+    open_fn = open_fn or server(land_and_sea() if sites is None else sites, seen=seen)
+    return aq.ensure(cfg, root, root / "manifests", {VAR: TOKEN} if env is None else env, open_fn=open_fn,
+                     sleep=lambda s: None, now=now if callable(now) else lambda: now, **flags)
+
+
+def files(root):
+    """Content of every file outside the staging directories."""
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*")
+            if p.is_file() and ".staging_" not in p.as_posix()}
+
+
+def never(request, timeout):
+    raise AssertionError("the network must not be used")
+
+
+def edit_row(root, country, **values):
+    manifest = root / "manifests" / aq.API_MANIFEST
+    aq.write_manifest(manifest, [{**r, **values} if r["country"] == country else r
+                                 for r in aq.read_manifest(manifest)])
+
+
+def test_ensure_first_run_downloads_the_five_countries_into_one_version(cfg, tmp_path):
+    seen = []
+    result = ensure(cfg, tmp_path, seen=seen)
+    assert result["action"] == "updated" and [country_of(r) for r in seen] == FIVE
+    table = rows(tmp_path)
+    assert [r["country"] for r in table] == FIVE
+    assert {r["version"] for r in table} == {"20261130T120000Z"}
+    assert all(r["path"] == f"raw_new/wdpa_api/20261130T120000Z/{r['country']}.json.gz" for r in table)
+    assert all(s["status"] == "fresh" for s in result["countries"].values())
+    assert result["manifest_sha256"] == aq.net.sha256_file(tmp_path / "manifests" / aq.API_MANIFEST)
+    assert not list(tmp_path.rglob(".staging_*"))
+    assert (tmp_path / "raw_new/wdpa_api/20261130T120000Z" / aq.ENSURE_REPORT).is_file()
+    assert "not_available" in result["figures"]["countries"]["ZAF"]["variation"]
+
+
+def test_ensure_leaves_fresh_data_alone(cfg, tmp_path):
+    ensure(cfg, tmp_path)
+    before = files(tmp_path)
+    result = ensure(cfg, tmp_path, now=LIMIT, open_fn=never, env={})     # 35 days: no request, no token
+    assert result["action"] == "fresh" and result["countries"]["ZAF"]["age_days"] == 35
+    assert files(tmp_path) == before and result["figures"]["countries"]["ZAF"]["current"]["sites"] == 2
+
+
+def test_ensure_updates_the_five_countries_when_the_data_are_old(cfg, tmp_path):
+    ensure(cfg, tmp_path)
+    manifest = tmp_path / "manifests" / aq.API_MANIFEST
+    old_bytes, old_sha, before = manifest.read_bytes(), aq.net.sha256_file(manifest), files(tmp_path)
+    seen = []
+    result = ensure(cfg, tmp_path, now=LATER, seen=seen)
+    assert result["action"] == "updated" and [country_of(r) for r in seen] == FIVE
+    table = rows(tmp_path)
+    assert [r["country"] for r in table] == FIVE                          # no duplicated row
+    assert {r["version"] for r in table} == {"20270105T001000Z"}
+    assert {r["previous_manifest_sha256"] for r in table} == {old_sha}
+    assert "older than 35 days" in table[0]["update_reason"]
+    assert (tmp_path / "manifests/wdpa_api_history" / f"manifest_{old_sha}.csv").read_bytes() == old_bytes
+    after = files(tmp_path)
+    kept = {k: v for k, v in before.items() if k.startswith("raw_new/")}
+    assert kept and all(after[k] == v for k, v in kept.items())           # previous version untouched
+
+
+@pytest.mark.parametrize("damage", ["old", "missing", "corrupt", "counts"])
+def test_one_bad_country_updates_all_five(cfg, tmp_path, damage):
+    ensure(cfg, tmp_path)
+    manifest = tmp_path / "manifests" / aq.API_MANIFEST
+    if damage == "old":
+        edit_row(tmp_path, "BRA", accessed_utc="2026-09-01T00:00:00Z")
+    elif damage == "missing":
+        aq.write_manifest(manifest, [r for r in aq.read_manifest(manifest) if r["country"] != "BRA"])
+    elif damage == "corrupt":
+        (tmp_path / rows(tmp_path)[0]["path"]).write_bytes(b"corrupt")
+    else:
+        edit_row(tmp_path, "BRA", total_obtained="1")
+    seen = []
+    result = ensure(cfg, tmp_path, now="2026-12-01T08:00:00Z", seen=seen)
+    assert result["action"] == "updated" and [country_of(r) for r in seen] == FIVE
+    assert [r["country"] for r in rows(tmp_path)] == FIVE
+
+
+def test_the_maximum_age_comes_from_the_configuration(cfg, tmp_path):
+    assert aq.load_config()["ensure"]["max_age_days"] == {"low": 35, "central": 35, "high": 35}
+    ensure(cfg, tmp_path)
+    cfg["ensure"]["max_age_days"]["central"] = 0
+    assert ensure(cfg, tmp_path, now="2026-12-01T08:00:00Z")["action"] == "updated"
+
+
+def failing_at(country, error):
+    ok = server(land_and_sea())
+
+    def open_fn(request, timeout):
+        if country_of(request) == country:
+            raise error
+        return ok(request, timeout)
+    return open_fn
+
+
+def test_ensure_failure_midway_keeps_the_old_data(cfg, tmp_path):
+    ensure(cfg, tmp_path)
+    before = files(tmp_path)
+    with pytest.raises(aq.AcquisitionError, match="OSError"):
+        ensure(cfg, tmp_path, now=LATER, open_fn=failing_at("IND", OSError("network down")))
+    assert files(tmp_path) == before                                      # nothing promoted
+    [staging] = tmp_path.rglob(".staging_*")
+    assert sorted(p.name for p in staging.iterdir()) == ["BRA.json.gz", "CHN.json.gz"]
+    assert ensure(cfg, tmp_path, now="2027-01-06T00:10:00Z")["action"] == "updated"
+
+
+def test_ensure_aborts_when_the_utc_day_changes(cfg, tmp_path):
+    ensure(cfg, tmp_path)
+    before = files(tmp_path)
+    clock = iter(["2027-01-05T23:59:00Z"] * 4)
+    with pytest.raises(aq.AcquisitionError, match="UTC day changed"):
+        ensure(cfg, tmp_path, now=lambda: next(clock, "2027-01-06T00:00:01Z"))
+    assert files(tmp_path) == before
+
+
+def test_ensure_does_not_promote_an_untreated_geometry_error(cfg, tmp_path):
+    ensure(cfg, tmp_path)
+    before = files(tmp_path)
+    broken = site(3, geojson={"geometry": {"type": "Polygon", "coordinates": [[[23, -30], [23.1, -30]]]}})
+    with pytest.raises(aq.AcquisitionError, match="untreated geometry_error, first ids \\[3\\]"):
+        ensure(cfg, tmp_path, now=LATER, sites=[site(1), broken])
+    assert files(tmp_path) == before
+    [staging] = tmp_path.rglob(".staging_*")
+    saved = json.loads((staging / aq.ENSURE_REPORT).read_text(encoding="utf-8"))
+    assert saved["countries"]["ZAF"]["untreated_geometry_errors"][0]["site_id"] == 3
+
+
+@pytest.mark.parametrize("target", ["rename", "manifest"])
+def test_ensure_failed_promotion_keeps_the_current_manifest(cfg, tmp_path, monkeypatch, target):
+    ensure(cfg, tmp_path)
+    manifest = tmp_path / "manifests" / aq.API_MANIFEST
+    old = manifest.read_bytes()
+
+    def refuse(*args):
+        raise PermissionError("locked")
+
+    if target == "rename":
+        monkeypatch.setattr(aq.os, "rename", refuse)
+    else:
+        monkeypatch.setattr(aq, "write_manifest", refuse)
+    with pytest.raises(aq.AcquisitionError, match="nothing was promoted"):
+        ensure(cfg, tmp_path, now=LATER)
+    assert manifest.read_bytes() == old
+    for row in rows(tmp_path):
+        aq.verified_file(tmp_path, row)
+
+
+def test_freeze_never_updates_and_reports_the_age(cfg, tmp_path, capsys):
+    with pytest.raises(aq.AcquisitionError, match="--freeze"):
+        ensure(cfg, tmp_path, open_fn=never, env={}, freeze=True)
+    assert not list(tmp_path.rglob("*"))
+    ensure(cfg, tmp_path)
+    before = files(tmp_path)
+    capsys.readouterr()
+    for flags in ({"freeze": True}, {"freeze": True, "offline": True}):
+        result = ensure(cfg, tmp_path, now=LATER, open_fn=never, env={}, **flags)
+        assert result["action"] == "frozen" and result["countries"]["IND"]["age_days"] == 36
+    assert files(tmp_path) == before and "IND: stale, age 36 days" in capsys.readouterr().out
+    (tmp_path / rows(tmp_path)[0]["path"]).write_bytes(b"corrupt")
+    with pytest.raises(aq.AcquisitionError, match="missing or incomplete"):
+        ensure(cfg, tmp_path, now=LATER, open_fn=never, env={}, freeze=True)
+
+
+def test_offline_accepts_fresh_data_and_fails_when_an_update_is_needed(cfg, tmp_path, capsys):
+    assert aq.main(["ensure", "--offline", "--data-root", str(tmp_path)], env={}) == 2
+    assert "--offline" in capsys.readouterr().err and not list(tmp_path.rglob("*"))
+    ensure(cfg, tmp_path)
+    before = files(tmp_path)
+    assert ensure(cfg, tmp_path, open_fn=never, env={}, offline=True)["action"] == "fresh"
+    with pytest.raises(aq.AcquisitionError, match="--offline"):
+        ensure(cfg, tmp_path, now=LATER, open_fn=never, env={}, offline=True)
+    assert files(tmp_path) == before
+
+
+def test_ensure_reports_the_change_for_all_realms_and_land(cfg, tmp_path, capsys):
+    ensure(cfg, tmp_path)
+    capsys.readouterr()
+    newer = [site(1, realm={"name": "Terrestrial"}), site(3, realm={"name": "Terrestrial"})]
+    result = ensure(cfg, tmp_path, now=LATER, sites=newer)
+    change = result["figures"]["countries"]["ZAF"]["variation"]
+    everyone, land = change["all_realms"], change["land"]
+    assert change["limit"] is None and change["previous_accessed_utc"] == NOW
+    assert (everyone["added_ids"], everyone["removed_ids"]) == ([3], [2])
+    assert everyone["added_weight"] == pytest.approx(0.5, rel=0.01)
+    assert (land["sites_previous"], land["sites_new"]) == (1, 2)
+    assert land["area_rel"] == pytest.approx(1.0, rel=0.01)
+    assert result["figures"]["countries"]["ZAF"]["current"]["land"]["sites"] == 2
+    assert "land against the previous version: total area +100" in capsys.readouterr().out
+    ensure(cfg, tmp_path, now=LATER, open_fn=never, env={})              # a later run repeats the figures
+    assert "land against the previous version" in capsys.readouterr().out
+
+
+def test_ensure_says_when_the_realm_is_not_available(cfg, tmp_path, capsys):
+    ensure(cfg, tmp_path, sites=[site(1)])
+    result = ensure(cfg, tmp_path, now=LATER, sites=[site(1)])
+    zaf = result["figures"]["countries"]["ZAF"]
+    assert "not_available" in zaf["current"]["land"] and "not_available" in zaf["variation"]["land"]
+    assert zaf["current"]["sites_without_realm"] == 1
+    assert "land not available" in capsys.readouterr().out
+
+
+def test_verify_reads_the_manifest_written_by_ensure(cfg, tmp_path):
+    area = aq_area(square(1))
+    register(cfg, tmp_path, make_zip(tmp_path / "in", SHAPES, gis_area=area))
+    ensure(cfg, tmp_path, sites=[site(i, gis_area=str(area)) for i in SHAPES])
+    assert aq.verify(cfg, "ZAF", tmp_path, tmp_path / "manifests")["result"] == aq.PASSED
+
+
+def test_ensure_never_writes_or_shows_the_token(cfg, tmp_path, capsys, monkeypatch):
+    monkeypatch.setattr(aq, "ENV_FILE", env_file(tmp_path / "repo", f"{VAR}={TOKEN}\n"))
+    monkeypatch.setattr(aq, "load_config", lambda: cfg)
+    data, clock, seen = tmp_path / "data", [NOW], []
+    defaults = dict(aq.ensure.__kwdefaults__)
+    monkeypatch.setattr(aq.ensure, "__kwdefaults__", {
+        **defaults, "open_fn": server(land_and_sea(), seen=seen), "sleep": lambda s: None, "now": lambda: clock[0]})
+    assert aq.main(["ensure", "--data-root", str(data)], env={}) == 0
+    assert seen[0].get_header("Authorization") == f"Bearer {TOKEN}"
+    failures = (OSError(TOKEN), ValueError(f"Bearer {TOKEN}"),
+                urllib.error.HTTPError(f"https://host/?x={TOKEN}", 401, TOKEN, {}, io.BytesIO()))
+    for k, error in enumerate(failures):
+        clock[0] = f"2027-01-05T00:1{k}:00Z"
+        aq.ensure.__kwdefaults__["open_fn"] = failing_at("CHN", error)
+        assert aq.main(["ensure", "--data-root", str(data)], env={}) == 2
+    runs = capsys.readouterr()
+    assert runs.err.count("request failed") == len(failures)
+    with pytest.raises(aq.AcquisitionError, match="request failed") as err:
+        ensure(cfg, data, now="2027-01-05T00:20:00Z", open_fn=failing_at("BRA", OSError(TOKEN)))
+    shown = "".join(traceback.format_exception(err.value)) + repr(err.value)
+    out = capsys.readouterr()
+    assert TOKEN not in shown + runs.out + runs.err + out.out + out.err
+    assert TOKEN.encode() not in written(data)

@@ -1,7 +1,10 @@
-"""WDPA acquisition: ``python -m gfb.acquisition.acquire {fetch,register,verify}``.
+"""WDPA acquisition: ``python -m gfb.acquisition.acquire {fetch,register,verify,ensure}``.
 
 ``fetch`` downloads a country from the Protected Planet API, ``register`` validates a zip downloaded
-by hand from the site (no network, no token) and ``verify`` compares the two for one country.
+by hand from the site (no network, no token), ``verify`` compares the two for one country and
+``ensure`` keeps the API data of all countries complete and recent. ``ensure`` is meant to run before
+the pipeline, never during it: it replaces the current manifest in one step, after the new data of
+every country were downloaded on one UTC day and validated.
 
 The token is read only from the variable named in ``config/acquisition.yaml``, taken from the process
 environment or else from the ``.env`` file of the repository root. It travels only in the
@@ -45,9 +48,12 @@ MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", 
 MANIFEST_FIELDS = [
     "country", "url", "release_month", "release_basis", "accessed_utc", "date_basis",
     "total_announced", "total_obtained", "without_geometry", "bytes", "sha256", "license", "path",
+    "version", "update_reason", "previous_manifest_sha256",   # filled by ensure only
 ]
 API_MANIFEST = "wdpa_api_manifest.csv"
 ZIP_MANIFEST = "wdpa_zip_manifest.csv"
+ENSURE_REPORT = "ensure_report.json"
+PASSED, WITH_EXCEPTIONS, NOT_PASSED = "PASSED", "PASSED_WITH_EXCEPTIONS", "NOT PASSED"
 RELEASE_INFERRED = "[inferred from the download day; the API does not state it]"
 RELEASE_DECLARED = "declared by the owner; confirm on the site page"
 RETRYABLE = {429, 500, 502, 503, 504}
@@ -85,13 +91,17 @@ def read_manifest(path: Path) -> list[dict]:
         return list(csv.DictReader(f))
 
 
-def add_row(path: Path, row: dict) -> None:
-    rows = read_manifest(path) + [row]
+def write_manifest(path: Path, rows: list[dict]) -> None:
+    """Replace the whole manifest in one atomic step."""
     out = io.StringIO(newline="")
     w = csv.DictWriter(out, fieldnames=MANIFEST_FIELDS, lineterminator="\n")
     w.writeheader()
     w.writerows(rows)
     net.atomic_write_bytes(path, out.getvalue().encode("utf-8"))
+
+
+def add_row(path: Path, row: dict) -> None:
+    write_manifest(path, read_manifest(path) + [row])
 
 
 def check_same_date(rows: list[dict], country: str, release: str, day: str) -> None:
@@ -282,19 +292,47 @@ def fetch(cfg: dict, countries: list[str], root: Path, manifest_dir: Path, env: 
         sites, total, headers = fetch_sites(cfg, iso3, token, open_fn, sleep)
         if now()[:10] != day:
             raise AcquisitionError(f"{iso3}: the day (UTC) changed during the download; run it again")
-        without = sum(s["geometry"] is None for s in sites)
-        url = page_url(cfg["api"], iso3)
-        doc = {"country": iso3, "url": url, "accessed_utc": started, "total_count": total,
-               "without_geometry": without, "headers": headers, "sites": sites}
-        blob = gzip.compress(json.dumps(doc, ensure_ascii=False, sort_keys=True).encode("utf-8"), mtime=0)
-        net.atomic_write_bytes(dest, blob)
-        add_row(manifest, {
-            "country": iso3, "url": url, "release_month": release, "release_basis": RELEASE_INFERRED,
-            "accessed_utc": started, "date_basis": "request time", "total_announced": total,
-            "total_obtained": len(sites), "without_geometry": without, "bytes": len(blob),
-            "sha256": net.sha256_file(dest), "license": cfg["license"], "path": rel,
-        })
-        _say(f"{iso3}: {len(sites)}/{total} sites, {without} without geometry, {len(blob) / 1e6:.1f} MB")
+        add_row(manifest, save_download(cfg, dest, rel, iso3, started, sites, total, headers))
+
+
+def save_download(cfg: dict, dest: Path, rel: str, iso3: str, started: str, sites: list, total: int,
+                  headers: dict) -> dict:
+    """Write the sites of one country to ``dest`` and return its manifest row, with ``rel`` as the path."""
+    without = sum(s["geometry"] is None for s in sites)
+    url = page_url(cfg["api"], iso3)
+    doc = {"country": iso3, "url": url, "accessed_utc": started, "total_count": total,
+           "without_geometry": without, "headers": headers, "sites": sites}
+    blob = gzip.compress(json.dumps(doc, ensure_ascii=False, sort_keys=True).encode("utf-8"), mtime=0)
+    net.atomic_write_bytes(dest, blob)
+    _say(f"{iso3}: {len(sites)}/{total} sites, {without} without geometry, {len(blob) / 1e6:.1f} MB")
+    return {
+        "country": iso3, "url": url, "release_month": started[:7], "release_basis": RELEASE_INFERRED,
+        "accessed_utc": started, "date_basis": "request time", "total_announced": total,
+        "total_obtained": len(sites), "without_geometry": without, "bytes": len(blob),
+        "sha256": net.sha256_file(dest), "license": cfg["license"], "path": rel,
+    }
+
+
+def load_download(path: Path) -> dict:
+    return json.loads(gzip.decompress(path.read_bytes()))
+
+
+def download_problems(row: dict, doc: dict, api: dict) -> list[str]:
+    """Why a downloaded country is not complete (empty when it is). A site without a key is an error."""
+    sites = doc["sites"]
+    required = [*api["fields"], "geometry"]
+    lacking = sum(any(k not in s for k in required) for s in sites)
+    if lacking:
+        raise AcquisitionError(f"{row['country']}: download incomplete, {lacking} sites lack a required key")
+    total = doc["total_count"]
+    counts = {
+        "sites in the file": len(sites), "unique site ids": len({s["site_id"] for s in sites}),
+        "total_announced in the manifest": row["total_announced"],
+        "total_obtained in the manifest": row["total_obtained"],
+    }
+    problems = [f"{label} is {n}, the announced total is {total}" for label, n in counts.items()
+                if str(n) != str(total)]
+    return problems if total >= 1 else [*problems, f"the announced total is {total}"]
 
 
 # --------------------------------------------------------------------------------------
@@ -487,10 +525,13 @@ def register(cfg: dict, zip_path: Path, iso3: str, release: str, root: Path, man
 
 
 def by_site(records: list[dict]) -> dict[int, dict]:
-    """Group features (parcels) by site id: geometries, summed gis_area, attribute values and geometry error."""
+    """Group features (parcels) by site id: geometries, summed gis_area, attribute values, realms and error."""
     out: dict[int, dict] = {}
     for r in records:
-        s = out.setdefault(int(r["site_id"]), {"geometries": [], "gis_area": 0.0, "values": {}, "error": None})
+        s = out.setdefault(int(r["site_id"]),
+                           {"geometries": [], "gis_area": 0.0, "values": {}, "realm": set(), "error": None})
+        if r.get("realm"):
+            s["realm"].add(str(r["realm"]))
         if r["geometry"] is not None and not r["geometry"].is_empty:
             s["geometries"].append(r["geometry"])
         s["error"] = s["error"] or r.get("geometry_error")
@@ -515,8 +556,13 @@ def api_records(sites: list[dict]) -> list[dict]:
         records.append({**{k: label(s[k]) for k in
                            ("name", "designation", "legal_status", "iucn_category", "site_type")},
                         "site_id": s["site_id"], "gis_area": s["gis_area"], "geometry": geometry,
-                        "geometry_error": error})
+                        "geometry_error": error, "realm": label(s.get("realm"))})
     return records
+
+
+def is_land(site: dict, land_realms: list[str]) -> bool | None:
+    """Whether every realm of the site is a land realm; None when the source states no realm."""
+    return site["realm"] <= set(land_realms) if site["realm"] else None
 
 
 def split_parts(geometry) -> tuple[list, int, int]:
@@ -617,14 +663,16 @@ def type_label(measured: dict) -> str:
     return "+".join(measured["types"]) or "none"
 
 
+def site_text(site: dict, key: str) -> str:
+    return "; ".join(sorted(str(v) for v in site["values"][key]))
+
+
 def describe_sites(ids: list[int], sites: dict[int, dict], measured: dict[int, dict]) -> dict:
     """The listed sites with their attributes, geometry type and area, and counts by both types."""
 
-    def text(i, key):
-        return "; ".join(sorted(str(v) for v in sites[i]["values"][key]))
-
-    listed = [{"site_id": i, "name": text(i, "name"), "designation": text(i, "designation"),
-               "site_type": text(i, "site_type"), "geometry_type": type_label(measured[i]),
+    listed = [{"site_id": i, "name": site_text(sites[i], "name"),
+               "designation": site_text(sites[i], "designation"),
+               "site_type": site_text(sites[i], "site_type"), "geometry_type": type_label(measured[i]),
                "area_km2": measured[i]["area_km2"], "gis_area_km2": sites[i]["gis_area"],
                "points": measured[i]["points"], "lines": measured[i]["lines"],
                "geometry_error": measured[i]["error"] is not None} for i in ids]
@@ -656,11 +704,43 @@ def max_vertex_distance_m(api_geometries: list, zip_geometries: list, geod) -> f
     return float(np.max(distances))
 
 
-def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dict) -> dict:
-    """Checks of the API against the site zip, with the tolerance level named in ``vc['use']``.
+def area_pair(api: float, site: float) -> dict:
+    """Two areas and the signed difference of the API against the other side, as a fraction."""
+    return {"area_km2_api": api, "area_km2_zip": site, "rel": api / site - 1 if site else None}
 
-    A site with a geometry error on either side is left out of the geometric checks, is listed as not
-    verified and keeps the gate from passing; its ``gis_area`` and attributes are still compared.
+
+def scope_figures(ids: list[int], measured: dict, groups: dict[str, set], to_equal_area) -> dict:
+    """Total area difference and weight of the sites outside tolerance over ``ids``. Report only, no limit.
+
+    ``sum`` adds the sites, so an overlap between sites counts more than once (the basis of the area
+    lock); ``union`` dissolves them first. Weights are shares of the summed area.
+    """
+    total = {side: sum(measured[side][i]["area_km2"] for i in ids) for side in ("api", "zip")}
+    out = {"sites": len(ids), "limit": None, "sum": area_pair(total["api"], total["zip"])}
+    try:
+        union = {side: polygon_area([p for i in ids for p in measured[side][i]["polygons"]], to_equal_area)[0]
+                 for side in ("api", "zip")}
+        out["union"] = area_pair(union["api"], union["zip"])
+    except GeometryError as exc:
+        out["union"] = {"error": exc.info["message"]}
+    out["outside_tolerance"] = {}
+    for name, group in groups.items():
+        inside = [i for i in ids if i in group]
+        out["outside_tolerance"][name] = {"sites": len(inside), **{
+            f"weight_{side}": sum(measured[side][i]["area_km2"] for i in inside) / total[side] if total[side] else None
+            for side in ("api", "zip")}}
+    return out
+
+
+def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dict,
+            problems: list[str] | None = None) -> dict:
+    """The API against the site zip, with the tolerance level named in ``vc['use']``.
+
+    Hard locks: complete download, total geometric area and no untreated geometry error (a geometry
+    that neither ``make_valid`` nor ``buffer(0)`` repairs). Bounded exceptions: the fraction of site
+    ids on one side only and the fraction of matched sites outside a per-site tolerance. A site with a
+    geometry error is left out of the geometric checks; its ``gis_area`` and attributes are still
+    compared. A matched site whose vertex distance cannot be computed counts as outside tolerance.
     """
     from pyproj import Geod, Transformer
     from shapely.errors import ShapelyError
@@ -674,8 +754,7 @@ def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dic
         raise AcquisitionError("no site id is present on both sides")
     gis_bad, area_bad, distance_bad = [], [], []
     gis_max = distance_max = 0.0
-    sum_api = sum_zip = 0.0
-    below, no_distance, ring_diff, vertices = [], [], [], [0, 0]
+    below, no_distance, ring_diff, vertices, compared = [], [], [], [0, 0], []
     attribute_diff = Counter()
     errors: list[dict] = []
     sides = {"api": api, "zip": site}
@@ -709,8 +788,8 @@ def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dic
         vertices = [vertices[0] + ma["vertices"], vertices[1] + mz["vertices"]]
         if ma["error"] or mz["error"]:
             continue
+        compared.append(i)
         area_a, area_z = ma["area_km2"], mz["area_km2"]
-        sum_api, sum_zip = sum_api + area_a, sum_zip + area_z
         if area_z or area_a:
             diff = abs(area_a - area_z) / area_z if area_z else math.inf
             band = next((b for b in bands if z["gis_area"] >= b["min_km2"]), None)
@@ -733,46 +812,90 @@ def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dic
             distance_max = max(distance_max, distance)
             if distance > vc["vertex_distance_m"][use]:
                 distance_bad.append(i)
-    unverified = sorted({e["site_id"] for e in errors})
+    untreated = sorted({e["site_id"] for e in errors if e["side"] != "distance"})
+    distance_only = sorted({e["site_id"] for e in errors if e["side"] == "distance"} - set(untreated))
+    unverified = sorted(set(untreated) | set(distance_only))
+    sum_api = sum(measured["api"][i]["area_km2"] for i in compared)
+    sum_zip = sum(measured["zip"][i]["area_km2"] for i in compared)
     if not sum_zip and not unverified:
         raise AcquisitionError("the matched sites have no polygon area in the zip")
+    reasons = {"gis_area": set(gis_bad), "area": set(area_bad), "vertex": set(distance_bad),
+               "vertex_not_verified": set(distance_only)}
+    outliers = sorted(set().union(*reasons.values()))
+    one_side = sorted(only_api + only_zip)
 
-    def check(name, value, limit, beyond=None):
-        passed = not beyond if beyond is not None else value <= limit
-        passed = bool(passed)
-        out = {"name": name, "value": value if math.isfinite(value) else "infinite", "limit": limit,
-               "passed": passed}
+    def check(name, kind, value, limit, passed=None, beyond=None):
+        passed = bool(value <= limit if passed is None else passed)
+        out = {"name": name, "kind": kind, "value": value if not isinstance(value, float) or math.isfinite(value)
+               else "infinite", "limit": limit, "passed": passed}
         if beyond is not None:
             out.update(n_beyond=len(beyond), beyond=beyond)
         return out
 
-    total_rel = abs(total_api - len(site)) / len(site)
     area_rel = abs(sum_api - sum_zip) / sum_zip if sum_zip else math.inf
+    problems = problems or []
     checks = [
-        check("total_sites_rel", total_rel, vc["total_sites_rel"][use]),
-        check("ids_one_side_rel", (len(only_api) + len(only_zip)) / len(site), vc["ids_rel"][use]),
-        check("gis_area_rel_per_site", gis_max, vc["gis_area_rel"][use], gis_bad),
-        check("total_geometric_area_rel", area_rel, vc["total_area_rel"][use]),
-        check("site_geometric_area_rel", len(area_bad), [{"min_km2": b["min_km2"], "max_rel": b[use]}
-                                                        for b in bands], area_bad),
-        check("vertex_distance_m", distance_max, vc["vertex_distance_m"][use], distance_bad),
+        check("download_complete", "hard", problems, [], passed=not problems),
+        check("total_geometric_area_rel", "hard", area_rel, vc["total_area_rel"][use]),
+        check("untreated_geometry_errors", "hard", len(untreated), 0, beyond=untreated),
+        check("ids_one_side_fraction", "fraction", len(one_side) / len(site),
+              vc["ids_one_side_max_fraction"][use], beyond=one_side),
+        check("outlier_sites_fraction", "fraction", len(outliers) / len(matched),
+              vc["outlier_sites_max_fraction"][use], beyond=outliers),
     ]
+    site_checks = [
+        check("gis_area_rel_per_site", "per_site", gis_max, vc["gis_area_rel"][use], beyond=gis_bad),
+        check("site_geometric_area_rel", "per_site", len(area_bad),
+              [{"min_km2": b["min_km2"], "max_rel": b[use]} for b in bands], passed=not area_bad, beyond=area_bad),
+        check("vertex_distance_m", "per_site", distance_max, vc["vertex_distance_m"][use], beyond=distance_bad),
+    ]
+    exceptions = {
+        "count_only_api": len(only_api), "count_only_zip": len(only_zip), "only_api": only_api, "only_zip": only_zip,
+        "count_outlier_sites": len(outliers),
+        "count_by_reason": {k: len(v) for k, v in reasons.items()},
+        "outlier_sites": [{
+            "site_id": i, "name": site_text(site[i], "name"),
+            "reasons": [k for k, v in reasons.items() if i in v],
+            "area_km2_api": measured["api"][i]["area_km2"], "area_km2_zip": measured["zip"][i]["area_km2"],
+        } for i in outliers],
+        "count_without_vertex_check": len(no_distance), "sites_without_vertex_check": no_distance,
+    }
+    if not all(c["passed"] for c in checks):
+        result = NOT_PASSED
+    else:
+        result = WITH_EXCEPTIONS if one_side or outliers or no_distance else PASSED
+
+    land_realms = vc["land_realms"]
+    land = [i for i in compared if is_land(site[i], land_realms)]
+    groups = {"any": set(outliers), **reasons}
+    figures = {
+        "note": "report only, no limit; matched sites without geometry error; land by the realm of the zip",
+        "land_realms": land_realms,
+        "matched_by_realm": dict(Counter("; ".join(sorted(site[i]["realm"])) or "not stated" for i in compared)),
+        "all_realms": scope_figures(compared, measured, groups, to_equal_area),
+        "land": scope_figures(land, measured, groups, to_equal_area)
+        if any(site[i]["realm"] for i in compared) else {"not_available": "the zip states no realm"},
+    }
     return {
-        "passed": all(c["passed"] for c in checks) and not unverified, "tolerance_level": use, "checks": checks,
+        "result": result, "passed": result != NOT_PASSED, "tolerance_level": use,
+        "criterion": vc["criterion_note"], "checks": checks, "site_checks": site_checks,
+        "exceptions": exceptions,
         "unverified": {
             "sites": len(unverified), "site_ids": unverified,
+            "untreated_geometry_error_sites": len(untreated), "vertex_distance_only_sites": len(distance_only),
             "sites_by_side": {side: len({e["site_id"] for e in errors if e["side"] == side})
                               for side in ("api", "zip", "distance")},
             "geometry_errors": errors,
         },
+        "area_figures": figures,
         "report_only": {
             "sites_zip": len(site), "sites_api": total_api, "matched": len(matched),
+            "total_sites_rel": abs(total_api - len(site)) / len(site),
             "only_api": only_api, "only_zip": only_zip,
             "one_side": {"api": describe_sites(only_api, api, measured["api"]),
                          "zip": describe_sites(only_zip, site, measured["zip"])},
             "counts": {side: {
-                "site_type": dict(Counter("; ".join(sorted(str(v) for v in s["values"]["site_type"]))
-                                          for s in sites.values())),
+                "site_type": dict(Counter(site_text(s, "site_type") for s in sites.values())),
                 "geometry_type": dict(Counter(type_label(m) for m in measured[side].values())),
             } for side, sites in sides.items()},
             "non_polygon_parts": {side: {
@@ -811,32 +934,316 @@ def check_window(api_row: dict, zip_row: dict, iso3: str, max_gap_days: int) -> 
     return gap
 
 
-def verify(cfg: dict, iso3: str, root: Path, manifest_dir: Path) -> dict:
+def percent(value: float | None, sign: str = "+") -> str:
+    """A difference with its sign; a weight (``sign=""``) without it."""
+    return "not available" if value is None else f"{value:{sign}.2%}"
+
+
+def verify(cfg: dict, iso3: str, root: Path, manifest_dir: Path, report_dir: Path | None = None) -> dict:
+    """Compare the recorded API download of one country with its recorded zip. No network, no token."""
     api_row = only_row(read_manifest(manifest_dir / API_MANIFEST), iso3, API_MANIFEST)
     zip_row = only_row(read_manifest(manifest_dir / ZIP_MANIFEST), iso3, ZIP_MANIFEST)
     vc = cfg["verify"]
     max_gap = vc["max_gap_days"][vc["use"]]
     gap = check_window(api_row, zip_row, iso3, max_gap)
-    doc = json.loads(gzip.decompress(verified_file(root, api_row).read_bytes()))
+    doc = load_download(verified_file(root, api_row))
+    problems = download_problems(api_row, doc, cfg["api"])
     content = read_site_zip(verified_file(root, zip_row), cfg, iso3, zip_row["release_month"])
     result = compare(by_site(api_records(doc["sites"])), by_site(content["records"]),
-                     doc["total_count"], cfg["verify"])
+                     doc["total_count"], vc, problems)
     result = {"country": iso3, "release_month": zip_row["release_month"],
               "download_day_utc": zip_row["accessed_utc"][:10],
               "api_download_day_utc": api_row["accessed_utc"][:10], "gap_days": gap, "max_gap_days": max_gap,
               "api_sha256": api_row["sha256"], "zip_sha256": zip_row["sha256"], **result}
-    net.atomic_write_bytes(manifest_dir / f"wdpa_verify_{iso3}_{zip_row['release_month']}.json",
-                           json.dumps(result, indent=1).encode("utf-8"))
-    for c in result["checks"]:
-        _say(f"  {'PASS' if c['passed'] else 'FAIL'} {c['name']}: {c['value']} (limit {c['limit']})"
+    report = (report_dir or manifest_dir) / f"wdpa_verify_{iso3}_{zip_row['release_month']}.json"
+    net.atomic_write_bytes(report, json.dumps(result, indent=1).encode("utf-8"))
+    print_verify(result)
+    _say(f"  report: {report}")
+    _say(f"{iso3}: {result['result']}")
+    return result
+
+
+def print_verify(result: dict) -> None:
+    for c in result["checks"] + result["site_checks"]:
+        label = ("list" if c["kind"] == "per_site" else "PASS" if c["passed"] else "FAIL")
+        _say(f"  {label} {c['name']} ({c['kind']}): {c['value']} (limit {c['limit']})"
              + (f", {c['n_beyond']} sites beyond" if "n_beyond" in c else ""))
-    unverified = result["unverified"]
-    _say(f"  not verified (geometry_error): {unverified['sites']} sites, by side {unverified['sites_by_side']}")
+    exceptions, unverified = result["exceptions"], result["unverified"]
+    _say(f"  exceptions: {exceptions['count_outlier_sites']} sites outside tolerance "
+         f"{exceptions['count_by_reason']}, {exceptions['count_without_vertex_check']} without vertex check")
+    for s in exceptions["outlier_sites"]:
+        _say(f"    {s['site_id']} {s['name']}: {', '.join(s['reasons'])}")
+    _say(f"  not verified: {unverified['sites']} sites ({unverified['untreated_geometry_error_sites']} with "
+         f"untreated geometry_error, {unverified['vertex_distance_only_sites']} without vertex distance), "
+         f"by side {unverified['sites_by_side']}")
     for side, listed in result["report_only"]["one_side"].items():
         _say(f"  only in {side}: {listed['count']} sites, by site_type {listed['by_site_type']}, "
              f"by geometry {listed['by_geometry_type']}")
-    _say(f"{iso3}: {'PASSED' if result['passed'] else 'NOT PASSED'}")
-    return result
+    for scope in ("all_realms", "land"):
+        f = result["area_figures"][scope]
+        if "not_available" in f:
+            _say(f"  {scope} (no limit): not available, {f['not_available']}")
+            continue
+        outside = f["outside_tolerance"]
+        _say(f"  {scope} (no limit): {f['sites']} sites, total area API against zip {percent(f['sum']['rel'])} (sum), "
+             f"{percent(f['union'].get('rel'))} (union)")
+        for name in ("any", "vertex"):
+            w = outside[name]
+            _say(f"    outside tolerance ({name}): {w['sites']} sites, weight {percent(w['weight_zip'], '')} zip, "
+                 f"{percent(w['weight_api'], '')} API")
+
+
+# --------------------------------------------------------------------------------------
+# ensure
+# --------------------------------------------------------------------------------------
+
+
+def inspect_current(cfg: dict, root: Path, manifest_dir: Path, today: str) -> dict[str, dict]:
+    """State of the current API data of every country: ``fresh``, ``stale`` or ``broken``, and why."""
+    max_age = cfg["ensure"]["max_age_days"][cfg["ensure"]["use"]]
+    rows = read_manifest(manifest_dir / API_MANIFEST)
+    out, dates = {}, set()
+    for iso3 in cfg["countries"]:
+        found = [r for r in rows if r.get("country") == iso3]
+        state = out[iso3] = {"status": "broken", "accessed_utc": None, "age_days": None, "detail": ""}
+        if len(found) != 1:
+            state["detail"] = f"{len(found)} manifest rows" if found else "missing: no manifest row"
+            continue
+        row = found[0]
+        state["accessed_utc"] = row.get("accessed_utc")
+        try:
+            state["age_days"] = (date.fromisoformat(today) - date.fromisoformat(row["accessed_utc"][:10])).days
+            dates.add((row["accessed_utc"][:10], row["release_month"]))
+            if not row["total_announced"] or row["total_announced"] != row["total_obtained"]:
+                state["detail"] = "incomplete: announced and obtained totals differ"
+                continue
+            verified_file(root, row)
+        except (AcquisitionError, KeyError, TypeError, ValueError) as exc:
+            state["detail"] = f"incomplete: {exc}"
+            continue
+        if state["age_days"] < 0:
+            state["detail"] = "download day after today"
+        elif state["age_days"] > max_age:
+            state.update(status="stale", detail=f"older than {max_age} days")
+        else:
+            state["status"] = "fresh"
+    if len(dates) > 1:
+        for state in out.values():
+            if state["status"] == "fresh":
+                state.update(status="broken", detail="the countries have different download days or releases")
+    return out
+
+
+def site_areas(doc: dict, vc: dict, label: str) -> tuple[dict, list]:
+    """Geometric area and land flag of every site of one download, and the untreated geometry errors."""
+    from pyproj import Transformer
+
+    to_equal_area = Transformer.from_crs("EPSG:4326", vc["equal_area_crs"], always_xy=True)
+    sites = by_site(api_records(doc["sites"]))
+    out, errors, start = {}, [], time.monotonic()
+    for n, (i, s) in enumerate(sites.items(), 1):
+        if n % 1000 == 0 or n == len(sites):
+            eta = (time.monotonic() - start) / n * (len(sites) - n)
+            _say(f"  {label}: area of site {n}/{len(sites)}, about {eta:.0f}s left")
+        m = measure(s, to_equal_area)
+        if m["error"]:
+            errors.append({"site_id": i, **m["error"]})
+        out[i] = {"area_km2": None if m["error"] else m["area_km2"], "land": is_land(s, vc["land_realms"])}
+    return out, errors
+
+
+def totals(sites: dict) -> dict:
+    """Summed area of one version, over all sites and over land sites. Report only."""
+    land = [s for s in sites.values() if s["land"]]
+    unstated = sum(s["land"] is None for s in sites.values())
+    out = {"sites": len(sites), "area_km2_sum": sum(s["area_km2"] or 0 for s in sites.values()),
+           "sites_without_area": sum(s["area_km2"] is None for s in sites.values()),
+           "sites_without_realm": unstated}
+    if sites and unstated == len(sites):
+        out["land"] = {"not_available": "the API data states no realm"}
+    else:
+        out["land"] = {"sites": len(land), "area_km2_sum": sum(s["area_km2"] or 0 for s in land)}
+    return out
+
+
+def variation(previous: dict, new: dict) -> dict:
+    """Change of one country against its previous version, all sites and land sites. Report only, no limit."""
+
+    def scope(old: dict, now: dict) -> dict:
+        added, removed = sorted(set(now) - set(old)), sorted(set(old) - set(now))
+
+        def area(sites, ids):
+            return sum(sites[i]["area_km2"] or 0 for i in ids)
+
+        total_old, total_now = area(old, old), area(now, now)
+        return {
+            "sites_previous": len(old), "sites_new": len(now), "added": len(added), "removed": len(removed),
+            "added_ids": added, "removed_ids": removed,
+            "area_km2_previous": total_old, "area_km2_new": total_now,
+            "area_rel": total_now / total_old - 1 if total_old else None,
+            "added_weight": area(now, added) / total_now if total_now else None,
+            "removed_weight": area(old, removed) / total_old if total_old else None,
+            "previous_sites_without_area": sum(s["area_km2"] is None for s in old.values()),
+        }
+
+    out = {"limit": None, "basis": "sum of the sites", "all_realms": scope(previous, new)}
+    if any(s and all(v["land"] is None for v in s.values()) for s in (previous, new)):
+        out["land"] = {"not_available": "one of the two versions states no realm"}
+    else:
+        out["land"] = scope(*({i: v for i, v in s.items() if v["land"]} for s in (previous, new)))
+        out["land"]["sites_without_realm"] = [sum(v["land"] is None for v in s.values()) for s in (previous, new)]
+    return out
+
+
+def validate_staged(cfg: dict, root: Path, staging: Path, rows: list[dict], old_rows: list[dict]) -> dict:
+    """Apply the hard locks to the staged files and describe the change against the current version."""
+    vc, report = cfg["verify"], {"countries": {}, "failures": []}
+    for row in rows:
+        iso3 = row["country"]
+        try:
+            doc = load_download(staging / f"{iso3}.json.gz")
+            problems = download_problems(row, doc, cfg["api"])
+            sites, errors = site_areas(doc, vc, f"{iso3} new")
+        except (AcquisitionError, OSError, KeyError, TypeError, ValueError) as exc:
+            report["failures"].append(f"{iso3}: unusable download ({type(exc).__name__}: {exc})")
+            continue
+        report["failures"] += [f"{iso3}: {p}" for p in problems]
+        if errors:
+            report["failures"].append(f"{iso3}: {len(errors)} sites with untreated geometry_error, first ids "
+                                      f"{[e['site_id'] for e in errors[:10]]}")
+        country = report["countries"][iso3] = {"current": totals(sites), "untreated_geometry_errors": errors}
+        try:
+            old = only_row(old_rows, iso3, API_MANIFEST)
+            previous, _ = site_areas(load_download(verified_file(root, old)), vc, f"{iso3} previous")
+            country["variation"] = {"previous_accessed_utc": old["accessed_utc"], **variation(previous, sites)}
+        except (AcquisitionError, OSError, EOFError, KeyError, TypeError, ValueError) as exc:
+            country["variation"] = {"not_available": f"no usable previous version ({exc})"}
+    return report
+
+
+def print_figures(report: dict | None) -> None:
+    """Area totals and change against the previous version, all realms and land only. No limit."""
+    if report is None:
+        _say("  area figures (all realms and land): not recorded, the current manifest was not written by ensure")
+        return
+    for iso3, c in report["countries"].items():
+        now, land = c["current"], c["current"]["land"]
+        shown = f"not available, {land['not_available']}" if "not_available" in land else (
+            f"{land['area_km2_sum']:.0f} km2 in {land['sites']} sites")
+        _say(f"  {iso3} (no limit): all realms {now['area_km2_sum']:.0f} km2 in {now['sites']} sites; land {shown}; "
+             f"{now['sites_without_realm']} sites without realm")
+        change = c["variation"]
+        if "not_available" in change:
+            _say(f"    against the previous version: not available, {change['not_available']}")
+            continue
+        for scope in ("all_realms", "land"):
+            v = change[scope]
+            if "not_available" in v:
+                _say(f"    {scope} against the previous version: not available, {v['not_available']}")
+                continue
+            _say(f"    {scope} against the previous version: total area {percent(v['area_rel'])}, {v['added']} sites "
+                 f"added (weight {percent(v['added_weight'], '')}), {v['removed']} removed "
+                 f"(weight {percent(v['removed_weight'], '')})")
+
+
+def stored_report(root: Path, manifest_dir: Path) -> dict | None:
+    """The report written when the current version was promoted, if ensure wrote it."""
+    rows = read_manifest(manifest_dir / API_MANIFEST)
+    if not rows or not rows[0].get("version"):
+        return None
+    path = (root / rows[0]["path"]).parent / ENSURE_REPORT
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
+def download_version(cfg: dict, root: Path, manifest_dir: Path, token: str, reason: str, open_fn: Callable,
+                     sleep: Callable, now: Callable) -> dict:
+    """Download every country to a staging directory, validate it and only then make it current.
+
+    The replacement of the current manifest is the single step that promotes the version. Nothing of
+    a previous version is changed or removed; a staging directory left by a failure is never read.
+    """
+    started = now()
+    day = started[:10]
+    version = started.replace("-", "").replace(":", "")
+    base = root / cfg["raw_subdir"] / cfg["ensure"]["versions_subdir"]
+    staging, final = base / f".staging_{version}", base / version
+    if staging.exists() or final.exists():
+        raise AcquisitionError(f"version {version} already exists on disk; nothing was promoted")
+    manifest = manifest_dir / API_MANIFEST
+    old_rows = read_manifest(manifest)
+    previous_sha = net.sha256_file(manifest) if manifest.is_file() else ""
+
+    def same_day(iso3: str, moment: str) -> None:
+        if moment[:10] != day:
+            raise AcquisitionError(f"{iso3}: the UTC day changed during the update (started {day}); "
+                                   "nothing was promoted; start again early in a UTC day")
+
+    rows = []
+    for iso3 in cfg["countries"]:
+        began = now()
+        same_day(iso3, began)
+        sites, total, headers = fetch_sites(cfg, iso3, token, open_fn, sleep)
+        same_day(iso3, now())
+        rel = (final / f"{iso3}.json.gz").relative_to(root).as_posix()
+        row = save_download(cfg, staging / f"{iso3}.json.gz", rel, iso3, began, sites, total, headers)
+        rows.append({**row, "version": version, "update_reason": reason, "previous_manifest_sha256": previous_sha})
+        del sites
+    report = {"version": version, "reason": reason, "previous_manifest_sha256": previous_sha,
+              **validate_staged(cfg, root, staging, rows, old_rows)}
+    net.atomic_write_bytes(staging / ENSURE_REPORT, json.dumps(report, indent=1).encode("utf-8"))
+    if report["failures"]:
+        raise AcquisitionError(f"hard lock failed, nothing was promoted: {'; '.join(report['failures'])}")
+    os.rename(staging, final)
+    if previous_sha:
+        archive = manifest_dir / cfg["ensure"]["history_subdir"] / f"manifest_{previous_sha}.csv"
+        net.atomic_write_bytes(archive, manifest.read_bytes())
+    write_manifest(manifest, rows)
+    return report
+
+
+def ensure(cfg: dict, root: Path, manifest_dir: Path, env: Mapping[str, str], *, freeze: bool = False,
+           offline: bool = False, open_fn: Callable = open_no_redirect, sleep: Callable = time.sleep,
+           now: Callable = net.utc_now, env_file: Path | None = None) -> dict:
+    """Make the API data of every country complete and at most ``max_age_days`` old.
+
+    All countries are updated together or none is. ``freeze`` never updates: it reports the ages and
+    fails only on missing or incomplete data. ``offline`` never uses the network: it fails when an
+    update is needed. Returns the action taken, the SHA-256 of the current manifest, the state of
+    each country and the area figures of the current version (None when ensure did not write it).
+    """
+    manifest = manifest_dir / API_MANIFEST
+    state = inspect_current(cfg, root, manifest_dir, now()[:10])
+    for iso3, s in state.items():
+        age = "unknown" if s["age_days"] is None else f"{s['age_days']} days"
+        _say(f"{iso3}: {s['status']}, age {age}" + (f" ({s['detail']})" if s["detail"] else ""))
+    due = {iso3: s for iso3, s in state.items() if s["status"] != "fresh"}
+    broken = [iso3 for iso3, s in due.items() if s["status"] == "broken"]
+    if freeze:
+        if broken:
+            raise AcquisitionError(f"--freeze: data of {broken} are missing or incomplete; nothing was changed")
+        action = "frozen"
+    elif not due:
+        action = "fresh"
+    elif offline:
+        raise AcquisitionError(f"--offline: an update is needed for {sorted(due)}; nothing was changed")
+    else:
+        reason = "; ".join(f"{iso3}: {s['detail']}" for iso3, s in due.items())
+        token = read_token(env, cfg["api"]["token_env"], env_file)
+        _say(f"updating all of {cfg['countries']}")
+        failure = None
+        try:
+            download_version(cfg, root, manifest_dir, token, reason, open_fn, sleep, now)
+        except OSError as exc:
+            failure = f"{type(exc).__name__}: {exc}"
+        if failure:
+            raise AcquisitionError(f"update failed, nothing was promoted ({failure})")
+        action = "updated"
+        state = inspect_current(cfg, root, manifest_dir, now()[:10])
+    figures = stored_report(root, manifest_dir)
+    print_figures(figures)
+    sha = net.sha256_file(manifest)
+    _say(f"ensure: {action}; current manifest {manifest.name}, SHA-256 {sha}")
+    return {"action": action, "manifest_sha256": sha, "countries": state, "figures": figures}
 
 
 # --------------------------------------------------------------------------------------
@@ -859,24 +1266,35 @@ def main(argv=None, env: Mapping[str, str] | None = None) -> int:
     p.add_argument("--downloaded-on", help="YYYY-MM-DD; default: file modification time (UTC)")
     p = sub.add_parser("verify", parents=[common])
     p.add_argument("--country", required=True)
+    p.add_argument("--report-dir", help="default: the manifest directory")
+    p = sub.add_parser("ensure", parents=[common], help="keep the API data of all countries complete and recent")
+    p.add_argument("--freeze", action="store_true", help="never update; report the ages")
+    p.add_argument("--offline", action="store_true", help="no network; fail when an update is needed")
     a = ap.parse_args(argv)
 
     try:
         cfg = load_config()
-        wanted = a.countries.split(",") if a.command == "fetch" else [a.country]
+        if a.command == "ensure":
+            wanted = cfg["countries"]
+        else:
+            wanted = a.countries.split(",") if a.command == "fetch" else [a.country]
         unknown = [c for c in wanted if c not in cfg["countries"]]
         if unknown:
             raise AcquisitionError(f"countries outside the configuration: {unknown}")
         root = Path(a.data_root) if a.data_root else load_settings(REPO / "config" / "settings.yaml").paths.data_root
         manifest_dir = Path(a.manifest_dir) if a.manifest_dir else root / cfg["manifest_subdir"]
-        if any(p.resolve().is_relative_to(REPO) for p in (root, manifest_dir)):
-            raise AcquisitionError("data and manifests must be outside the repository")
+        report_dir = Path(a.report_dir) if getattr(a, "report_dir", None) else None
+        if any(p.resolve().is_relative_to(REPO) for p in (root, manifest_dir, report_dir) if p):
+            raise AcquisitionError("data, manifests and reports must be outside the repository")
         if a.command == "fetch":
             fetch(cfg, wanted, root, manifest_dir, os.environ if env is None else env, env_file=ENV_FILE)
         elif a.command == "register":
             register(cfg, Path(a.zip), a.country, a.release, root, manifest_dir, a.downloaded_on)
+        elif a.command == "ensure":
+            ensure(cfg, root, manifest_dir, os.environ if env is None else env, freeze=a.freeze, offline=a.offline,
+                   env_file=ENV_FILE)
         else:
-            return 0 if verify(cfg, a.country, root, manifest_dir)["passed"] else 1
+            return 0 if verify(cfg, a.country, root, manifest_dir, report_dir)["passed"] else 1
     except AcquisitionError as exc:
         print(f"ERROR: {exc}", file=sys.stderr, flush=True)
         return 2

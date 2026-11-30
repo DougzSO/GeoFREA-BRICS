@@ -756,6 +756,71 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   around settlements, airports and military areas (L-45) are declared as limitations; the method does not change.
 - **Source:** none required (method).
 
+## D-60 Identification of Brazilian thermal units for observed costs. APPROVED (author, 2026-11-30). Implementation pending
+
+- **Statement:** an observed variable cost is assigned to a GEM unit only through a reviewed table (GEM unit identifier,
+  deck plant numbers, ANEEL code, decision and cause). Acceptance depends on the quality of the identification,
+  **never on its effect on the results**. (a) Name: for every component of the row, a GEM plant name or alias equals the
+  current or a former name of the assigned ANEEL record and of no other **thermal** record (type UTE, every phase and
+  fuel) of the ANEEL registry. Names are compared after removing accents, case, punctuation and generic prefixes, by
+  equality and not by containment; the plant name followed by a Roman numeral of the GEM unit name counts as an alias
+  (declared choice). (b) Fuel: GEM, ANEEL and the deck agree (natural gas includes liquefied natural gas in the deck and
+  process heat of natural gas in ANEEL, the latter recorded as a caveat). (c) Composite rows (one GEM unit, several deck
+  plants): the capacity sum is within 5% of the ANEEL sum and every component passes (a) and (b); the cost is the
+  capacity-weighted mean. The present table applies the 5% to the GEM sum and to the deck sum; whether both are required
+  is **pending the author's confirmation**, and no present row depends on it. (d) A row that passes (a) and (b), and (c)
+  when composite, is accepted. Distance above 2 km, capacity differing by more than 5% and commissioning year differing
+  by more than one year do not eliminate a row: it is accepted with caveat and the cause is recorded. A row that fails is
+  rejected with the cause. (e) A unit without an accepted row keeps the modelled cost. (f) Reported variants: base (all
+  accepted rows), grade A only, grades A and B, and **N, no observed cost for any unit**. The automatic name match of
+  "Observed thermal costs" (similarity, distance and 50% capacity thresholds) no longer applies to Brazil.
+- **Limitation:** GEM aliases belong to the plant, so for plants with several ANEEL records the name test does not tell
+  sibling records apart; the record of each unit comes from the review.
+- **Rationale:** an observed cost of the wrong plant or of another fuel is worse than the modelled cost.
+- **Source:** GLOBAL ENERGY MONITOR. Global integrated power tracker. Version of 9 Aug. 2026. Available at:
+  https://globalenergymonitor.org/projects/global-integrated-power-tracker/. Accessed: [pending]; AGÊNCIA NACIONAL DE
+  ENERGIA ELÉTRICA (Brazil). SIGA: Sistema de Informações de Geração da ANEEL. Data set of 26 Nov. 2026. Available at:
+  https://dadosabertos.aneel.gov.br/dataset/siga-sistema-de-informacoes-de-geracao-da-aneel. Accessed: 26 nov. 2026;
+  CÂMARA DE COMERCIALIZAÇÃO DE ENERGIA ELÉTRICA. NEWAVE deck of the November 2026 monthly operation program (CLAST.DAT,
+  TERM.DAT). File supplied by the author. [URL and access date pending]. Thresholds: author's assumption.
+
+## D-61 Month of the observed Brazilian cost. APPROVED (author, 2026-11-30). Implementation pending
+
+- **Statement:** the base case uses the unit variable cost of the first study year with the modifications covering the
+  month of the deck (November 2026), converted as in "Observed thermal costs". The cost of the first study year without
+  those modifications is a sensitivity. Observed costs act only in the retirement screen of level (b) (D-50 to D-52); the
+  new-build benchmark of level (a) and the sensitivity analysis of D-56 use modelled costs. The sentence of the Command
+  13c report that says otherwise is corrected.
+- **Source:** the deck cited in D-60.
+
+## D-62 Capacity factor of gas units: sensitivity and upper-bound statement. APPROVED (author, 2026-11-30). Implementation pending
+
+- **Statement:** the base case keeps one fleet capacity factor for every gas unit, and the share of Brazilian gas-fired
+  generation that can be replaced is reported as an **upper bound** (expensive units tend to generate less; expected
+  direction, not formally proven). Sensitivity, which does not replace the base: the capacity factor of each gas unit
+  from the ONS hourly plant generation of 2023, matched by ANEEL code, in two declared variants: (i) rescaled so that the
+  capacity-weighted mean of the units with data equals the fleet capacity factor, and (ii) as observed. A gas unit
+  without ONS data, or with zero generation in 2023, is treated in this sensitivity as a unit without observed cost (N,
+  D-60): it takes the modelled cost and the fleet capacity factor, **never a capacity factor of zero**; those units are
+  counted and listed. The year of the operational data (2023) differs from the year of the cost (2026), which is
+  declared.
+- **Source:** OPERADOR NACIONAL DO SISTEMA ELÉTRICO (Brazil). Geração por usina em base horária: 2023. ONS open data.
+  Available at: https://dados.ons.org.br/dataset/geracao-usina-2. Accessed: 30 nov. 2026. License CC BY.
+
+## D-63 One protected-area release for the five countries. APPROVED (author, 2026-11-30). Implementation pending
+
+- **Statement:** the final run uses the same monthly release of Protected Planet for the five countries, India included,
+  downloaded by the author after accepting the terms, on the day the author reads the official terrestrial coverage on
+  each country page; release, date, definition and file hashes are recorded. The files stay outside the repository. This
+  replaces, for protected areas, the files of different releases reused under D-19 and the India extract of D-22. Where no
+  official figure of that release is shown, the gate of D-22 as amended by D-57 is recorded as **not evaluable**, which
+  is not a pass. If the single release cannot be obtained, the comparison between countries is declared not evaluable and
+  the author decides before the final run.
+- **Rationale:** releases of different months are not comparable between countries.
+- **Source:** UNEP-WORLD CONSERVATION MONITORING CENTRE; INTERNATIONAL UNION FOR CONSERVATION OF NATURE. Protected
+  Planet: the world database on protected and conserved areas. Release [month and year pending]. Available at:
+  https://www.protectedplanet.net. Accessed: [download date pending].
+
 ## Observed thermal costs (Command 13c, item 1)
 
 - **BRA:** the NEWAVE deck of the CCEE supplied by the author (November 2026 PMO, `CLAST.DAT`: unit variable cost, R$/MWh, first study year with the modifications covering the month of the deck) replaces the modelled SRMC where a plant is matched to a GEM unit by name (the 12-character names of NEWAVE are compared with the prefix of the GEM name at a word boundary; the capacity of the plant from `TERM.DAT` must be within 50% of the GEM plant; AUTHOR_ASSUMPTION thresholds in `settings.yaml`). R$ are converted with the World Bank official exchange rate of the latest year (2025) and brought to 2024 USD with the US CPI (FRED); the deck of November 2026 is read at the 2025 price level (declared). OQ-34 closed.

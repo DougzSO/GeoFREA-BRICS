@@ -64,7 +64,22 @@ Terrain multipliers of the spur line (WECC, FCE17 Table 4): desert 1.05, scrub_f
 
 Capture-rate scenarios 1.00, 0.85, 0.70 of the benchmark price, anchored in HIR13, WEO25; No country capture rate is estimated or invented; LCOE/VALCOE is a system-cost ratio and is used only as an anchor of the range 0.70 to 1.00.
 
-### Fossil new-build LCOE, USD/MWh (2024 USD)
+### Fossil new-build LCOE, USD/MWh (2024 USD): base of D-58, without the carbon column of the IEANEA20 rows (the WEO25 values of China include a carbon cost; RUS and ZAF inherit it)
+
+| Country | Fuel | Low | Central | High | Tier | Sources |
+|---|---|---|---|---|---|---|
+| BRA | coal | 67.3 | 81.1 | 94.0 | PARTIAL | IEANEA20 |
+| BRA | gas | 46.1 | 63.4 | 91.1 | PARTIAL | IEANEA20 |
+| RUS | coal | 52.5 | 66.9 | 103.5 | AUTHOR_ASSUMPTION | proxy: set of BRA, CHN, IND values |
+| RUS | gas | 46.1 | 86.9 | 100.0 | AUTHOR_ASSUMPTION | proxy: set of BRA, CHN, IND values |
+| IND | coal | 52.5 | 66.6 | 103.5 | PARTIAL | IEANEA20, WEO25 |
+| IND | gas | 85.0 | 87.5 | 90.0 | PARTIAL | WEO25 |
+| CHN | coal | 59.9 | 65.0 | 69.6 | PARTIAL | IEANEA20, WEO25 |
+| CHN | gas | 88.7 | 93.3 | 100.0 | PARTIAL | IEANEA20, WEO25 |
+| ZAF | coal | 52.5 | 66.9 | 103.5 | AUTHOR_ASSUMPTION | proxy: set of BRA, CHN, IND values |
+| ZAF | gas | 46.1 | 86.9 | 100.0 | AUTHOR_ASSUMPTION | proxy: set of BRA, CHN, IND values |
+
+### Fossil new-build LCOE, USD/MWh (2024 USD): sensitivity of D-58, with the carbon column of the IEANEA20 rows
 
 | Country | Fuel | Low | Central | High | Tier | Sources |
 |---|---|---|---|---|---|---|
@@ -235,7 +250,7 @@ Capacity-weighted median (interquartile range) at the central inputs and the med
 - **Connection** (L-26): the draft uses the central spur cost and POI cost, straight distance to the grid layer and no terrain multiplier.
 - **Value adjustment** (D-45, L-25): scenarios, not an estimate.
 - **Fossil benchmark and SRMC** (L-27): RUS and ZAF are proxies; the sources do not split fixed and variable O&M (the variable share is an AUTHOR_ASSUMPTION with a wide range); the efficiency basis is not stated.
-- **Carbon cost** (L-43, D-58): the SRMC and the going-forward cost include **no** carbon price. The new-build fossil LCOE of level (a) **does** include carbon costs: IEANEA20 assumes USD 30/tCO2 in its coal and gas rows (direct rows for BRA, CHN and IND, and through them the proxies of RUS and ZAF), and the WEO25 LCOE values of China include a carbon cost. Current results of level (a) use these values; D-58 (base without the IEANEA20 carbon cost, USD 30/tCO2 as a sensitivity) is approved and not yet implemented.
+- **Carbon cost** (L-43, D-58): the SRMC and the going-forward cost include **no** carbon price. The new-build fossil LCOE of level (a) has two blocks. **Base:** without the carbon column of the IEANEA20 rows; the WEO25 values of China still include a carbon cost, and the proxies of RUS and ZAF inherit it. **Sensitivity:** with that column (USD 30/tCO2 implicit in the source; not a uniform price); the gas of IND is the same in both. The results of level (a) in `docs/RESULTS_C13.md` use the values with carbon until Command 13 is rerun. The CLOSURE DRAFT block above still shows the benchmarks with carbon until draft_closure is rerun.
 - **Currency and year**: the USD of the sources are brought to 2024 USD with the US CPI (FRED annual means); where the source does not state the year, the year of the latest dataset it cites is used (declared in `config/economics_sources.yaml`).
 
 ## Still pending (not blocking Commands 12 and 13)

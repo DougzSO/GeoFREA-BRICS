@@ -748,12 +748,22 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   the public WDPA polygons. The national park layers (record 18828928) are not used. Values, sources and hashes in
   `config/china_pa.yaml`.
 
-## D-58 Carbon cost in the new-build fossil benchmark. APPROVED (author, 2026-11-30). Implementation pending
+## D-58 Carbon cost in the new-build fossil benchmark. APPROVED (author, 2026-11-30). Applied in code and configuration; Command 13 level (a) not rerun
 
 - **Statement:** the base case of level (a) uses the new-build fossil LCOE **without** the carbon cost of IEA and NEA
   2020 (USD 30/tCO2); the values with that cost are an explicit sensitivity, and both are shown. The LCOE of China from
   the WEO 2025 already include a carbon cost, which is declared. National carbon pricing mechanisms are treated in the
   Discussion, with sources. Level (b), the break-even carbon price (D-51) and the replacement cost (D-52) are unchanged.
+- **Scope of the base (author, 2026-11-30):** "without the carbon cost" means without the carbon column of the IEA
+  and NEA 2020 rows (Tables 3.11a, 3.11b and 3.12, p. 57; USD of 2018 per MWh: coal 32.03 in Brazil and 22.70 in
+  China and India; combined cycle 10.45 in Brazil and China; open cycle 13.77 in Brazil; one value per row, the
+  same at the three discount rates). The base is not free of carbon everywhere: the WEO 2025 values of China still
+  include a carbon cost, which cannot be separated, and Russia and South Africa inherit it through the regional
+  proxy, whose pool keeps the WEO 2025 values of China (coal 65 and gas 100 USD/MWh; the latter is the high of the
+  gas proxy). The sensitivity restores the IEA and NEA 2020 carbon column (the USD 30/tCO2 implicit in that
+  source); it is not a uniform carbon price. The gas of India (WEO 2025 only) is the same in both blocks. Both
+  blocks use the same random draws. The sensitivity is reported with the results of Command 13 and does not enter
+  the numbers registry.
 - **Rationale:** level (b) and the SRMC carry no carbon price; the carbon price enters the analysis as the break-even
   result of D-51.
 - **Source:** INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity, 2020

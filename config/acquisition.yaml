@@ -1,0 +1,59 @@
+# Acquisition of the protected-area data (WDPA) from Protected Planet (G15-D2, owner decisions of
+# 2026-11-30). No data and no credential in this file. The data and the manifests stay outside the
+# repository; they are never published on GitHub.
+wdpa:
+  countries: [BRA, CHN, IND, RUS, ZAF]
+  license: "[pending, owner to confirm]"
+  country_page: "https://www.protectedplanet.net/country/{iso3}"
+  raw_subdir: raw_new            # under the data root
+  manifest_subdir: manifests     # under the data root
+
+  api:
+    base_url: "https://api.protectedplanet.net/v4/protected_areas/search"
+    token_env: PROTECTED_PLANET_API_KEY   # sent only as "Authorization: Bearer"
+    query: {with_geometry: "true"}
+    per_page: 50
+    timeout_s: 60
+    min_interval_s: 0.2          # provider limit: 30 requests per 3 s
+    retries: 4
+    backoff_s: 2
+    max_retry_after_s: 120
+    max_page_bytes: 67108864
+    kept_headers: [Deprecation, Warning, Sunset]
+    fields: [site_id, name, designation, legal_status, iucn_category, site_type, governance, gis_area, parent_iso3]
+    optional_fields: [status]
+
+  zip:
+    parts: [0, 1, 2]             # every download must hold exactly these inner zips
+    part_name: "WDPA_WDOECM_{release}_Public_{iso3}_shp_{part}.zip"
+    layer_name: "WDPA_WDOECM_{release}_Public_{iso3}_shp-{layer}"
+    required_layers: [polygons]  # in every part
+    optional_layers: [points]
+    sidecars: [shp, shx, dbf, prj]
+    optional_sidecars: [cpg]
+    crs: "EPSG:4326"
+    max_uncompressed_bytes: 4294967296
+    columns:                     # kept field: shapefile column
+      site_id: SITE_ID
+      name: NAME
+      designation: DESIG
+      legal_status: STATUS
+      iucn_category: IUCN_CAT
+      site_type: SITE_TYPE
+      governance: GOV_TYPE
+      gis_area: GIS_AREA
+      parent_iso3: PRNT_ISO3
+
+  verify:
+    equal_area_crs: "EPSG:6933"
+    use: central
+    # Relative differences are fractions. Source of the three levels: audit G15-D1b, section 4 (one page of
+    # ZAF, 50 sites); level in use fixed by the owner on 2026-11-30 (Q2).
+    ids_rel: {low: 0.0, central: 0.001, high: 0.005}
+    total_sites_rel: {low: 0.0, central: 0.001, high: 0.005}
+    gis_area_rel: {low: 0.0001, central: 0.001, high: 0.01}
+    total_area_rel: {low: 0.001, central: 0.005, high: 0.01}
+    vertex_distance_m: {low: 80, central: 120, high: 250}
+    site_area_rel:               # by the gis_area of the zip; below the last band: report only
+      - {min_km2: 100, low: 0.02, central: 0.03, high: 0.05}
+      - {min_km2: 10, low: 0.10, central: 0.15, high: 0.20}

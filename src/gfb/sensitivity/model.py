@@ -233,7 +233,8 @@ class CountryModel:
         rows = np.array([r[f"u{c}"] for c in MC.CODES], dtype=float)
         d["u"] = tri_ppf_rows(q["usable"], rows)
         d["p"] = np.minimum(np.searchsorted(self.cum_probs, q["protection"], side="right"), len(self.probs) - 1)
-        assert d["u"].shape == (n, len(MC.CODES))
+        if d["u"].shape != (n, len(MC.CODES)):
+            raise ValueError(f"{self.iso}: {t} usable fraction draws have shape {d['u'].shape}, expected {(n, len(MC.CODES))}")
         return d
 
     def econ_values(self, t: str, q: Dict[str, np.ndarray], fom_default: bool = False) -> Dict[str, np.ndarray]:

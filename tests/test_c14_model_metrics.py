@@ -33,6 +33,24 @@ def test_potential_outputs_match_c11_area_capacity_and_energy_units(monkeypatch)
     np.testing.assert_allclose(out["lcoe_median"], [42.0, 42.0])
 
 
+@pytest.mark.parametrize("n_usable", [3, 2])
+def test_pot_values_rejects_usable_draws_of_a_different_length(n_usable):
+    model = object.__new__(M.CountryModel)
+    model.iso = "ZZZ"
+    ranges = {k: (1.0, 2.0, 3.0) for k in ("rho", "slope", "water", "theta")}
+    ranges.update({f"u{c}": (0.1, 0.2, 0.3) for c in M.MC.CODES})
+    model.t = {"solar_pv": {"ranges": ranges}}
+    model.probs = [0.5, 0.5]
+    model.cum_probs = np.cumsum(model.probs)
+    q = {k: np.full(3, 0.5) for k in ("rho", "slope", "water", "theta", "protection")}
+    q["usable"] = np.full(n_usable, 0.5)
+    if n_usable == 3:
+        assert model.pot_values("solar_pv", q)["u"].shape == (3, len(M.MC.CODES))
+    else:
+        with pytest.raises(ValueError, match="usable fraction draws"):
+            model.pot_values("solar_pv", q)
+
+
 def test_displacement_share_clips_only_small_floating_point_excess():
     assert bounded_displacement_share(1.0 + 5e-11) == 1.0
     assert bounded_displacement_share(-5e-11) == 0.0

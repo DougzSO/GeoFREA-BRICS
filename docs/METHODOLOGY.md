@@ -822,6 +822,16 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   Planet: the world database on protected and conserved areas. Release [month and year pending]. Available at:
   https://www.protectedplanet.net. Accessed: [download date pending].
 
+## D-64 Owner of an observed station whose name fits two plants (India). APPROVED (author, 2026-11-30)
+
+- **Statement:** the MSEDCL rows named "Korba" (stations KSTPS and KSTPS III) are assigned only to the GEM plant
+  "Korba Super Thermal Power Station (NTPC)"; "Korba Power Thermal Power Plant (Adani)" takes no observed value. The
+  rule is listed in `config/observed_owners.yaml`; a missing row or plant raises an error. India remains a validation
+  bound only (L-36); no modelled value changes.
+- **Rationale:** the supplied file has no owner field and the name alone fits both plants; the station code is read as
+  Korba Super Thermal Power Station, operated by NTPC (author's decision; no further document consulted).
+- **Source:** [pending]
+
 ## Observed thermal costs (Command 13c, item 1)
 
 - **BRA:** the NEWAVE deck of the CCEE supplied by the author (November 2026 PMO, `CLAST.DAT`: unit variable cost, R$/MWh, first study year with the modifications covering the month of the deck) replaces the modelled SRMC where a plant is matched to a GEM unit by name (the 12-character names of NEWAVE are compared with the prefix of the GEM name at a word boundary; the capacity of the plant from `TERM.DAT` must be within 50% of the GEM plant; AUTHOR_ASSUMPTION thresholds in `settings.yaml`). R$ are converted with the World Bank official exchange rate of the latest year (2025) and brought to 2024 USD with the US CPI (FRED); the deck of November 2026 is read at the 2025 price level (declared). OQ-34 closed.

@@ -1,0 +1,21 @@
+# D-57 (e): China protected-area sensitivities. Sensitivity only; no pipeline stage reads this file.
+official_share:          # terrestrial protected coverage as a fraction of the territory; a null level is not run
+  low: 0.156
+  central: 0.156
+  high: null             # waits for a verified source of the national figure (about 18%, L-04)
+  source: "WORLD BANK. World development indicators, ER.LND.PTLD.ZS (value of 2025). Accessed: 30 nov. 2026."
+reproduction_tolerance: 1.0e-6   # AUTHOR_ASSUMPTION: largest cell difference accepted against the pipeline WDPA fraction
+nature_reserves:
+  record: "10.5281/zenodo.14875797"
+  license: "CC BY 4.0 in the record; the LICENSE file of the record is an unfilled MIT template"
+  origin: "not confirmed"
+  archive: "china_pa/zenodo_14875797/List and Vector Boundaries of Nature Reserves in China.rar"   # under raw_new
+  archive_sha256: "070c7f20a8d456c759d07b821ec19e91f4bded3e1581508a4a405e7822516279"
+  members_sha256:        # files of the extracted layer, by extension
+    ".shp": "9f57f3ce502619869cde97babdfda42145775b38eb2177b68a80d46f7f8c5c3d"
+    ".shx": "b12717decddc9a0ee1d79befe2c33d19d82e3a484033f181fdba4b6ea3306ca8"
+    ".dbf": "b81611f4f92d1db256ef96e21f764818554c055dff8b79766b04cfb16964ac7c"
+    ".prj": "1931a86098419282a10f3db172e796defa72dcdcd23717dd8133ac3953f52b6f"
+national_parks:
+  record: "10.5281/zenodo.18828928"
+  status: "not used: the ring layers do not reproduce the area table of the record and are not usable as boundaries"

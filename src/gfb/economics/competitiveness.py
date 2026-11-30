@@ -9,6 +9,7 @@ CF bin comes from the tables of Command 11; the distribution of the distance to 
 ``w[b, d] = J[b, d] x A_draw[b] / A_central[b]``, with ``J`` the joint table at the lowest minimum CF.
 
 Level (a): capacity (GW) and energy (TWh/yr) with ``LCOE <= capture rate x B``, ``B`` the cheaper of the new-build coal and gas LCOE of the country (not restrictive, D-48).
+D-58: ``level_a`` uses the base LCOE (without the carbon column of IEA and NEA 2020); ``level_a_with_carbon`` repeats it with that column, on the same draws (sensitivity).
 Level (b), the restrictive level, the headline: for every operating GEM thermal unit of at least ``min_unit_mw``, the annual generation is the capacity times the
 mean capacity factor of the fossil fleet (Ember); for a radius ``r`` the renewable energy of the coarse cells whose centre is within ``r`` and whose LCOE is at most
 ``capture rate x SRMC`` of the unit; the unit is replaceable in energy when that energy covers its generation; greedy allocation by decreasing SRMC, energy used leaves the
@@ -72,6 +73,21 @@ def draw_benchmarks(gen: np.random.Generator, dist: str, ranges: Dict[str, tuple
     d = {k: MC._draw(gen, dist, *v, n) for k, v in ranges.items()}
     d["cf_u"] = gen.uniform(0.0, 1.0, n)
     return d
+
+
+def benchmark_ranges_with_carbon(ep, iso: str) -> Dict[str, Tuple[float, float, float]]:
+    """D-58 sensitivity: the new-build fossil LCOE with the IEA and NEA 2020 carbon column. Same keys and order as the first keys of ``benchmark_ranges``.
+    Kept apart from it: a new key there would move the stream and change level (b), C13b and C13c."""
+    out = {}
+    for f in FUELS:
+        p = ep[f"economics.fossil_lcoe_with_carbon_usd_mwh.{iso}.{f}"]
+        out[f"lcoe_{f}"] = (float(p.low), float(p.central), float(p.high))
+    return out
+
+
+def draw_with_carbon(gen: np.random.Generator, dist: str, ranges: Dict[str, tuple], n: int) -> Dict[str, np.ndarray]:
+    """Paired draws of the sensitivity: ``gen`` is a fresh generator of the benchmark stream, so these keys take the same uniforms as in ``draw_benchmarks``."""
+    return {k: MC._draw(gen, dist, *v, n) for k, v in ranges.items()}
 
 
 def srmc_matrix(price_mmbtu: np.ndarray, eff: np.ndarray, vom: np.ndarray, c) -> np.ndarray:
@@ -175,6 +191,15 @@ def level_a(stock: Stock, f_fn, ec_draws, bench, rho, n: int, rates: List[float]
             gw[ri, sl] = (cap * keep).sum(axis=1)
             twh[ri, sl] = (ene * keep).sum(axis=1)
     return {"gw": gw, "twh": twh, "tech_gw": tgw, "tech_twh": ttwh, "lost_share": lost}
+
+
+def summarize_level_a(r: Dict[str, np.ndarray], rates: List[float], pcts: List[float]) -> Dict[str, object]:
+    a = {"technical_capacity_gw": E.summarize(r["tech_gw"], pcts), "technical_energy_twh_yr": E.summarize(r["tech_twh"], pcts), "unsupported_area_share_mean": float(r["lost_share"].mean()),
+         "unsupported_area_share_p95": float(np.percentile(r["lost_share"], 95)), "by_capture_rate": {}}
+    for ri, cr in enumerate(rates):
+        a["by_capture_rate"][f"{cr:.2f}"] = {"capacity_gw": E.summarize(r["gw"][ri], pcts), "energy_twh_yr": E.summarize(r["twh"][ri], pcts),
+                                             "capacity_share_of_technical": E.summarize(r["gw"][ri] / np.maximum(r["tech_gw"], 1e-12), pcts)}
+    return a
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -420,16 +445,18 @@ def country_tech(settings, params, ep, iso: str, tech: str, rng: RunRng, level: 
     out: Dict[str, object] = {"n_draws": n, "distribution": dist, "benchmark_ranges": {k: list(v) for k, v in benchmark_ranges(ep, iso).items() if not k.startswith("eff_")}}
     t0 = time.time()
     if level in ("a", "both"):
-        r = level_a(stock, lambda sl: draw_factors(tab, d11, sl, step, a_cen), ec, bench, rho, n, list(cp.capture_rates), cp.chunk_draws, cp.constants.hours_per_year)
-        pcts = list(ec_s.percentiles)
-        a = {"technical_capacity_gw": E.summarize(r["tech_gw"], pcts), "technical_energy_twh_yr": E.summarize(r["tech_twh"], pcts), "unsupported_area_share_mean": float(r["lost_share"].mean()),
-             "unsupported_area_share_p95": float(np.percentile(r["lost_share"], 95)), "by_capture_rate": {}}
-        for ri, cr in enumerate(cp.capture_rates):
-            a["by_capture_rate"][f"{cr:.2f}"] = {"capacity_gw": E.summarize(r["gw"][ri], pcts), "energy_twh_yr": E.summarize(r["twh"][ri], pcts),
-                                                  "capacity_share_of_technical": E.summarize(r["gw"][ri] / np.maximum(r["tech_gw"], 1e-12), pcts)}
-        out["level_a"] = a
-        log(f"   {iso} {tech} level (a): capacity at capture 0.85 P5-P50-P95 {a['by_capture_rate']['0.85']['capacity_gw']['p05']:,.0f}-{a['by_capture_rate']['0.85']['capacity_gw']['p50']:,.0f}-"
-            f"{a['by_capture_rate']['0.85']['capacity_gw']['p95']:,.0f} GW ({time.time() - t0:.0f}s)")
+        base, carbon = benchmark_ranges(ep, iso), benchmark_ranges_with_carbon(ep, iso)
+        flat = [k for k in carbon if base[k][2] <= base[k][0] or carbon[k][2] <= carbon[k][0]]
+        if flat:
+            raise CompetitivenessError(f"{iso}: the paired draws of D-58 need a spread in every fossil LCOE range: {flat}")
+        paired = bench | draw_with_carbon(rng.stream(iso, tech, f"competitiveness_{dist}"), dist, carbon, n)
+        out["benchmark_ranges_with_carbon"] = {k: list(v) for k, v in carbon.items()}
+        for key, draws, label in (("level_a", bench, "level (a)"), ("level_a_with_carbon", paired, "level (a) with carbon")):
+            r = level_a(stock, lambda sl: draw_factors(tab, d11, sl, step, a_cen), ec, draws, rho, n, list(cp.capture_rates), cp.chunk_draws, cp.constants.hours_per_year)
+            a = summarize_level_a(r, list(cp.capture_rates), list(ec_s.percentiles))
+            out[key] = a
+            log(f"   {iso} {tech} {label}: capacity at capture 0.85 P5-P50-P95 {a['by_capture_rate']['0.85']['capacity_gw']['p05']:,.0f}-{a['by_capture_rate']['0.85']['capacity_gw']['p50']:,.0f}-"
+                f"{a['by_capture_rate']['0.85']['capacity_gw']['p95']:,.0f} GW ({time.time() - t0:.0f}s)")
     if level in ("b", "both"):
         units = fossil_units(settings, iso)
         out["level_b"] = screen_units(settings, params, ep, iso, tech, tab, ranges, d11, ec, bench, rho, units, fleet_cf(settings, iso), log)

@@ -96,12 +96,25 @@ def connection_block(src: Dict[str, object]) -> Dict[str, object]:
     return out
 
 
-def fossil_block(src: Dict[str, object]) -> Dict[str, object]:
+def separable_carbon(row: Dict[str, object]) -> float:
+    """D-58: the carbon cost that the base removes from a fossil LCOE row (USD/MWh of the year of the row): the carbon column of an IEANEA20 row; zero for a WEO25 row,
+    whose carbon cost (``includes_carbon``) cannot be separated. A row that does not declare its carbon is an error."""
+    field = {"IEANEA20": "carbon", "WEO25": "includes_carbon"}.get(row["source"])
+    if field is None:
+        raise ValueError(f"fossil_lcoe: no carbon rule (D-58) for the source {row['source']}: {row['locator']}")
+    if field not in row:
+        raise ValueError(f"fossil_lcoe: {row['source']} row without the field '{field}' (D-58): {row['locator']}")
+    return float(row["carbon"]) if field == "carbon" else 0.0
+
+
+def fossil_block(src: Dict[str, object], with_carbon: bool = False) -> Dict[str, object]:
+    """New-build fossil LCOE ranges. D-58: the base leaves out the separable carbon cost of the rows; ``with_carbon`` keeps the values as printed (sensitivity)."""
     out: Dict[str, object] = {}
     pool: Dict[str, List[float]] = {f: [] for f in FUELS}
     for f in FUELS:
         for iso, rows in src["fossil_lcoe"][f].items():
-            vals = [deflate(r[k], r["usd_year"], src) for r in rows for k in ("low", "value", "high") if k in r]
+            removed = [0.0 if with_carbon else c for c in map(separable_carbon, rows)]
+            vals = [deflate(r[k] - c, r["usd_year"], src) for r, c in zip(rows, removed, strict=True) for k in ("low", "value", "high") if k in r]
             pool[f] += vals
             out[f"{iso}.{f}"] = lmh(vals) | {"n_sources": len({r["source"] for r in rows}), "tier": "PARTIAL", "sources": sorted({r["source"] for r in rows}), "unit": "USD/MWh (2024 USD)"}
     for iso in ("RUS", "ZAF"):
@@ -238,6 +251,7 @@ def build(src: Dict[str, object]) -> Dict[str, object]:
     out["economics.value_adjustment"] = {"capture_rate_scenarios": src["value_adjustment"]["scenarios_capture_rate"], "decision": "D-45", "tier": "SCENARIO",
                                          "anchors": [a["source"] for a in src["value_adjustment"]["anchors"]], "note": src["value_adjustment"]["note"]}
     out["economics.fossil_lcoe_usd_mwh"] = fossil_block(src)
+    out["economics.fossil_lcoe_with_carbon_usd_mwh"] = fossil_block(src, with_carbon=True)
     out["economics.fuel_price"] = fuel_price_block(src)
     out["economics.efficiency"] = src["efficiency"]
     out["economics.thermal_om_usd_per_mwh"] = thermal_om_block(src)
@@ -290,12 +304,15 @@ def tables(prop: Dict[str, object]) -> str:
     va = prop["economics.value_adjustment"]
     L.append("### Value adjustment (D-45)\n")
     L.append(f"Capture-rate scenarios {', '.join(f'{x:.2f}' for x in va['capture_rate_scenarios'])} of the benchmark price, anchored in {', '.join(va['anchors'])}; {va['note']}\n")
-    L.append("### Fossil new-build LCOE, USD/MWh (2024 USD)\n")
-    L.append("| Country | Fuel | Low | Central | High | Tier | Sources |\n|---|---|---|---|---|---|---|")
-    for iso in ISO:
-        for f in FUELS:
-            e = prop["economics.fossil_lcoe_usd_mwh"][f"{iso}.{f}"]
-            L.append(f"| {iso} | {f} | {_f(e['low'])} | {_f(e['central'])} | {_f(e['high'])} | {e['tier']} | {', '.join(e['sources'])} |")
+    for key, title in (("economics.fossil_lcoe_usd_mwh", "### Fossil new-build LCOE, USD/MWh (2024 USD): base of D-58, without the carbon column of the IEANEA20 rows "
+                                                         "(the WEO25 values of China include a carbon cost; RUS and ZAF inherit it)\n"),
+                       ("economics.fossil_lcoe_with_carbon_usd_mwh", "\n### Fossil new-build LCOE, USD/MWh (2024 USD): sensitivity of D-58, with the carbon column of the IEANEA20 rows\n")):
+        L.append(title)
+        L.append("| Country | Fuel | Low | Central | High | Tier | Sources |\n|---|---|---|---|---|---|---|")
+        for iso in ISO:
+            for f in FUELS:
+                e = prop[key][f"{iso}.{f}"]
+                L.append(f"| {iso} | {f} | {_f(e['low'])} | {_f(e['central'])} | {_f(e['high'])} | {e['tier']} | {', '.join(e['sources'])} |")
     L.append("\n### Fuel prices (D-47: domestic price as the central where the source was read in full text; import-priced reference otherwise; 2024 USD or the price year of the source)\n")
     L.append("| Country | Coal USD/t (6,000 kcal/kg) | Coal basis | Gas USD/MBtu | Gas basis | Tier (coal / gas) |\n|---|---|---|---|---|---|")
     fpz = prop["economics.fuel_price"]

@@ -209,21 +209,23 @@ value_adjustment:
 # ---- fossil benchmarks -------------------------------------------------------------------------------------------------------------------
 # New-build LCOE, USD/MWh: IEANEA20 at the real discount rate of 7% (Tables 3.11a, 3.11b and 3.12: 85% capacity factor, 30% for OCGT, 2018 USD, no grid
 # costs, carbon USD 30/t) and WEO25 STEPS 2024 (2024 USD, WACC 8-9%, capacity factors of Annex B.4b). One entry per source and plant row; for IEANEA20 the low and high are the LCOE at the real discount rates of 3% and 10% of the same row.
+# Carbon (D-58): ``carbon`` is the carbon column of an IEANEA20 row (USD/MWh of the year of the row, one value for the three discount rates; printed p. 57), removed in the base and
+# kept in the sensitivity. ``includes_carbon`` states whether a WEO25 value carries a carbon cost; that cost cannot be separated, so a WEO25 value is the same in both.
 fossil_lcoe:
   coal:
-    BRA: [{source: IEANEA20, usd_year: 2018, low: 85.88, value: 96.94, high: 107.31, locator: "Table 3.12, Brazil, other coal (lignite), 900 MW, 34%, 7%"}]
-    CHN: [{source: IEANEA20, usd_year: 2018, low: 70.62, value: 74.66, high: 78.45, locator: "Table 3.12, China, ultra-supercritical, 347 MW, 45%, 7%"},
-          {source: WEO25, usd_year: 2024, value: 65, locator: "Table B.4b, China coal, 2024 LCOE (capacity factor 50%)"}]
-    IND: [{source: IEANEA20, usd_year: 2018, low: 64.72, value: 70.53, high: 75.97, locator: "Table 3.12, India, ultra-supercritical, 400 MW, 45%, 7% (first of two rows)"},
-          {source: IEANEA20, usd_year: 2018, low: 94.61, value: 100.24, high: 105.51, locator: "Table 3.12, India, ultra-supercritical, 400 MW, 45%, 7% (second row)"},
-          {source: WEO25, usd_year: 2024, value: 60, locator: "Table B.4b, India coal, 2024 LCOE (capacity factor 70%)"}]
+    BRA: [{source: IEANEA20, usd_year: 2018, low: 85.88, value: 96.94, high: 107.31, carbon: 32.03, locator: "Table 3.12, Brazil, other coal (lignite), 900 MW, 34%, 7%"}]
+    CHN: [{source: IEANEA20, usd_year: 2018, low: 70.62, value: 74.66, high: 78.45, carbon: 22.70, locator: "Table 3.12, China, ultra-supercritical, 347 MW, 45%, 7%"},
+          {source: WEO25, usd_year: 2024, value: 65, includes_carbon: true, locator: "Table B.4b, China coal, 2024 LCOE (capacity factor 50%)"}]
+    IND: [{source: IEANEA20, usd_year: 2018, low: 64.72, value: 70.53, high: 75.97, carbon: 22.70, locator: "Table 3.12, India, ultra-supercritical, 400 MW, 45%, 7% (first of two rows)"},
+          {source: IEANEA20, usd_year: 2018, low: 94.61, value: 100.24, high: 105.51, carbon: 22.70, locator: "Table 3.12, India, ultra-supercritical, 400 MW, 45%, 7% (second row)"},
+          {source: WEO25, usd_year: 2024, value: 60, includes_carbon: false, locator: "Table B.4b, India coal, 2024 LCOE (capacity factor 70%)"}]
   gas:
-    BRA: [{source: IEANEA20, usd_year: 2018, low: 47.37, value: 51.65, high: 55.57, locator: "Table 3.11a, Brazil, CCGT, 980 MW, 58%, 7%"},
-          {source: IEANEA20, usd_year: 2018, low: 70.14, value: 78.88, high: 86.69, locator: "Table 3.11b, Brazil, OCGT, 980 MW, 44%, 7%, 30% capacity factor"}]
-    CHN: [{source: IEANEA20, usd_year: 2018, low: 81.48, value: 84.00, high: 86.29, locator: "Table 3.11a, China, CCGT, 475 MW, 58%, 7%"},
-          {source: WEO25, usd_year: 2024, value: 100, locator: "Table B.4b, China gas CCGT, 2024 LCOE (capacity factor 25%)"}]
-    IND: [{source: WEO25, usd_year: 2024, value: 90, locator: "Table B.4b (STEPS), India gas CCGT, 2024 LCOE (capacity factor 30%)"},
-          {source: WEO25, usd_year: 2024, value: 85, locator: "Table B.4a (CPS), India gas CCGT, 2024 LCOE (capacity factor 30%)"}]
+    BRA: [{source: IEANEA20, usd_year: 2018, low: 47.37, value: 51.65, high: 55.57, carbon: 10.45, locator: "Table 3.11a, Brazil, CCGT, 980 MW, 58%, 7%"},
+          {source: IEANEA20, usd_year: 2018, low: 70.14, value: 78.88, high: 86.69, carbon: 13.77, locator: "Table 3.11b, Brazil, OCGT, 980 MW, 44%, 7%, 30% capacity factor"}]
+    CHN: [{source: IEANEA20, usd_year: 2018, low: 81.48, value: 84.00, high: 86.29, carbon: 10.45, locator: "Table 3.11a, China, CCGT, 475 MW, 58%, 7%"},
+          {source: WEO25, usd_year: 2024, value: 100, includes_carbon: true, locator: "Table B.4b, China gas CCGT, 2024 LCOE (capacity factor 25%)"}]
+    IND: [{source: WEO25, usd_year: 2024, value: 90, includes_carbon: false, locator: "Table B.4b (STEPS), India gas CCGT, 2024 LCOE (capacity factor 30%)"},
+          {source: WEO25, usd_year: 2024, value: 85, includes_carbon: false, locator: "Table B.4a (CPS), India gas CCGT, 2024 LCOE (capacity factor 30%)"}]
   proxy_rule: "RUS and ZAF have no row in IEANEA20 or WEO25 for coal and gas: the proxy is the set of values of the other three countries (minimum, median, maximum), declared; tier AUTHOR_ASSUMPTION (regional proxy, wide range)."
 
 # ---- SRMC inputs ---------------------------------------------------------------------------------------------------------------------------

@@ -23,6 +23,19 @@ def _pct(d):
     return f"{100 * d['p05']:.0f} / {100 * d['p50']:.0f} / {100 * d['p95']:.0f}"
 
 
+def level_a_table(res: dict, key: str, rates: list, mid: str) -> list:
+    """Table of level (a) from ``res[iso]['techs'][tech][key]`` (``level_a``, or the sensitivity ``level_a_with_carbon`` of D-58)."""
+    L = ["| Country | Tech | Technical capacity GW | " + " | ".join(f"Capacity GW at {r}" for r in rates) + " | Share of the technical capacity at 0.85 (%) | Energy TWh/yr at 0.85 | Unsupported area share (mean) |",
+         "|---|---|---|" + "---|" * len(rates) + "---|---|---|"]
+    for iso in ISO:
+        for t in TECHS:
+            a = res[iso]["techs"][t][key]
+            br = a["by_capture_rate"]
+            L.append(f"| {iso} | {t} | {_fmt(a['technical_capacity_gw'])} | " + " | ".join(_fmt(br[r]["capacity_gw"]) for r in rates) +
+                     f" | {_pct(br[mid]['capacity_share_of_technical'])} | {_fmt(br[mid]['energy_twh_yr'])} | {100 * a['unsupported_area_share_mean']:.2f}% |")
+    return L
+
+
 def curve_figure(settings, iso: str, tech: str, b: dict) -> None:
     import matplotlib
 
@@ -94,20 +107,22 @@ def main(argv=None) -> int:
          "existing fleet, is the restrictive level and the headline. All values are P5 / P50 / P95.\n",
          "## Level (a): renewable capacity and energy competitive with new-build fossil\n",
          "LCOE / capture rate at or below the LCOE of the cheapest new-build fossil technology of the country (coal or gas, central range of `docs/ECONOMIC_SOURCES.md`).\n",
-         "| Country | Tech | Technical capacity GW | " + " | ".join(f"Capacity GW at {r}" for r in rates) + " | Share of the technical capacity at 0.85 (%) | Energy TWh/yr at 0.85 | Unsupported area share (mean) |",
-         "|---|---|---|" + "---|" * len(rates) + "---|---|---|"]
+         "Base (D-58): the fossil LCOE leave out the carbon column of the IEA and NEA 2020 rows. The base is not free of carbon everywhere: the WEO 2025 values of China include a carbon cost, "
+         "and Russia and South Africa inherit it through the regional proxy.\n"]
     val = []
     res = {}
     for iso in ISO:
         res[iso] = json.loads((qc / f"competitiveness_{iso}.json").read_text(encoding="utf-8"))
         for t in TECHS:
             x = res[iso]["techs"][t]
-            a = x["level_a"]
-            br = a["by_capture_rate"]
-            mid = f"{cp.map_capture_rate:.2f}"
-            L.append(f"| {iso} | {t} | {_fmt(a['technical_capacity_gw'])} | " + " | ".join(_fmt(br[r]["capacity_gw"]) for r in rates) + f" | {_pct(br[mid]['capacity_share_of_technical'])} | {_fmt(br[mid]['energy_twh_yr'])} | {100 * a['unsupported_area_share_mean']:.2f}% |")
             if "validation_d49" in x:
                 val.append((iso, t, x["validation_d49"]))
+    mid = f"{cp.map_capture_rate:.2f}"
+    L += level_a_table(res, "level_a", rates, mid)
+    L += ["\n### Level (a) with the carbon cost of IEA and NEA 2020 (sensitivity, D-58)\n",
+          "The same draws with the carbon column of the IEA and NEA 2020 rows restored (the USD 30/tCO2 implicit in that source, not a uniform carbon price); the gas of India (WEO 2025 only) "
+          "is the same in both. The technical capacity does not depend on the benchmark.\n"]
+    L += level_a_table(res, "level_a_with_carbon", rates, mid)
     L += ["\n## Level (b): operating thermal units replaceable in energy (restrictive level)\n",
           f"Units: operating GEM coal and gas units of at least {cp.min_unit_mw:g} MW. Annual generation = capacity x the Ember capacity factor of the fossil fleet; the unit is replaceable in energy when the renewable energy of the cells within the radius with LCOE / capture rate at or below its SRMC covers its generation (greedy by decreasing SRMC, no double counting; solar and wind screened separately). Radii: AUTHOR_ASSUMPTION (D-48). "
           "Share of the fossil **generation** (capacity in the figures and in the JSON) replaceable in energy at the radius of 100 km:\n",

@@ -44,15 +44,22 @@ def _bench_param(e: Dict[str, object], unit: str, abnt: str, notes: str) -> Dict
 def build_benchmarks(prop: Dict[str, object], src: Dict[str, object], ab: Dict[str, str]) -> Dict[str, object]:
     def join(keys):
         return " | ".join(ab[k] for k in keys)
-    tree: Dict[str, object] = {"fossil_lcoe_usd_mwh": {}, "fuel_price": {"coal_usd_per_t": {}, "gas_usd_per_mmbtu": {}}, "efficiency": {"coal": {}, "gas": {}}, "thermal_om_usd_per_mwh": {}}
+    tree: Dict[str, object] = {"fossil_lcoe_usd_mwh": {}, "fossil_lcoe_with_carbon_usd_mwh": {}, "fuel_price": {"coal_usd_per_t": {}, "gas_usd_per_mmbtu": {}}, "efficiency": {"coal": {}, "gas": {}},
+                               "thermal_om_usd_per_mwh": {}}
     for iso in ISO:
-        tree["fossil_lcoe_usd_mwh"][iso] = {}
-        for f in FUELS:
-            e = prop["economics.fossil_lcoe_usd_mwh"][f"{iso}.{f}"]
-            srcs = [s for s in e["sources"] if s in ab] + ["FRED"]
-            tree["fossil_lcoe_usd_mwh"][iso][f] = _bench_param(e, "USD/MWh (2024 USD)", join(srcs),
-                                                              "D-47/D-48: new-build fossil LCOE, plant level (grid costs excluded), min / median / max of the rows of the sources (the low and high of IEANEA20 rows are the 3% and 10% discount rates). "
-                                                              + ("Regional proxy: the set of BRA, CHN and IND values (AUTHOR_ASSUMPTION, L-27)." if e["tier"] == "AUTHOR_ASSUMPTION" else ""))
+        for block, carbon in (("fossil_lcoe_usd_mwh", "D-58 base, without the carbon column of the IEANEA20 rows"),
+                              ("fossil_lcoe_with_carbon_usd_mwh", "D-58 sensitivity, with the carbon column of the IEANEA20 rows (not a uniform carbon price)")):
+            tree[block][iso] = {}
+            for f in FUELS:
+                e = prop[f"economics.{block}"][f"{iso}.{f}"]
+                srcs = [s for s in e["sources"] if s in ab] + ["FRED"]
+                note = ("D-47/D-48: new-build fossil LCOE, plant level (grid costs excluded), min / median / max of the rows of the sources (the low and high of IEANEA20 rows are the 3% and 10% discount rates). "
+                        f"{carbon}. ")
+                if iso == "CHN":
+                    note += "The WEO25 value of China includes a carbon cost that cannot be separated (L-43)."
+                if e["tier"] == "AUTHOR_ASSUMPTION":
+                    note += "Regional proxy: the set of BRA, CHN and IND values, including the WEO25 values of China and their carbon cost (AUTHOR_ASSUMPTION, L-27, L-43)."
+                tree[block][iso][f] = _bench_param(e, "USD/MWh (2024 USD)", join(srcs), note)
         for f, key, unit in (("coal", "coal_usd_per_t", "USD/t of 6,000 kcal/kg coal"), ("gas", "gas_usd_per_mmbtu", "USD/MBtu")):
             e = prop["economics.fuel_price"][f"{iso}.{f}"]
             srcs = [s for s in e["sources"] if s in ab]

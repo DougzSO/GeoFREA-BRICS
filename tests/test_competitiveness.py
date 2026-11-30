@@ -2,11 +2,16 @@
 
 import re
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
+from gfb.core.config import load_parameters, load_settings
+from gfb.core.rng import RunRng
 from gfb.economics import competitiveness as K
+from gfb.economics import report13
+from gfb.economics.propose import ISO, TECHS
 from gfb.potential import tables as T
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -99,3 +104,62 @@ def test_no_benchmark_constants_outside_the_config():
         code = re.sub(r'""".*?"""', "", code, flags=re.S)
         for pat in forbidden:
             assert not re.search(pat, code), f"{f}: constant {pat} in the code"
+
+
+@pytest.fixture
+def level_a_out(monkeypatch, tmp_path):
+    """Level (a) of one country and technology with the repository config and synthetic tables of Command 11 (no data root)."""
+    s = load_settings(ROOT / "config" / "settings.yaml")
+    params, _ = load_parameters(ROOT / "config" / "parameters.yaml")
+    ep, _ = load_parameters(ROOT / "config" / "economics.yaml")
+    n_cf, n_dist, n = 100, 10, 300
+    gen = np.random.default_rng(1)
+    tab = {"limits": np.array([0.0, 10.0, 45.0]), "water_km": np.array([0.0, 1.0, 10.0]), "cf_bin_step": np.float64(0.01),
+           "area": gen.uniform(1.0, 5.0, (3, 3, len(K.MC.CODES), 3, n_cf))}
+    joint = tmp_path / "joint.npz"
+    np.savez(joint, area=gen.uniform(1.0, 5.0, (n_cf, n_dist)), cf_bin_step=0.01, dist_step_km=10.0)
+    monkeypatch.setattr(K.T, "table_path", lambda *args: None)
+    monkeypatch.setattr(K.T, "load_tables", lambda *args: tab)
+    monkeypatch.setattr(K.J, "full_path", lambda *args: joint)
+    small = SimpleNamespace(potential=SimpleNamespace(mc=SimpleNamespace(n_draws=n, protected_scenario_probabilities=s.potential.mc.protected_scenario_probabilities)),
+                            economics=SimpleNamespace(n_draws=n, distribution=s.economics.distribution, percentiles=s.economics.percentiles), competitiveness=s.competitiveness)
+    out = K.country_tech(small, params, ep, "BRA", "solar_pv", RunRng(s.rng.root_seed), "a", log=lambda m: None)
+    return s, out
+
+
+def test_level_a_base_never_exceeds_the_sensitivity_with_carbon(level_a_out):
+    s, out = level_a_out
+    base, carbon = out["level_a"], out["level_a_with_carbon"]
+    for key in ("technical_capacity_gw", "technical_energy_twh_yr", "unsupported_area_share_mean", "unsupported_area_share_p95"):
+        assert base[key] == carbon[key], key
+    rates = [f"{x:.2f}" for x in s.competitiveness.capture_rates]
+    assert list(base["by_capture_rate"]) == list(carbon["by_capture_rate"]) == rates
+    lower = 0
+    for rate in rates:
+        for metric, by_pct in base["by_capture_rate"][rate].items():
+            for pct, value in by_pct.items():
+                other = carbon["by_capture_rate"][rate][metric][pct]
+                assert value <= other, (rate, metric, pct)
+                lower += value < other
+    assert lower > 0          # the carbon column of Brazil is positive: the two blocks cannot coincide
+
+
+def test_report13_sensitivity_table_reports_the_with_carbon_block(level_a_out):
+    s, out = level_a_out
+    res = {iso: {"techs": {t: out for t in TECHS}} for iso in ISO}
+    rates = [f"{x:.2f}" for x in s.competitiveness.capture_rates]
+    mid = f"{s.competitiveness.map_capture_rate:.2f}"
+    tables = {key: report13.level_a_table(res, key, rates, mid) for key in ("level_a", "level_a_with_carbon")}
+    for key, lines in tables.items():
+        assert len(lines) == 2 + len(ISO) * len(TECHS)
+        assert len({line.count("|") for line in lines}) == 1
+        first = [c.strip() for c in lines[2].split("|")[1:-1]]
+        assert first[:2] == [ISO[0], TECHS[0]]
+        for cell, rate in zip(first[3:3 + len(rates)], rates, strict=True):
+            q = out[key]["by_capture_rate"][rate]["capacity_gw"]
+            assert cell == f"{q['p05']:,.0f} / {q['p50']:,.0f} / {q['p95']:,.0f}", (key, rate)
+    assert tables["level_a"][:2] == tables["level_a_with_carbon"][:2]
+    assert tables["level_a"][2:] != tables["level_a_with_carbon"][2:]
+    without = {iso: {"techs": {t: {"level_a": out["level_a"]} for t in TECHS}} for iso in ISO}
+    with pytest.raises(KeyError):          # no silent fallback to the base block
+        report13.level_a_table(without, "level_a_with_carbon", rates, mid)

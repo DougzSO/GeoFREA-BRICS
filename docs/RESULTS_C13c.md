@@ -7,7 +7,7 @@
 | BRA | matched | CCEE NEWAVE deck, CLAST.DAT | 15 of 48 (31%) | 40% | -84% | -90% to -15% | 84% | 7% |
 | IND | validation only | literature/author/msedcl_mar26_stations.csv (upper bound: average power purchase cost of MSEDCL (fixed plus variable), an upper bound of the variable cost; one state) | 85 of 744 (11%) | 14% | ratio modelled SRMC / bound: median 0.41 | IQR 0.39 to 0.54 | share of units with SRMC below the bound 99% | n/a |
 
-BRA: the observed CVU replaces the modelled SRMC of the matched units (Commands 13b and 13c use it). IND: only a validation bound (L-36).
+BRA: the observed CVU replaces the modeled SRMC of the matched units only in the retirement screen of Command 13b (summarized in the table above); the investment scenarios of Command 13c do not use it. IND: only a validation bound (L-36).
 
 ## Anchors of the budget axis (D-54d), USD billion per year of 2024 and % of the GDP
 

@@ -766,9 +766,8 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   equality and not by containment; the plant name followed by a Roman numeral of the GEM unit name counts as an alias
   (declared choice). (b) Fuel: GEM, ANEEL and the deck agree (natural gas includes liquefied natural gas in the deck and
   process heat of natural gas in ANEEL, the latter recorded as a caveat). (c) Composite rows (one GEM unit, several deck
-  plants): the capacity sum is within 5% of the ANEEL sum and every component passes (a) and (b); the cost is the
-  capacity-weighted mean. The present table applies the 5% to the GEM sum and to the deck sum; whether both are required
-  is **pending the author's confirmation**, and no present row depends on it. (d) A row that passes (a) and (b), and (c)
+  plants): the GEM capacity sum and the deck capacity sum are **both** within 5% of the ANEEL sum and every component
+  passes (a) and (b); the cost is the capacity-weighted mean. (d) A row that passes (a) and (b), and (c)
   when composite, is accepted. Distance above 2 km, capacity differing by more than 5% and commissioning year differing
   by more than one year do not eliminate a row: it is accepted with caveat and the cause is recorded. A row that fails is
   rejected with the cause. (e) A unit without an accepted row keeps the modelled cost. (f) Reported variants: base (all
@@ -802,8 +801,10 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   capacity-weighted mean of the units with data equals the fleet capacity factor, and (ii) as observed. A gas unit
   without ONS data, or with zero generation in 2023, is treated in this sensitivity as a unit without observed cost (N,
   D-60): it takes the modelled cost and the fleet capacity factor, **never a capacity factor of zero**; those units are
-  counted and listed. The year of the operational data (2023) differs from the year of the cost (2026), which is
-  declared.
+  counted and listed. The use of the fleet capacity factor for those units and the computation of the rescaled mean over
+  the units with data only are **choices of this study** (author's decision, not taken from a source). The effect of the
+  cost change and the effect of the capacity factor are reported separately. The year of the operational data (2023)
+  differs from the year of the cost (2026), which is declared.
 - **Source:** OPERADOR NACIONAL DO SISTEMA ELÉTRICO (Brazil). Geração por usina em base horária: 2023. ONS open data.
   Available at: https://dados.ons.org.br/dataset/geracao-usina-2. Accessed: 30 nov. 2026. License CC BY.
 

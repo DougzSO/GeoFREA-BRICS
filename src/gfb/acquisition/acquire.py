@@ -3,8 +3,9 @@
 ``fetch`` downloads a country from the Protected Planet API, ``register`` validates a zip downloaded
 by hand from the site (no network, no token) and ``verify`` compares the two for one country.
 
-The token is read only from the environment variable named in ``config/acquisition.yaml``, travels only
-in the ``Authorization: Bearer`` header, and is never printed, written or placed in an error message.
+The token is read only from the variable named in ``config/acquisition.yaml``, taken from the process
+environment or else from the ``.env`` file of the repository root. It travels only in the
+``Authorization: Bearer`` header, and is never printed, written or placed in an error message.
 Data and manifests are written outside the repository. Manifest paths are relative to the data root.
 """
 
@@ -35,9 +36,11 @@ from pathlib import Path
 import yaml
 
 from gfb.acquisition import http as net
-from gfb.core.config import load_settings
+from gfb.core.config import load_settings, read_dotenv
 
 REPO = Path(__file__).resolve().parents[3]
+ENV_FILE = REPO / ".env"
+POLYGONAL = ("Polygon", "MultiPolygon")
 MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 MANIFEST_FIELDS = [
     "country", "url", "release_month", "release_basis", "accessed_utc", "date_basis",
@@ -52,6 +55,14 @@ RETRYABLE = {429, 500, 502, 503, 504}
 
 class AcquisitionError(Exception):
     pass
+
+
+class GeometryError(Exception):
+    """A geometry that cannot be used; ``info`` holds its type and the error message."""
+
+    def __init__(self, geometry_type: str, message: str):
+        super().__init__(f"{geometry_type}: {message}")
+        self.info = {"geometry_type": geometry_type, "message": message[:300]}
 
 
 def load_config(path: Path = REPO / "config" / "acquisition.yaml") -> dict:
@@ -112,10 +123,26 @@ def only_row(rows: list[dict], country: str, name: str) -> dict:
 # --------------------------------------------------------------------------------------
 
 
-def read_token(env: Mapping[str, str], name: str) -> str:
+def read_env_file(path: Path, name: str) -> str:
+    """The value of one variable of a ``.env`` file; a failure reports only the exception type."""
+    failure = None
+    try:
+        values = read_dotenv(path)
+    except (OSError, UnicodeError) as exc:
+        failure = type(exc).__name__
+    # raised outside the except block: the original exception may hold the content of the file
+    if failure:
+        raise AcquisitionError(f"{path.name} could not be read ({failure})")
+    return values.get(name) or values.get(f"\ufeff{name}") or ""
+
+
+def read_token(env: Mapping[str, str], name: str, env_file: Path | None = None) -> str:
+    """The environment variable has priority over the same name in ``env_file``."""
     token = (env.get(name) or "").strip()
+    if not token and env_file is not None:
+        token = read_env_file(env_file, name).strip()
     if not token:
-        raise AcquisitionError(f"environment variable {name} is not set")
+        raise AcquisitionError(f"environment variable {name} is not set (environment or .env)")
     if not re.fullmatch(r"[\x21-\x7e]+", token):
         raise AcquisitionError(f"environment variable {name} has spaces or non-ASCII characters")
     return token
@@ -233,8 +260,9 @@ def fetch_sites(cfg: dict, iso3: str, token: str, open_fn: Callable, sleep: Call
 
 
 def fetch(cfg: dict, countries: list[str], root: Path, manifest_dir: Path, env: Mapping[str, str],
-          open_fn: Callable = open_no_redirect, sleep: Callable = time.sleep, now: Callable = net.utc_now) -> None:
-    token = read_token(env, cfg["api"]["token_env"])
+          open_fn: Callable = open_no_redirect, sleep: Callable = time.sleep, now: Callable = net.utc_now, *,
+          env_file: Path | None = None) -> None:
+    token = read_token(env, cfg["api"]["token_env"], env_file)
     manifest = manifest_dir / API_MANIFEST
     for iso3 in countries:
         rows = read_manifest(manifest)
@@ -296,9 +324,21 @@ def read_layer(shp: Path, zc: dict) -> tuple[list[dict], list[str]]:
     if missing:
         raise AcquisitionError(f"{shp.name}: columns missing: {missing}")
     columns = {k: data[fields.index(c)].tolist() for k, c in zc["columns"].items()}
-    geometries = shapely.from_wkb(wkb)
-    records = [{**{k: v[i] for k, v in columns.items()}, "geometry": g} for i, g in enumerate(geometries)]
+    records = []
+    for i, blob in enumerate(wkb):
+        geometry, error = parse_geometry(shapely.from_wkb, blob, "unreadable WKB")
+        records.append({**{k: v[i] for k, v in columns.items()}, "geometry": geometry, "geometry_error": error})
     return records, fields
+
+
+def parse_geometry(parser: Callable, source, geometry_type: str) -> tuple[object, dict | None]:
+    """``(geometry, None)``, or ``(None, error)`` when one geometry cannot be built."""
+    from shapely.errors import ShapelyError
+
+    try:
+        return parser(source), None
+    except (ShapelyError, AttributeError, IndexError, KeyError, TypeError, ValueError) as exc:
+        return None, GeometryError(geometry_type, f"{type(exc).__name__}: {exc}").info
 
 
 def read_site_zip(path: Path, cfg: dict, iso3: str, release: str) -> dict:
@@ -374,12 +414,14 @@ def zip_summary(content: dict) -> dict:
     records = content["records"]
     geometries = [r["geometry"] for r in records]
     empty = [g is None or g.is_empty for g in geometries]
+    unreadable = sum(bool(r.get("geometry_error")) for r in records)
     vertices = [0 if e else int(shapely.get_num_coordinates(g)) for g, e in zip(geometries, empty, strict=True)]
     biggest = max(range(len(records)), key=vertices.__getitem__)
     return {
         "features": len(records),
         "unique_site_id": len({r["site_id"] for r in records}),
-        "features_without_geometry": sum(empty),
+        "features_without_geometry": sum(empty) - unreadable,
+        "features_with_geometry_error": unreadable,
         "vertices_total": sum(vertices),
         "vertices_median": statistics.median(vertices),
         "largest_geometry": {"site_id": records[biggest]["site_id"], "vertices": vertices[biggest],
@@ -445,12 +487,13 @@ def register(cfg: dict, zip_path: Path, iso3: str, release: str, root: Path, man
 
 
 def by_site(records: list[dict]) -> dict[int, dict]:
-    """Group features (parcels) by site id: geometries, summed gis_area and the set of attribute values."""
+    """Group features (parcels) by site id: geometries, summed gis_area, attribute values and geometry error."""
     out: dict[int, dict] = {}
     for r in records:
-        s = out.setdefault(int(r["site_id"]), {"geometries": [], "gis_area": 0.0, "values": {}})
+        s = out.setdefault(int(r["site_id"]), {"geometries": [], "gis_area": 0.0, "values": {}, "error": None})
         if r["geometry"] is not None and not r["geometry"].is_empty:
             s["geometries"].append(r["geometry"])
+        s["error"] = s["error"] or r.get("geometry_error")
         s["gis_area"] += float(r["gis_area"])
         for k in ("name", "designation", "legal_status", "iucn_category", "site_type"):
             s["values"].setdefault(k, set()).add(r[k])
@@ -463,21 +506,130 @@ def api_records(sites: list[dict]) -> list[dict]:
     def label(v):
         return v.get("name") if isinstance(v, dict) else v
 
-    return [{**{k: label(s[k]) for k in ("name", "designation", "legal_status", "iucn_category", "site_type")},
-             "site_id": s["site_id"], "gis_area": s["gis_area"],
-             "geometry": shape(s["geometry"]) if s["geometry"] else None} for s in sites]
+    records = []
+    for s in sites:
+        geometry, error = None, None
+        if s["geometry"]:
+            kind = s["geometry"].get("type") if isinstance(s["geometry"], dict) else None
+            geometry, error = parse_geometry(shape, s["geometry"], str(kind))
+        records.append({**{k: label(s[k]) for k in
+                           ("name", "designation", "legal_status", "iucn_category", "site_type")},
+                        "site_id": s["site_id"], "gis_area": s["gis_area"], "geometry": geometry,
+                        "geometry_error": error})
+    return records
+
+
+def split_parts(geometry) -> tuple[list, int, int]:
+    """The polygonal parts of a geometry (collections opened) and its numbers of points and of lines."""
+    polygons, points, lines = [], 0, 0
+    pending = [geometry]
+    while pending:
+        g = pending.pop()
+        if g.is_empty:
+            continue
+        if g.geom_type in POLYGONAL:
+            polygons.append(g)
+        elif g.geom_type == "Point":
+            points += 1
+        elif g.geom_type in ("LineString", "LinearRing"):
+            lines += 1
+        else:
+            pending.extend(g.geoms)
+    return polygons, points, lines
+
+
+def repair(polygon) -> tuple[list, bool]:
+    """Valid polygons of one polygon by ``make_valid``, or else by ``buffer(0)`` (flagged as True)."""
+    import shapely
+    from shapely.errors import ShapelyError
+
+    try:
+        return split_parts(shapely.make_valid(polygon))[0], False
+    except (ShapelyError, ValueError) as exc:
+        first = f"make_valid: {exc}"
+    try:
+        fixed = split_parts(shapely.buffer(polygon, 0))[0]
+    except (ShapelyError, ValueError) as exc:
+        raise GeometryError(polygon.geom_type, f"{first}; buffer(0): {exc}") from None
+    if not fixed:
+        raise GeometryError(polygon.geom_type, f"{first}; buffer(0): no polygon left")
+    return fixed, True
+
+
+def polygon_area(polygons: list, to_equal_area) -> tuple[float, bool]:
+    """Area in km2 of the union of the polygons, and whether any of them needed ``buffer(0)``."""
+    import numpy as np
+    import shapely
+    from shapely.errors import ShapelyError
+
+    valid, fallback = [], False
+    for polygon in polygons:
+        fixed, used = repair(polygon)
+        valid += fixed
+        fallback = fallback or used
+    if not valid:
+        return 0.0, fallback
+    kinds = "+".join(sorted({g.geom_type for g in polygons}))
+    try:
+        merged = shapely.union_all(valid)
+        projected = shapely.transform(merged, lambda c: np.column_stack(to_equal_area.transform(c[:, 0], c[:, 1])))
+        area = float(projected.area) / 1e6
+    except (ShapelyError, ValueError) as exc:
+        raise GeometryError(kinds, f"union or projection: {exc}") from None
+    if not math.isfinite(area):
+        raise GeometryError(kinds, "the area is not finite")
+    return area, fallback
 
 
 def area_km2(geometries: list, to_equal_area) -> float:
-    import numpy as np
-    import shapely
+    """Area of the polygonal parts only; points and lines carry none."""
+    return polygon_area([p for g in geometries for p in split_parts(g)[0]], to_equal_area)[0]
 
-    polygons = [shapely.make_valid(g) for g in geometries if g.geom_type in ("Polygon", "MultiPolygon")]
-    if not polygons:
-        return 0.0
-    merged = shapely.union_all(polygons)
-    projected = shapely.transform(merged, lambda c: np.column_stack(to_equal_area.transform(c[:, 0], c[:, 1])))
-    return float(projected.area) / 1e6
+
+def measure(site: dict, to_equal_area) -> dict:
+    """Parts, area and counts of one site on one side. A bad geometry is returned in ``error``, not raised."""
+    import shapely
+    from shapely.errors import ShapelyError
+
+    geometries = site["geometries"]
+    parts = [split_parts(g) for g in geometries]
+    polygons = [p for found, _, _ in parts for p in found]
+    out = {
+        "types": sorted({g.geom_type for g in geometries}), "polygons": polygons,
+        "points": sum(n for _, n, _ in parts), "lines": sum(n for _, _, n in parts),
+        "vertices": int(sum(shapely.get_num_coordinates(g) for g in geometries)),
+        "rings": 0, "area_km2": None, "fallback": False, "error": site["error"],
+    }
+    if out["error"] is None:
+        try:
+            out["area_km2"], out["fallback"] = polygon_area(polygons, to_equal_area)
+            out["rings"] = sum(len(shapely.get_parts(g.boundary)) for g in polygons)
+        except GeometryError as exc:
+            out["error"] = exc.info
+        except (ShapelyError, ValueError) as exc:
+            out["error"] = GeometryError("+".join(out["types"]), str(exc)).info
+    return out
+
+
+def type_label(measured: dict) -> str:
+    if measured["error"] and not measured["types"]:
+        return f"{measured['error']['geometry_type']} (unreadable)"
+    return "+".join(measured["types"]) or "none"
+
+
+def describe_sites(ids: list[int], sites: dict[int, dict], measured: dict[int, dict]) -> dict:
+    """The listed sites with their attributes, geometry type and area, and counts by both types."""
+
+    def text(i, key):
+        return "; ".join(sorted(str(v) for v in sites[i]["values"][key]))
+
+    listed = [{"site_id": i, "name": text(i, "name"), "designation": text(i, "designation"),
+               "site_type": text(i, "site_type"), "geometry_type": type_label(measured[i]),
+               "area_km2": measured[i]["area_km2"], "gis_area_km2": sites[i]["gis_area"],
+               "points": measured[i]["points"], "lines": measured[i]["lines"],
+               "geometry_error": measured[i]["error"] is not None} for i in ids]
+    return {"count": len(listed), "by_site_type": dict(Counter(s["site_type"] for s in listed)),
+            "by_geometry_type": dict(Counter(s["geometry_type"] for s in listed)), "sites": listed}
 
 
 def max_vertex_distance_m(api_geometries: list, zip_geometries: list, geod) -> float | None:
@@ -485,9 +637,8 @@ def max_vertex_distance_m(api_geometries: list, zip_geometries: list, geod) -> f
     import numpy as np
     import shapely
 
-    kinds = ("Polygon", "MultiPolygon")
-    rings = [line for g in zip_geometries if g.geom_type in kinds for line in shapely.get_parts(g.boundary)]
-    points = [shapely.get_coordinates(g) for g in api_geometries if g.geom_type in kinds]
+    rings = [line for g in zip_geometries for p in split_parts(g)[0] for line in shapely.get_parts(p.boundary)]
+    points = [shapely.get_coordinates(p) for g in api_geometries for p in split_parts(g)[0]]
     if not rings or not points:
         return None
     segments = np.concatenate([np.stack([c[:-1], c[1:]], axis=1)
@@ -505,22 +656,20 @@ def max_vertex_distance_m(api_geometries: list, zip_geometries: list, geod) -> f
     return float(np.max(distances))
 
 
-def _rings_and_vertices(geometries: list) -> tuple[int, int]:
-    import shapely
-
-    rings = sum(len(shapely.get_parts(g.boundary)) for g in geometries if g.geom_type.endswith("Polygon"))
-    return rings, int(sum(shapely.get_num_coordinates(g) for g in geometries))
-
-
 def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dict) -> dict:
-    """Checks of the API against the site zip, with the tolerance level named in ``vc['use']``."""
+    """Checks of the API against the site zip, with the tolerance level named in ``vc['use']``.
+
+    A site with a geometry error on either side is left out of the geometric checks, is listed as not
+    verified and keeps the gate from passing; its ``gis_area`` and attributes are still compared.
+    """
     from pyproj import Geod, Transformer
+    from shapely.errors import ShapelyError
 
     use = vc["use"]
     to_equal_area = Transformer.from_crs("EPSG:4326", vc["equal_area_crs"], always_xy=True)
     geod = Geod(ellps="WGS84")
     only_api, only_zip = sorted(set(api) - set(site)), sorted(set(site) - set(api))
-    matched = sorted(set(api) & set(site))
+    matched = set(api) & set(site)
     if not matched:
         raise AcquisitionError("no site id is present on both sides")
     gis_bad, area_bad, distance_bad = [], [], []
@@ -528,9 +677,23 @@ def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dic
     sum_api = sum_zip = 0.0
     below, no_distance, ring_diff, vertices = [], [], [], [0, 0]
     attribute_diff = Counter()
+    errors: list[dict] = []
+    sides = {"api": api, "zip": site}
+    measured: dict[str, dict[int, dict]] = {"api": {}, "zip": {}}
     bands = sorted(vc["site_area_rel"], key=lambda b: -b["min_km2"])
+    everyone = sorted(set(api) | set(site))
     start = time.monotonic()
-    for n, i in enumerate(matched, 1):
+    for n, i in enumerate(everyone, 1):
+        if n % 200 == 0 or n == len(everyone):
+            eta = (time.monotonic() - start) / n * (len(everyone) - n)
+            _say(f"  site {n}/{len(everyone)}, about {eta:.0f}s left")
+        for side, sites in sides.items():
+            if i in sites:
+                m = measured[side][i] = measure(sites[i], to_equal_area)
+                if m["error"]:
+                    errors.append({"site_id": i, "side": side, **m["error"]})
+        if i not in matched:
+            continue
         a, z = api[i], site[i]
         if a["gis_area"] == z["gis_area"]:
             rel = 0.0
@@ -539,8 +702,14 @@ def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dic
         gis_max = max(gis_max, rel)
         if rel > vc["gis_area_rel"][use]:
             gis_bad.append(i)
-        area_a = area_km2(a["geometries"], to_equal_area)
-        area_z = area_km2(z["geometries"], to_equal_area)
+        for key, values in a["values"].items():
+            if not values <= z["values"][key]:
+                attribute_diff[key] += 1
+        ma, mz = measured["api"][i], measured["zip"][i]
+        vertices = [vertices[0] + ma["vertices"], vertices[1] + mz["vertices"]]
+        if ma["error"] or mz["error"]:
+            continue
+        area_a, area_z = ma["area_km2"], mz["area_km2"]
         sum_api, sum_zip = sum_api + area_a, sum_zip + area_z
         if area_z or area_a:
             diff = abs(area_a - area_z) / area_z if area_z else math.inf
@@ -549,24 +718,23 @@ def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dic
                 below.append(diff)
             elif diff > band[use]:
                 area_bad.append(i)
-        distance = max_vertex_distance_m(a["geometries"], z["geometries"], geod)
+        if ma["rings"] != mz["rings"]:
+            ring_diff.append(i)
+        try:
+            distance = max_vertex_distance_m(ma["polygons"], mz["polygons"], geod)
+        except (ShapelyError, ValueError) as exc:
+            kinds = "+".join(sorted(set(ma["types"]) | set(mz["types"])))
+            errors.append({"site_id": i, "side": "distance",
+                           **GeometryError(kinds, f"vertex distance: {exc}").info})
+            continue
         if distance is None:
             no_distance.append(i)
         else:
             distance_max = max(distance_max, distance)
             if distance > vc["vertex_distance_m"][use]:
                 distance_bad.append(i)
-        (rings_a, n_a), (rings_z, n_z) = _rings_and_vertices(a["geometries"]), _rings_and_vertices(z["geometries"])
-        vertices = [vertices[0] + n_a, vertices[1] + n_z]
-        if rings_a != rings_z:
-            ring_diff.append(i)
-        for key, values in a["values"].items():
-            if not values <= z["values"][key]:
-                attribute_diff[key] += 1
-        if n % 200 == 0 or n == len(matched):
-            eta = (time.monotonic() - start) / n * (len(matched) - n)
-            _say(f"  compared {n}/{len(matched)} sites, about {eta:.0f}s left")
-    if not sum_zip:
+    unverified = sorted({e["site_id"] for e in errors})
+    if not sum_zip and not unverified:
         raise AcquisitionError("the matched sites have no polygon area in the zip")
 
     def check(name, value, limit, beyond=None):
@@ -579,7 +747,7 @@ def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dic
         return out
 
     total_rel = abs(total_api - len(site)) / len(site)
-    area_rel = abs(sum_api - sum_zip) / sum_zip
+    area_rel = abs(sum_api - sum_zip) / sum_zip if sum_zip else math.inf
     checks = [
         check("total_sites_rel", total_rel, vc["total_sites_rel"][use]),
         check("ids_one_side_rel", (len(only_api) + len(only_zip)) / len(site), vc["ids_rel"][use]),
@@ -590,12 +758,32 @@ def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dic
         check("vertex_distance_m", distance_max, vc["vertex_distance_m"][use], distance_bad),
     ]
     return {
-        "passed": all(c["passed"] for c in checks), "tolerance_level": use, "checks": checks,
+        "passed": all(c["passed"] for c in checks) and not unverified, "tolerance_level": use, "checks": checks,
+        "unverified": {
+            "sites": len(unverified), "site_ids": unverified,
+            "sites_by_side": {side: len({e["site_id"] for e in errors if e["side"] == side})
+                              for side in ("api", "zip", "distance")},
+            "geometry_errors": errors,
+        },
         "report_only": {
             "sites_zip": len(site), "sites_api": total_api, "matched": len(matched),
             "only_api": only_api, "only_zip": only_zip,
-            "api_without_geometry": sorted(i for i, s in api.items() if not s["geometries"]),
-            "zip_without_geometry": sorted(i for i, s in site.items() if not s["geometries"]),
+            "one_side": {"api": describe_sites(only_api, api, measured["api"]),
+                         "zip": describe_sites(only_zip, site, measured["zip"])},
+            "counts": {side: {
+                "site_type": dict(Counter("; ".join(sorted(str(v) for v in s["values"]["site_type"]))
+                                          for s in sites.values())),
+                "geometry_type": dict(Counter(type_label(m) for m in measured[side].values())),
+            } for side, sites in sides.items()},
+            "non_polygon_parts": {side: {
+                "points": sum(m["points"] for m in measured[side].values()),
+                "lines": sum(m["lines"] for m in measured[side].values()),
+                "sites": sorted(i for i, m in measured[side].items() if m["points"] or m["lines"]),
+            } for side in sides},
+            "repaired_with_buffer0": {side: sorted(i for i, m in measured[side].items() if m["fallback"])
+                                      for side in sides},
+            "api_without_geometry": sorted(i for i, s in api.items() if not s["geometries"] and not s["error"]),
+            "zip_without_geometry": sorted(i for i, s in site.items() if not s["geometries"] and not s["error"]),
             "area_km2_api": sum_api, "area_km2_zip": sum_zip,
             "small_sites": len(below), "small_sites_max_area_rel": max(
                 (d for d in below if math.isfinite(d)), default=None),
@@ -607,25 +795,46 @@ def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dic
     }
 
 
+def check_window(api_row: dict, zip_row: dict, iso3: str, max_gap_days: int) -> int:
+    """Gap in days between the download days recorded in the two manifests (never the day of this run)."""
+    if api_row["release_month"] != zip_row["release_month"]:
+        raise AcquisitionError(
+            f"{iso3}: release_month differs, API {api_row['release_month']} and zip {zip_row['release_month']}")
+    days = [row["accessed_utc"][:10] for row in (api_row, zip_row)]
+    try:
+        gap = abs((date.fromisoformat(days[0]) - date.fromisoformat(days[1])).days)
+    except ValueError:
+        raise AcquisitionError(f"{iso3}: a manifest has a download day that is not YYYY-MM-DD") from None
+    if gap > max_gap_days:
+        raise AcquisitionError(
+            f"{iso3}: accessed_utc differs, API {days[0]} and zip {days[1]}: {gap} days, limit {max_gap_days}")
+    return gap
+
+
 def verify(cfg: dict, iso3: str, root: Path, manifest_dir: Path) -> dict:
     api_row = only_row(read_manifest(manifest_dir / API_MANIFEST), iso3, API_MANIFEST)
     zip_row = only_row(read_manifest(manifest_dir / ZIP_MANIFEST), iso3, ZIP_MANIFEST)
-    for key, width in (("release_month", 7), ("accessed_utc", 10)):
-        if api_row[key][:width] != zip_row[key][:width]:
-            raise AcquisitionError(
-                f"{iso3}: {key} differs, API {api_row[key][:width]} and zip {zip_row[key][:width]}")
+    vc = cfg["verify"]
+    max_gap = vc["max_gap_days"][vc["use"]]
+    gap = check_window(api_row, zip_row, iso3, max_gap)
     doc = json.loads(gzip.decompress(verified_file(root, api_row).read_bytes()))
     content = read_site_zip(verified_file(root, zip_row), cfg, iso3, zip_row["release_month"])
     result = compare(by_site(api_records(doc["sites"])), by_site(content["records"]),
                      doc["total_count"], cfg["verify"])
     result = {"country": iso3, "release_month": zip_row["release_month"],
               "download_day_utc": zip_row["accessed_utc"][:10],
+              "api_download_day_utc": api_row["accessed_utc"][:10], "gap_days": gap, "max_gap_days": max_gap,
               "api_sha256": api_row["sha256"], "zip_sha256": zip_row["sha256"], **result}
     net.atomic_write_bytes(manifest_dir / f"wdpa_verify_{iso3}_{zip_row['release_month']}.json",
                            json.dumps(result, indent=1).encode("utf-8"))
     for c in result["checks"]:
         _say(f"  {'PASS' if c['passed'] else 'FAIL'} {c['name']}: {c['value']} (limit {c['limit']})"
              + (f", {c['n_beyond']} sites beyond" if "n_beyond" in c else ""))
+    unverified = result["unverified"]
+    _say(f"  not verified (geometry_error): {unverified['sites']} sites, by side {unverified['sites_by_side']}")
+    for side, listed in result["report_only"]["one_side"].items():
+        _say(f"  only in {side}: {listed['count']} sites, by site_type {listed['by_site_type']}, "
+             f"by geometry {listed['by_geometry_type']}")
     _say(f"{iso3}: {'PASSED' if result['passed'] else 'NOT PASSED'}")
     return result
 
@@ -663,7 +872,7 @@ def main(argv=None, env: Mapping[str, str] | None = None) -> int:
         if any(p.resolve().is_relative_to(REPO) for p in (root, manifest_dir)):
             raise AcquisitionError("data and manifests must be outside the repository")
         if a.command == "fetch":
-            fetch(cfg, wanted, root, manifest_dir, os.environ if env is None else env)
+            fetch(cfg, wanted, root, manifest_dir, os.environ if env is None else env, env_file=ENV_FILE)
         elif a.command == "register":
             register(cfg, Path(a.zip), a.country, a.release, root, manifest_dir, a.downloaded_on)
         else:

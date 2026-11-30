@@ -10,13 +10,21 @@ from typing import ClassVar
 
 import geopandas as gpd
 import pytest
-from shapely.geometry import box, mapping
+import shapely
+from shapely.errors import GEOSException
+from shapely.geometry import GeometryCollection, LineString, Point, box, mapping
 
 from gfb.acquisition import acquire as aq
 
 TOKEN = "SYNTHETIC-credential-0123456789"
 VAR = "PROTECTED_PLANET_API_KEY"
 NOW = "2026-11-30T12:00:00Z"
+
+
+@pytest.fixture(autouse=True)
+def no_real_env_file(tmp_path_factory, monkeypatch):
+    """No test reads the .env of the repository."""
+    monkeypatch.setattr(aq, "ENV_FILE", tmp_path_factory.mktemp("noenv") / ".env")
 
 
 @pytest.fixture
@@ -368,3 +376,231 @@ def test_verify_total_and_small_site_report_only(cfg, tmp_path):
 def test_verify_refuses_different_days(cfg, tmp_path):
     with pytest.raises(aq.AcquisitionError, match="accessed_utc differs"):
         both(cfg, tmp_path, [site(i) for i in SHAPES], day="2026-11-29")
+
+
+# ---- verify: invalid or mixed geometries (G15-D2b) ---------------------------------------
+
+
+def aq_transformer():
+    from pyproj import Transformer
+
+    return Transformer.from_crs("EPSG:4326", "EPSG:6933", always_xy=True)
+
+
+def break_geos(monkeypatch, name, wanted):
+    """``shapely.<name>`` raises the error seen on the real data for the geometries that ``wanted`` selects."""
+    real = getattr(shapely, name)
+
+    def fake(geometry, *args, **kwargs):
+        if wanted(geometry):
+            raise GEOSException("IllegalArgumentException: Overlay input is mixed-dimension")
+        return real(geometry, *args, **kwargs)
+
+    monkeypatch.setattr(shapely, name, fake)
+
+
+DENSE = square(1).segmentize(0.01)
+
+
+def dense(geometry):
+    """Selects the API copy of a segmentized site: the zip squares have 5 vertices."""
+    return shapely.get_num_coordinates(geometry) > 5
+
+
+def with_dense_site():
+    return [site(1, geometry=DENSE)] + [site(i) for i in (2, 3, 4)]
+
+
+def test_make_valid_failure_falls_back_to_buffer0(cfg, tmp_path, monkeypatch):
+    break_geos(monkeypatch, "make_valid", dense)
+    result = both(cfg, tmp_path, with_dense_site())
+    assert result["passed"] and result["unverified"]["sites"] == 0
+    assert result["report_only"]["repaired_with_buffer0"] == {"api": [1], "zip": []}
+
+
+def test_geometry_error_is_listed_not_verified_and_verify_finishes(cfg, tmp_path, monkeypatch, capsys):
+    break_geos(monkeypatch, "make_valid", dense)
+    break_geos(monkeypatch, "buffer", dense)
+    result = both(cfg, tmp_path, with_dense_site())
+    assert not result["passed"] and not failed(result)   # not approved, although the six checks pass
+    unverified = result["unverified"]
+    assert unverified["sites"] == 1 and unverified["site_ids"] == [1]
+    assert unverified["sites_by_side"] == {"api": 1, "zip": 0, "distance": 0}
+    [error] = unverified["geometry_errors"]
+    assert (error["site_id"], error["side"], error["geometry_type"]) == (1, "api", "Polygon")
+    assert "mixed-dimension" in error["message"] and "buffer(0)" in error["message"]
+    report = result["report_only"]
+    assert report["area_km2_api"] == pytest.approx(report["area_km2_zip"])   # left out on both sides
+    saved = json.loads((tmp_path / "manifests" / "wdpa_verify_ZAF_2026-11.json").read_text(encoding="utf-8"))
+    assert saved["unverified"]["sites"] == 1
+    out = capsys.readouterr().out
+    assert "not verified (geometry_error): 1 sites" in out and "NOT PASSED" in out
+
+
+def test_verify_finishes_when_no_site_can_be_measured(cfg, tmp_path, monkeypatch):
+    register(cfg, tmp_path, make_zip(tmp_path / "in", SHAPES))
+    fetch(cfg, tmp_path, open_fn=server([site(i) for i in SHAPES]))
+    break_geos(monkeypatch, "make_valid", lambda g: True)
+    break_geos(monkeypatch, "buffer", lambda g: True)
+    result = aq.verify(cfg, "ZAF", tmp_path, tmp_path / "manifests")
+    assert not result["passed"] and result["unverified"]["sites"] == 4
+    assert result["unverified"]["sites_by_side"] == {"api": 4, "zip": 4, "distance": 0}
+    assert "total_geometric_area_rel" in failed(result)
+
+
+def test_distance_failure_does_not_abort(cfg, tmp_path, monkeypatch):
+    def refuse(*args):
+        raise GEOSException("synthetic")
+
+    monkeypatch.setattr(aq, "max_vertex_distance_m", refuse)
+    result = both(cfg, tmp_path, [site(i) for i in SHAPES])
+    assert not result["passed"]
+    assert result["unverified"]["sites_by_side"] == {"api": 0, "zip": 0, "distance": 4}
+
+
+def test_unreadable_api_geometry_is_a_geometry_error(cfg, tmp_path):
+    broken = {"geometry": {"type": "Polygon", "coordinates": [[[21, -30], [21.1, -30]]]}}
+    result = both(cfg, tmp_path, [site(1, geojson=broken)] + [site(i) for i in (2, 3, 4)])
+    [error] = result["unverified"]["geometry_errors"]
+    assert (error["site_id"], error["side"], error["geometry_type"]) == (1, "api", "Polygon")
+    assert result["report_only"]["api_without_geometry"] == []
+    assert result["report_only"]["counts"]["api"]["geometry_type"]["Polygon (unreadable)"] == 1
+
+
+def test_unreadable_zip_geometry_is_a_geometry_error(cfg, tmp_path, monkeypatch):
+    path = make_zip(tmp_path / "in", SHAPES, gis_area=aq_area(square(1)))
+    fetch(cfg, tmp_path, open_fn=server([site(i) for i in SHAPES]))
+    real, calls = shapely.from_wkb, []
+
+    def fake(blob, *args, **kwargs):
+        calls.append(1)
+        if len(calls) == 1:
+            raise GEOSException("synthetic bad ring")
+        return real(blob, *args, **kwargs)
+
+    monkeypatch.setattr(shapely, "from_wkb", fake)
+    report = register(cfg, tmp_path, path)
+    assert report["summary"]["features_with_geometry_error"] == 1
+    assert report["summary"]["features_without_geometry"] == 0
+    calls.clear()
+    result = aq.verify(cfg, "ZAF", tmp_path, tmp_path / "manifests")
+    assert result["unverified"]["sites_by_side"] == {"api": 0, "zip": 1, "distance": 0}
+
+
+def test_collection_counts_only_polygon_area(cfg, tmp_path):
+    mixed = GeometryCollection([square(1), LineString([(21, -30), (22, -29)]), Point(25, -25)])
+    assert aq.area_km2([mixed], aq_transformer()) == pytest.approx(aq_area(square(1)))
+    result = both(cfg, tmp_path, [site(1, geometry=mixed)] + [site(i) for i in (2, 3, 4)])
+    assert result["passed"] and result["unverified"]["sites"] == 0
+    parts = result["report_only"]["non_polygon_parts"]
+    assert parts["api"] == {"points": 1, "lines": 1, "sites": [1]}
+    assert parts["zip"] == {"points": 0, "lines": 0, "sites": []}
+
+
+def test_point_on_the_api_side_has_no_area_and_is_counted(cfg, tmp_path):
+    result = both(cfg, tmp_path, [site(1, geometry=Point(21.05, -29.95))] + [site(i) for i in (2, 3, 4)])
+    assert {"total_geometric_area_rel", "site_geometric_area_rel"} <= failed(result)
+    assert result["unverified"]["sites"] == 0
+    assert result["report_only"]["non_polygon_parts"]["api"]["points"] == 1
+    assert result["report_only"]["counts"]["api"]["geometry_type"] == {"Point": 1, "Polygon": 3}
+    assert result["report_only"]["sites_without_vertex_check"] == [1]
+
+
+def test_sites_on_one_side_are_described(cfg, tmp_path):
+    api = [site(1), site(2), site(3), site(8, geometry=Point(25, -25), site_type="OECM"), site(9)]
+    result = both(cfg, tmp_path, api)
+    one_side = result["report_only"]["one_side"]
+    assert one_side["api"]["count"] == 2 and one_side["zip"]["count"] == 1
+    assert one_side["api"]["by_site_type"] == {"OECM": 1, "PA": 1}
+    assert one_side["api"]["by_geometry_type"] == {"Point": 1, "Polygon": 1}
+    first, second = one_side["api"]["sites"]
+    assert (first["site_id"], first["name"], first["designation"]) == (8, "Site 8", "Reserve")
+    assert (first["site_type"], first["geometry_type"], first["area_km2"]) == ("OECM", "Point", 0.0)
+    assert second["area_km2"] == pytest.approx(aq_area(square(9)))
+    assert one_side["zip"]["sites"][0]["site_id"] == 4
+    assert one_side["zip"]["sites"][0]["area_km2"] == pytest.approx(aq_area(square(4)))
+
+
+def test_a_one_side_site_with_a_bad_geometry_is_listed_without_area(cfg, tmp_path, monkeypatch):
+    break_geos(monkeypatch, "make_valid", dense)
+    break_geos(monkeypatch, "buffer", dense)
+    result = both(cfg, tmp_path, [site(i) for i in SHAPES] + [site(9, geometry=square(9).segmentize(0.01))])
+    [listed] = result["report_only"]["one_side"]["api"]["sites"]
+    assert listed["geometry_error"] and listed["area_km2"] is None
+    assert result["unverified"]["site_ids"] == [9]
+
+
+# ---- verify: download days ---------------------------------------------------------------
+
+
+def test_verify_uses_the_manifest_days_and_not_the_day_of_the_run(cfg, tmp_path, monkeypatch):
+    register(cfg, tmp_path, make_zip(tmp_path / "in", SHAPES), day="2026-11-02")
+    fetch(cfg, tmp_path, open_fn=server([site(i) for i in SHAPES]), now="2026-11-02T08:00:00Z")
+    monkeypatch.setattr(aq.net, "utc_now", lambda: "2031-05-05T00:00:00Z")
+    result = aq.verify(cfg, "ZAF", tmp_path, tmp_path / "manifests")
+    assert result["download_day_utc"] == result["api_download_day_utc"] == "2026-11-02"
+    assert result["gap_days"] == 0 and result["max_gap_days"] == 0
+
+
+def test_the_window_comes_from_the_configuration(cfg, tmp_path):
+    assert aq.load_config()["verify"]["max_gap_days"] == {"low": 0, "central": 0, "high": 0}
+    register(cfg, tmp_path, make_zip(tmp_path / "in", SHAPES), day="2026-11-29")
+    fetch(cfg, tmp_path, open_fn=server([site(i) for i in SHAPES]))
+    with pytest.raises(aq.AcquisitionError, match="1 days, limit 0"):
+        aq.verify(cfg, "ZAF", tmp_path, tmp_path / "manifests")
+    cfg["verify"]["max_gap_days"]["central"] = 1
+    assert aq.verify(cfg, "ZAF", tmp_path, tmp_path / "manifests")["gap_days"] == 1
+
+
+def test_a_wider_window_keeps_the_release_month_rule():
+    api_row = {"release_month": "2026-12", "accessed_utc": "2026-12-01T00:00:00Z"}
+    zip_row = {"release_month": "2026-11", "accessed_utc": "2026-11-30"}
+    with pytest.raises(aq.AcquisitionError, match="release_month differs"):
+        aq.check_window(api_row, zip_row, "ZAF", 5)
+
+
+# ---- token from .env ---------------------------------------------------------------------
+
+
+def env_file(folder, text, encoding="utf-8"):
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / ".env"
+    path.write_bytes(text.encode(encoding))
+    return path
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig"])
+def test_token_from_the_env_file_never_reaches_the_output_or_the_data(cfg, tmp_path, capsys, monkeypatch, encoding):
+    text = f'{VAR}="{TOKEN}"\nOTHER=SYNTHETIC-other\n'
+    monkeypatch.setattr(aq, "ENV_FILE", env_file(tmp_path / "repo", text, encoding))
+    monkeypatch.setattr(aq, "load_config", lambda: cfg)
+    seen = []
+    monkeypatch.setattr(aq.fetch, "__defaults__", (server([site(1)], seen=seen), lambda s: None, lambda: NOW))
+    data = tmp_path / "data"
+    assert aq.main(["fetch", "--countries", "ZAF", "--data-root", str(data)], env={}) == 0
+    assert seen[0].get_header("Authorization") == f"Bearer {TOKEN}"
+    out = capsys.readouterr()
+    assert TOKEN not in out.out + out.err and TOKEN.encode() not in written(data)
+    assert b"SYNTHETIC-other" not in written(data)
+
+
+def test_environment_has_priority_over_the_env_file(tmp_path):
+    path = env_file(tmp_path, f"{VAR}=SYNTHETIC-from-file\n")
+    assert aq.read_token({VAR: TOKEN}, VAR, path) == TOKEN
+    assert aq.read_token({}, VAR, path) == "SYNTHETIC-from-file"
+    assert aq.read_token({VAR: " "}, VAR, path) == "SYNTHETIC-from-file"
+    with pytest.raises(aq.AcquisitionError, match="is not set"):
+        aq.read_token({}, VAR, tmp_path / "absent.env")
+
+
+@pytest.mark.parametrize("text, encoding", [
+    (f"{VAR}={TOKEN} # comment\n", "utf-8"),          # refused: spaces
+    (f"{VAR}={TOKEN}\n# café\n", "latin-1"),     # refused: the file is not UTF-8
+])
+def test_a_bad_env_file_fails_without_the_value(tmp_path, capsys, text, encoding):
+    path = env_file(tmp_path, text, encoding)
+    with pytest.raises(aq.AcquisitionError) as err:
+        aq.read_token({}, VAR, path)
+    shown = "".join(traceback.format_exception(err.value)) + repr(err.value)
+    out = capsys.readouterr()
+    assert TOKEN not in shown + out.out + out.err and err.value.__context__ is None

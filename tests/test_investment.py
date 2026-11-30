@@ -1,5 +1,6 @@
 """Command 13c: investment scenarios (D-54): per-MWh investment, lazy greedy over (stock, unit) pairs, budgets, anchors, no constants in the code."""
 
+import ast
 from pathlib import Path
 
 import numpy as np
@@ -65,3 +66,16 @@ def test_no_numeric_constants_of_the_economics_in_the_investment_code():
         body = "\n".join(l for l in (ROOT / "src" / "gfb" / "economics" / f).read_text(encoding="utf-8").splitlines() if not l.strip().startswith("#"))
         for const in ("630", "3360594", "41.03", "597", "5.22", "166", "0.126"):
             assert const not in body, (f, const)
+
+
+def test_observed_cost_stays_out_of_command_13c():
+    tree = ast.parse((ROOT / "src" / "gfb" / "economics" / "report13c.py").read_text(encoding="utf-8"))
+    generated = [n.value.strip() for n in ast.walk(tree)
+                 if isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value.lstrip().startswith("BRA: the observed CVU")]
+    assert len(generated) == 1
+    assert "the investment scenarios of Command 13c do not use it" in generated[0]
+    # line 10 of the tracked report is the generator's text, so a regeneration does not change it
+    assert (ROOT / "docs" / "RESULTS_C13c.md").read_text(encoding="utf-8").splitlines()[9] == generated[0]
+    for name in ("investment.py", "anchors.py"):
+        code = (ROOT / "src" / "gfb" / "economics" / name).read_text(encoding="utf-8")
+        assert not any(call in code for call in ("observed_srmc", "R.screen(", "R.country_tech(")), name

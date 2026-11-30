@@ -1,5 +1,7 @@
 """Command 9: AHP weights and TOPSIS closeness (synthetic)."""
 
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
@@ -103,6 +105,37 @@ def test_zone_cut_returns_requested_area_share():
             b = np.minimum((c * nb).astype(np.int32), nb - 1)
             assert abs(float(w[b >= cut[j, k]].sum(dtype=np.float64)) - area[j, k]) < 1e-3 * total
     assert np.all(cut[:, 0] >= cut[:, 1]) and np.all(cut[:, 1] >= cut[:, 2])
+
+
+@pytest.mark.parametrize("missing", [0, 1])
+def test_uncertainty_tech_checks_that_every_domain_pixel_is_written(tmp_path, monkeypatch, missing):
+    import rasterio
+    from rasterio.transform import from_origin
+
+    from gfb.core.rng import RunRng
+    from gfb.suitability import uncertainty as U
+
+    shape, tech = (4, 5), "solar_pv"
+    transform = from_origin(0.0, 4.0, 1.0, 1.0)
+    (tmp_path / tech).mkdir()
+    with rasterio.open(tmp_path / tech / "domain.tif", "w", driver="GTiff", height=shape[0], width=shape[1], count=1, dtype="uint8",
+                       crs="EPSG:4326", transform=transform) as dst:
+        dst.write(np.ones(shape, np.uint8), 1)
+    n = shape[0] * shape[1] + missing                      # loaded domain larger than the one found when writing
+    rng = np.random.default_rng(7)
+    x = rng.random((n, 4)).astype(np.float32)
+    domain = (x, np.ones(n, np.float32), rng.random(n).astype(np.float32))
+    monkeypatch.setattr(U, "load_domain", lambda ctx, tech: domain)
+    pert = SimpleNamespace(batch=20, block_pixels=4000, cstar_hist_bins=200, min_realizations=20, max_realizations=20,
+                           convergence_tol=0.01, convergence_hits=1, convergence_share=0.25, stable_probability=0.9)
+    settings = SimpleNamespace(suitability=SimpleNamespace(perturbation=pert, priority_zone_shares=[0.25]))
+    ctx = SimpleNamespace(iso="ZAF", crit_dir=tmp_path, grid=SimpleNamespace(shape=shape, transform=transform))
+    args = (ctx, tech, REPO, settings, 30.0, RunRng(1), lambda msg: None)
+    if missing:
+        with pytest.raises(ValueError, match=f"wrote {n - missing} domain pixels to the rasters, expected {n}"):
+            U.uncertainty_tech(*args)
+    else:
+        assert U.uncertainty_tech(*args)["n_domain_pixels"] == n
 
 
 def test_closeness_batch_with_non_unit_extremes_matches_general_formula():

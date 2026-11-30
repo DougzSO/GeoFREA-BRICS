@@ -223,7 +223,8 @@ def uncertainty_tech(ctx: Ctx, tech: str, root: Path, settings, rho_mw_km2: floa
                     a[m] = vec[off:off + k_]
                     dsts[name].write(a, 1, window=win)
                 off += k_
-        assert off == n
+        if off != n:
+            raise ValueError(f"{ctx.iso} {tech}: wrote {off} domain pixels to the rasters, expected {n}")
     finally:
         for ds in dsts.values():
             ds.close()

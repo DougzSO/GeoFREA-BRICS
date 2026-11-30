@@ -1,0 +1,3 @@
+# D-64: an observed row whose name fits more than one GEM plant is assigned only to the plant listed here.
+IND:
+  Korba: "Korba Super Thermal Power Station (NTPC)"   # MSEDCL stations KSTPS and KSTPS III

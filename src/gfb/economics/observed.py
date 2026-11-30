@@ -11,7 +11,8 @@
 
 A plant is matched to the GEM unit of the same country whose plant name has the highest similarity (at least ``observed_match_min_ratio``; the 12-character names of NEWAVE are
 compared with the prefix of the GEM name), with the capacity of the plant within ``observed_capacity_tolerance`` of the GEM plant when both are known and, with coordinates,
-within ``observed_match_max_km``. The status is written to the output and to the report (no silent fallback).
+within ``observed_match_max_km``. The status is written to the output and to the report (no silent fallback). An observed name that fits more than one GEM plant is assigned by the
+owner rule of ``config/observed_owners.yaml`` (D-64, India).
 """
 
 from __future__ import annotations
@@ -19,16 +20,20 @@ from __future__ import annotations
 import re
 import unicodedata
 import zipfile
+from collections.abc import Mapping
 from difflib import SequenceMatcher
+from pathlib import Path
 from typing import Dict, Tuple
 
 import numpy as np
 import pandas as pd
+import yaml
 
 from gfb.economics.wdi import fx_year
 
 FILES = {"BRA": "ccee_cvu_BRA", "IND": "merit_IND"}
 NUM = re.compile(r"\d+\.\d+")
+OWNERS = Path(__file__).resolve().parents[3] / "config" / "observed_owners.yaml"
 
 
 def _norm(s: object) -> str:
@@ -54,11 +59,26 @@ def _ratio(n: str, pn: str, pun: str) -> float:
     return max(SequenceMatcher(None, n, pn).ratio(), _prefix(n, pn), _prefix(n, pun))
 
 
-def match(observed: pd.DataFrame, units: pd.DataFrame, min_ratio: float, max_km: float, earth_km: float, cap_tol: float | None = None, col: str = "cvu_usd_mwh") -> np.ndarray:
-    """Observed value (``col``) per unit of ``units`` (NaN where no plant matches); each unit takes the best-matching plant."""
+def read_owners(iso: str, path: Path = OWNERS) -> dict[str, str]:
+    """{observed plant name: only GEM plant name that may take it} of the country; a missing file or country is an error."""
+    if not path.is_file():
+        raise ValueError(f"owner file not found: {path.name}")
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    if iso not in data:
+        raise ValueError(f"{path.name}: no entry for {iso}")
+    return data[iso]
+
+
+def match(observed: pd.DataFrame, units: pd.DataFrame, min_ratio: float, max_km: float, earth_km: float, cap_tol: float | None = None, col: str = "cvu_usd_mwh",
+          owners: Mapping[str, str] | None = None) -> np.ndarray:
+    """Observed value (``col``) per unit of ``units`` (NaN where no plant matches); each unit takes the best-matching plant. ``owners`` restricts an observed name to one GEM plant name."""
     out = np.full(len(units), np.nan)
     best = np.zeros(len(units))
     pname = units["plant_name"].fillna("").astype(str)
+    owners = owners or {}
+    for plant, owner in owners.items():
+        if plant not in set(observed["plant"]) or owner not in set(pname):
+            raise ValueError(f"owner rule {plant!r} -> {owner!r}: observed row or GEM plant not found")
     names = [(_norm(p), _norm(f"{p} {u}")) for p, u in zip(pname, units["unit_name"].fillna("").astype(str), strict=True)]
     plant_cap = units.groupby(pname)["capacity_mw"].transform("sum").to_numpy(float)
     lat, lon = units["latitude"].to_numpy(float), units["longitude"].to_numpy(float)
@@ -69,6 +89,8 @@ def match(observed: pd.DataFrame, units: pd.DataFrame, min_ratio: float, max_km:
         if not n or not np.isfinite(r[col]):
             continue
         for k, (pn, pun) in enumerate(names):
+            if r["plant"] in owners and pname.iloc[k] != owners[r["plant"]]:
+                continue
             ratio = _ratio(n, pn, pun)
             if ratio < min_ratio or ratio <= best[k]:
                 continue
@@ -191,7 +213,7 @@ def observed_srmc(settings, iso: str, units: pd.DataFrame) -> Tuple[np.ndarray |
         if g is None:
             return None, None, {"status": "pending", "detail": f"{rt.msedcl_file} not found"}
         g = g.assign(cvu_usd_mwh=g["avg_cost_usd_mwh"])
-        vec = match(g, units, rt.observed_match_min_ratio, rt.observed_match_max_km, earth)
+        vec = match(g, units, rt.observed_match_min_ratio, rt.observed_match_max_km, earth, owners=read_owners("IND"))
         n = int(np.isfinite(vec).sum())
         cap = units["capacity_mw"].to_numpy(float)
         return None, vec, {"status": "validation only", "kind": "average power purchase cost of MSEDCL (fixed plus variable), an upper bound of the variable cost; one state", "source": rt.msedcl_file,

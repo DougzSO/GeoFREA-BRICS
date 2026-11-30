@@ -1,6 +1,7 @@
 """Command 13b: going-forward cost, carbon price, replacement cost, cheapest-first allocation, observed-cost matching."""
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -134,6 +135,52 @@ def test_capacity_guard_and_best_match_in_the_matching():
     obs = pd.DataFrame({"plant": ["BAIXADA FLU", "PORTO ITAQUI"], "cvu_usd_mwh": [40.0, 60.0], "cap_mw": [530.0, 3600.0]})
     v = O.match(obs, units, 0.8, 25.0, 6371.0, 0.5)
     assert v[0] == 40.0 and np.isnan(v[1])                                # the second plant fails the capacity guard
+
+
+ADANI = "Korba Power Thermal Power Plant (Adani)"
+NTPC = "Korba Super Thermal Power Station (NTPC)"
+
+
+def _korba_units():
+    return pd.DataFrame({"plant_name": [ADANI, NTPC], "unit_name": ["Unit 1", "Unit 1"], "latitude": [22.2, 22.4], "longitude": [82.7, 82.7], "capacity_mw": [300.0, 500.0]})
+
+
+def test_owner_rule_keeps_the_observed_value_off_the_other_plant():
+    obs = pd.DataFrame({"plant": ["Korba"], "cvu_usd_mwh": [88.0]})
+    free = O.match(obs, _korba_units(), 0.8, 25.0, 6371.0)
+    assert free.tolist() == [88.0, 88.0]                                  # by name alone both plants take the value
+    ruled = O.match(obs, _korba_units(), 0.8, 25.0, 6371.0, owners={"Korba": NTPC})
+    assert np.isnan(ruled[0]) and ruled[1] == 88.0
+
+
+@pytest.mark.parametrize("owners", [{"Korba": "Plant that does not exist"}, {"Row that does not exist": NTPC}])
+def test_owner_rule_with_a_missing_plant_or_row_raises(owners):
+    obs = pd.DataFrame({"plant": ["Korba"], "cvu_usd_mwh": [88.0]})
+    with pytest.raises(ValueError):
+        O.match(obs, _korba_units(), 0.8, 25.0, 6371.0, owners=owners)
+
+
+def test_owner_file_missing_or_without_the_country_raises(tmp_path):
+    with pytest.raises(ValueError):
+        O.read_owners("IND", tmp_path / "absent.yaml")
+    f = tmp_path / "owners.yaml"
+    f.write_text("BRA: {}\n", encoding="utf-8")
+    with pytest.raises(ValueError):
+        O.read_owners("IND", f)
+
+
+def test_repository_owner_file_assigns_korba_to_ntpc():
+    assert O.read_owners("IND") == {"Korba": NTPC}
+
+
+def test_indian_observed_bound_applies_the_owner_rule(monkeypatch):
+    monkeypatch.setattr(O, "read_msedcl", lambda s: pd.DataFrame({"plant": ["Korba"], "avg_cost_usd_mwh": [88.0]}))
+    monkeypatch.setattr(O, "fx_year", lambda s, iso, year: 1.0)
+    settings = SimpleNamespace(retirement=SimpleNamespace(observed_match_min_ratio=0.8, observed_match_max_km=25.0, msedcl_file="x.csv", fx_price_year=2025),
+                               competitiveness=SimpleNamespace(constants=SimpleNamespace(earth_radius_km=6371.0)))
+    obs, bound, status = O.observed_srmc(settings, "IND", _korba_units())
+    assert obs is None and np.isnan(bound[0]) and bound[1] == 88.0
+    assert status["units_matched"] == 1
 
 
 def test_prefix_match_respects_word_boundaries():

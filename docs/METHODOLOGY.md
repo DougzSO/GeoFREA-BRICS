@@ -738,6 +738,15 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   Accessed: 30 nov. 2026; UNEP-WORLD CONSERVATION MONITORING CENTRE. Monthly release news: October 2026. Protected
   Planet, 2026. Available at: https://www.protectedplanet.net/en/monthly-release-news/october-2026. Accessed:
   30 nov. 2026; WORLD BANK. World development indicators, ER.LND.PTLD.ZS. Accessed: 30 nov. 2026.
+- **Computation of (e) (author, 2026-11-30):** central protection scenario, available area only. Uniform
+  reduction: factor (1 - o) / (1 - p), where o is the official terrestrial coverage as a fraction of the territory and
+  p is the share of the national grid area covered by the public WDPA polygons, so that the public coverage is not
+  counted twice. Upper bound: the missing protected area (o - p, times the national grid area) is placed on the cells
+  where one km2 of protection removes the most available area, each technology separately, with protection inside a
+  cell falling on available and unavailable land in equal proportion, as in the pipeline; the result without that
+  assumption is reported beside it. Candidate reserve layer (Zenodo record 14875797, origin not confirmed): union with
+  the public WDPA polygons. The national park layers (record 18828928) are not used. Values, sources and hashes in
+  `config/china_pa.yaml`.
 
 ## D-58 Carbon cost in the new-build fossil benchmark. APPROVED (author, 2026-11-30). Implementation pending
 

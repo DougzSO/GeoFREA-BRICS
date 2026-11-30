@@ -829,7 +829,7 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   rule is listed in `config/observed_owners.yaml`; a missing row or plant raises an error. India remains a validation
   bound only (L-36); no modelled value changes.
 - **Rationale:** the supplied file has no owner field and the name alone fits both plants; the station code is read as
-  Korba Super Thermal Power Station, operated by NTPC (author's decision; no further document consulted).
+  Korba Super Thermal Power Station, operated by NTPC (author's decision, supported by the source below).
 - **Source:** NTPC LIMITED. Available at: https://ntpc.co.in/korba. Accessed: 2026-11-30. The page was read manually by
   the author (automated access is blocked by a bot check, so it was not verified automatically) and confirms that Korba
   Super Thermal Power Station (KSTPS) belongs to NTPC.

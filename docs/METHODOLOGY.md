@@ -315,7 +315,7 @@ primary-source entry yet and must not be cited in the manuscript until completed
   hub height 100 m): DAVIS et al. (2023), see `docs/PARAMETER_SOURCES.md`. The class does not consider extreme wind or turbulence
   (the GASP class layers of LARSEN et al., 2022, are not used): LIMITATIONS L-15.
 
-## D-22 WDPA India. APPROVED (author, 2026-11-23)
+## D-22 WDPA India. APPROVED (author, 2026-11-23). Gate AMENDED by D-57 (author, 2026-11-30)
 
 - **Statement:** The Indian protected areas come from the Protected Planet API extract of
   Oct-2026 in `GeoFREA_data` (193,478 features), reused by manifest (D-19), with: `make_valid`
@@ -471,11 +471,13 @@ primary-source entry yet and must not be cited in the manuscript until completed
 - **Implementation:** pending (the first run with D-30 is after the parameters are settled; Command 8 outputs use D-28).
 - **Source:** none required (method).
 
-## D-31 Protected areas only as exclusion. APPROVED (author, 2026-11-23). Replaces D-18 and the graded scores
+## D-31 Protected areas only as exclusion. APPROVED (author, 2026-11-23). Replaces D-18 and the graded scores. EXTENDED by D-57 (author, 2026-11-30)
 - **Statement:** a protected area is never a weighted criterion. The share of a cell inside protected areas leaves
   `f_avail`: `f_avail` carries the factor `(1 - f_prot)`. A categorical sensitivity factor has three levels:
-  **central** = every designated WDPA polygon; **permissive** = only IUCN Ia, Ib and II; **restrictive** = every WDPA
-  polygon plus a 2 km buffer (range 0-2 km of MCKENNA et al., Table 2). The `protected` criterion and the six scores
+  **central** = every WDPA polygon of the country layer, that is, the designated areas (comparable core) and the
+  conservative extras of D-57 (the wording "every designated WDPA polygon" did not describe the code, which applies no
+  status filter); **permissive** = only IUCN Ia, Ib and II; **restrictive** = every WDPA polygon of the country layer
+  plus a 2 km buffer (range 0-2 km of MCKENNA et al., Table 2). The `protected` criterion and the six scores
   (`protected.score.*`) leave the TOPSIS and the configuration.
 - **Rationale:** the sources read treat protected areas as exclusion (McKenna Table 2: about 20 studies, buffers 0-2 km; IUCN
   WCPA Technical Note 19). No source supports graded scores (OQ-02 closed by this decision).
@@ -707,6 +709,52 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
 
 - **Statement:** variance-based global sensitivity (Saltelli sampling, Sobol indices S1 and ST, SALib) of the headline outputs, per country: technical potential (GW) and median LCOE of the available area per technology, and, at the reference scenario of D-55 (1% of the GDP for ten years, D-54), the share of the fossil generation displaced and MtCO2/yr avoided. (a) The factors are the parameters already in range in the configuration, varied over the same ranges and with the same triangular shape (D-43, D-46) as the Monte Carlo: the usable fractions of the land-cover classes as **one aggregate factor per technology** (every class at the same quantile of its own range), power density, slope limit, water buffer, minimum capacity factor (D-41), protection scenario (categorical with the probabilities of D-31), CAPEX, fixed O&M, WACC, lifetime, connection (spur line), POI, and, for the displacement outputs, the firming adder, the thermal efficiency (one quantile for all the classes), the fossil fleet capacity factor and the emission factor (one quantile for coal and gas). (b) Fuel prices and the scale of the perturbation of the AHP weights are **not sampled**: the fuel prices enter only the short-run marginal cost (competitiveness and break-even carbon price of Commands 13 and 13b), and the AHP weights only the suitability ranking P(top 25%) of Command 10; none enters the available area, the LCOE or the purchase order of D-54, so a sampled index would be zero by the definition of the function and would add nothing. (c) The model is the same code path as the pipeline, evaluated for batches of parameter sets from the tables by bin (Command 11), the joint tables (12a) and the coarse cells (13); no raster is reprocessed; the purchase pass reproduces `investment_<ISO>.json` exactly on the pipeline draws. For the displacement outputs the two technologies move together (group sensitivity: the factor of the same name is the same quantile in solar PV and wind), because they share the thermal units and the budget; the potential and LCOE outputs are per technology. (d) N is the base sample of the design (no second order, N x (k + 2) evaluations), doubled until the largest change of ST between N/2 and N is below 0.05; the first N/2 base points of the design are a valid design of N/2; S1 and ST with 95% bootstrap intervals; the sum of S1 is checked against 1 plus a tolerance (AUTHOR_ASSUMPTION, `settings.yaml`). (e) RNG by D-17: the seed of every design comes from the stream `sobol_<output>` of the country x technology; a numerical test of the independence of the streams (rank correlation across countries, technologies and analyses) and of the same-seed pattern of the code of source A (two calls of `default_rng(42).triangular` with different parameters are perfectly rank-correlated) is run before any statement about it. (f) Variance decomposition of the spatial LCOE (R4.3): total variance of the LCOE of the cells of the joint table (area weights at the central parameters) under the economic draws, into economic parameters, location, the resource alone (CF bin), the connection alone (distance bin) and the interaction.
 - **Source:** SOBOL, I. M. Global sensitivity indices for nonlinear mathematical models and their Monte Carlo estimates. Mathematics and Computers in Simulation, v. 55, p. 271-280, 2001; SALTELLI, A. et al. Variance based sensitivity analysis of model output. Design and estimator for the total sensitivity index. Computer Physics Communications, v. 181, p. 259-270, 2010; HERMAN, J.; USHER, W. SALib: an open-source Python library for sensitivity analysis. Journal of Open Source Software, v. 2, n. 9, 2017.
+
+## D-57 Protected areas: comparable core and conservative extras. APPROVED (author, 2026-11-30). Implementation pending
+
+- **Statement:** the same rule applies to the five countries. (a) For reporting and for the gate of D-22, the protected
+  layer is split in two parts: the **comparable core** (the sites counted by the Protected Planet coverage method, which
+  excludes proposed sites, sites without a reported status and UNESCO-MAB biosphere reserves, ignores points without
+  area and dissolves overlaps) and the **conservative extras** (eco-sensitive zones and areas, sites only proposed,
+  biosphere reserves and similar). The split is **operational and conservative**. It is not a statement about the legal
+  status of a category: the October 2026 release of Protected Planet lists the Eco-Sensitive Zones and Areas and the
+  Recorded Forest Areas of India as national designations, with the status under review. The composition of the core of
+  India is **open** and is decided by the author after the official attribute table of the release is obtained. (b) The
+  base scenario **keeps the extras** in the exclusion (declared conservative choice). (c) The area of the extras is
+  reported per country and category (km2 and share of the territory), with a sensitivity scenario without them. (d) The
+  10% gate of D-22 becomes code with a test and applies to the **comparable core** against the official terrestrial
+  coverage that Protected Planet publishes for the **same release** as the layer (author, 2026-11-30). The release,
+  year and definition are recorded with the value. While no figure of the same release is available, the gate is
+  recorded as **not evaluable**, which is not a pass. The World Bank value (ER.LND.PTLD.ZS) and national figures are
+  listed for information and are not used by the gate. If the official figure counts a category that this decision
+  places among the extras, the author decides how to compare before the result is used. (e) China: the public data lack
+  the restricted sites (L-04); the upper bound of the effect and a sensitivity that applies the official coverage as a
+  uniform reduction of the available area are reported, without changing the method. A candidate source is first reported
+  as a sensitivity; it replaces the public layer only if its origin (authorship, publication and method) is confirmed,
+  and its effect is shown.
+- **Rationale:** comparability between countries and a declared conservative exclusion.
+- **Source:** UNEP-WORLD CONSERVATION MONITORING CENTRE. Calculating protected and conserved area coverage. Protected
+  Planet, 2024. Available at: https://www.protectedplanet.net/en/resources/calculating-protected-area-coverage.
+  Accessed: 30 nov. 2026; UNEP-WORLD CONSERVATION MONITORING CENTRE. Monthly release news: October 2026. Protected
+  Planet, 2026. Available at: https://www.protectedplanet.net/en/monthly-release-news/october-2026. Accessed:
+  30 nov. 2026; WORLD BANK. World development indicators, ER.LND.PTLD.ZS. Accessed: 30 nov. 2026.
+
+## D-58 Carbon cost in the new-build fossil benchmark. APPROVED (author, 2026-11-30). Implementation pending
+
+- **Statement:** the base case of level (a) uses the new-build fossil LCOE **without** the carbon cost of IEA and NEA
+  2020 (USD 30/tCO2); the values with that cost are an explicit sensitivity, and both are shown. The LCOE of China from
+  the WEO 2025 already include a carbon cost, which is declared. National carbon pricing mechanisms are treated in the
+  Discussion, with sources. Level (b), the break-even carbon price (D-51) and the replacement cost (D-52) are unchanged.
+- **Rationale:** level (b) and the SRMC carry no carbon price; the carbon price enters the analysis as the break-even
+  result of D-51.
+- **Source:** INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity, 2020
+  edition. Paris: OECD, 2020; INTERNATIONAL ENERGY AGENCY. World energy outlook 2025. Paris: IEA, 2025.
+
+## D-59 Lake double counting and siting setbacks: declared, method unchanged. APPROVED (author, 2026-11-30)
+
+- **Statement:** the overlap between the water land-cover class and the lake buffer (L-11) and the absence of setbacks
+  around settlements, airports and military areas (L-45) are declared as limitations; the method does not change.
+- **Source:** none required (method).
 
 ## Observed thermal costs (Command 13c, item 1)
 

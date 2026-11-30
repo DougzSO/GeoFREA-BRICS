@@ -133,6 +133,22 @@ def test_buffered_fraction_dilates_lines_and_polygons_and_unions_layers():
     assert both[10, 2] == pytest.approx(only_poly[10, 2]) and both.sum() > only_poly.sum()
 
 
+@pytest.mark.parametrize(
+    "call",
+    [
+        pytest.param(lambda g, p: fine.polygon_class_fractions([], (1,), g), id="no_polygons"),
+        pytest.param(lambda g, p: fine.polygon_class_fractions([(p, 9)], (1,), g), id="no_known_class"),
+        pytest.param(lambda g, p: fine.buffered_fraction([([], False)], g, 0.5), id="no_geometry"),
+        pytest.param(lambda g, p: fine.buffered_fraction([([p], False), ([], True)], g, 0.0), id="one_empty_layer"),
+        pytest.param(lambda g, p: fine.line_buffer_fraction([], g, 0.5), id="no_lines"),
+    ],
+)
+def test_empty_vector_layer_raises_instead_of_returning_zeros(call):
+    grid = Grid(30.0, 0.04, 0.01, 4, 4)
+    with pytest.raises(ValueError, match="empty"):
+        call(grid, box(30.00, 0.00, 30.02, 0.04))
+
+
 def test_polygonal_repairs_bowties_and_drops_non_polygons():
     from shapely.geometry import Polygon
 

@@ -234,7 +234,8 @@ Capacity-weighted median (interquartile range) at the central inputs and the med
 - **Fixed O&M**: one value per country in the source; the range is the minimum and maximum of the source table (wind: India 23 to Japan 100), accepted by the author (OQ-29).
 - **Connection** (L-26): the draft uses the central spur cost and POI cost, straight distance to the grid layer and no terrain multiplier.
 - **Value adjustment** (D-45, L-25): scenarios, not an estimate.
-- **Fossil benchmark and SRMC** (L-27): RUS and ZAF are proxies; no carbon price; the sources do not split fixed and variable O&M (the variable share is an AUTHOR_ASSUMPTION with a wide range); the efficiency basis is not stated.
+- **Fossil benchmark and SRMC** (L-27): RUS and ZAF are proxies; the sources do not split fixed and variable O&M (the variable share is an AUTHOR_ASSUMPTION with a wide range); the efficiency basis is not stated.
+- **Carbon cost** (L-43, D-58): the SRMC and the going-forward cost include **no** carbon price. The new-build fossil LCOE of level (a) **does** include carbon costs: IEANEA20 assumes USD 30/tCO2 in its coal and gas rows (direct rows for BRA, CHN and IND, and through them the proxies of RUS and ZAF), and the WEO25 LCOE values of China include a carbon cost. Current results of level (a) use these values; D-58 (base without the IEANEA20 carbon cost, USD 30/tCO2 as a sensitivity) is approved and not yet implemented.
 - **Currency and year**: the USD of the sources are brought to 2024 USD with the US CPI (FRED annual means); where the source does not state the year, the year of the latest dataset it cites is used (declared in `config/economics_sources.yaml`).
 
 ## Still pending (not blocking Commands 12 and 13)

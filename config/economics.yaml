@@ -270,7 +270,6 @@ parameters:
           high: 0.103
           unit: fraction (real, after tax, USD)
           source_abnt: 'INTERNATIONAL RENEWABLE ENERGY AGENCY (IRENA). Renewable power generation costs in 2024. Abu Dhabi: IRENA, 2025. Available at: https://www.irena.org/-/media/Files/IRENA/Agency/Publication/2025/Jul/IRENA_TEC_RPGC_in_2024_2025.pdf.
-            Accessed: 24 nov. 2026. | INTERNATIONAL RENEWABLE ENERGY AGENCY (IRENA). The cost of financing for renewable power. Abu Dhabi: IRENA, 2023. Available at: https://www.irena.org/-/media/Files/IRENA/Agency/Publication/2023/May/IRENA_The_cost_of_financing_renewable_power_2023.pdf.
             Accessed: 24 nov. 2026. | FRILINGOU, N. et al. Regional impacts on decarbonisation under evolving financing conditions. Nature Communications, 2026. Supplementary Information, Table S1. DOI:
             10.1038/s41467-026-73522-1. Accessed: 24 nov. 2026. | DAMODARAN, A. Country default spreads and risk premiums (update of Jan. 2026; sovereign ratings updated 16 Feb. 2026). New York: Stern School
             of Business, 2026. Available at: https://www.stern.nyu.edu/~adamodar/pc/datasets/ctryprem.xlsx. Accessed: 24 nov. 2026.'

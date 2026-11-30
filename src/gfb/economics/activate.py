@@ -112,7 +112,8 @@ def build(prop: Dict[str, object], src: Dict[str, object]) -> Dict[str, object]:
             tree["fixed_om_usd_per_kw_year"][t][iso] = _param(o, "USD/kW/year (2024 USD)", join(["IRENA24C"]), "Command 12a; OQ-29: wide range accepted. Tier PARTIAL (n=1). " + o["locator"])
             w = prop["economics.wacc_real"][k]
             srcs = sorted({v["source"].split(" ")[0] for v in w["values"]})
-            tree["wacc_real"][t][iso] = _param(w, "fraction (real, after tax, USD)", join(["IRENA24C", "IRENACOC23"] + [s for s in ("FRI26", "DAM26") if s in srcs]),
+            # IRENA24C is the method source (inflation, WACC floor); the value sources are cited only where they give a value
+            tree["wacc_real"][t][iso] = _param(w, "fraction (real, after tax, USD)", join(["IRENA24C"] + [s for s in ("IRENACOC23", "FRI26", "DAM26") if s in srcs]),
                                                f"D-44: {', '.join(srcs)} read as nominal in the central (Fisher, 2.39%); the high also admits the printed value; the Damodaran value is a floor. Tier PARTIAL.")
         life = prop["economics.economic_life_years"][t]
         tree["life_years"][t] = _param(life, "year", join(sorted({"IRENA24C", "IEANEA20", "WEO25"} | set(life["sources"]))), f"Min / median / max of one value per source ({', '.join(life['sources'])}). Tier {life['tier']}.")

@@ -64,6 +64,7 @@ def polygon_class_fractions(
     Where polygons of different classes overlap, the class that comes **later in** ``codes`` wins, so ``codes``
     must be ordered from the least to the most restrictive. The result has shape ``(len(codes), H, W)``;
     the shares of the classes of one cell never add up to more than 1 (the remainder is uncovered area).
+    An empty layer raises (a missing exclusion layer must not read as "nothing excluded").
     """
     order = {c: i for i, c in enumerate(codes)}
     items = sorted(((g, c) for g, c in items if g is not None and not g.is_empty and c in order), key=lambda x: order[x[1]])
@@ -71,7 +72,7 @@ def polygon_class_fractions(
     vals = np.array([c for _, c in items], dtype=np.int32)
     out = np.zeros((len(codes),) + grid.shape, dtype=np.float32)
     if not geoms:
-        return out
+        raise ValueError("empty polygon layer: no non-empty geometry with a known class code")
     tree = STRtree(geoms)
     fres = grid.res / factor
     n_strips = math.ceil(grid.height / strip_rows)
@@ -115,18 +116,19 @@ def buffered_fraction(
     burned) and dilated with an ellipse whose semi-axes in fine cells follow the strip's central latitude (a degree
     of longitude is shorter by cos(lat)); at ``buffer_km = 0`` there is no dilation. Geometries outside a strip but
     closer than the buffer to it are included by enlarging the query box. All layers are burned into one raster, so
-    overlaps are not double counted.
+    overlaps are not double counted. No layer, or any layer without a non-empty geometry, raises.
     """
     from scipy.ndimage import binary_dilation
 
     out = np.zeros(grid.shape, dtype=np.float32)
     trees = []
-    for geoms, touched in layers:
+    for i, (geoms, touched) in enumerate(layers):
         g = [x for x in geoms if x is not None and not x.is_empty]
-        if g:
-            trees.append((g, touched, STRtree(g)))
+        if not g:
+            raise ValueError(f"empty vector layer: {label} layer {i} has no non-empty geometry")
+        trees.append((g, touched, STRtree(g)))
     if not trees:
-        return out
+        raise ValueError(f"empty vector layer: {label} received no layer")
     fres = grid.res / factor
     n_strips = math.ceil(grid.height / strip_rows)
     pad_deg = max(buffer_km, 0.0) / KM_PER_DEG * 1.5

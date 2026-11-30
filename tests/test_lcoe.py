@@ -34,6 +34,23 @@ def test_economics_yaml_matches_the_proposal():
     assert cur["stage_requirements"] == doc["stage_requirements"]
 
 
+def test_wacc_cites_the_irena_survey_only_where_it_gives_a_value():
+    src = yaml.safe_load((ROOT / "config" / "economics_sources.yaml").read_text(encoding="utf-8"))
+    prop = P.build(src)
+    survey = src["sources"]["IRENACOC23"]["abnt"]
+    cur = yaml.safe_load((ROOT / "config" / "economics.yaml").read_text(encoding="utf-8"))["parameters"]["economics"]["wacc_real"]
+    built = A.build(prop, src)["parameters"]["economics"]["wacc_real"]
+    without = []
+    for tech, by_country in built.items():
+        for iso, p in by_country.items():
+            used = {v["source"].split(" ")[0] for v in prop["economics.wacc_real"][f"{iso}.{tech}"]["values"]}
+            assert (survey in p["source_abnt"]) == ("IRENACOC23" in used), f"{iso}.{tech}"
+            assert cur[tech][iso]["source_abnt"] == p["source_abnt"], f"{iso}.{tech}"
+            if "IRENACOC23" not in used:
+                without.append(f"{iso}.{tech}")
+    assert without == ["RUS.wind_onshore"]
+
+
 def test_crf_vectorized_and_lcoe_matrix():
     r, n = np.array([0.05, 0.08]), np.array([25.0, 30.0])
     c = E.crf(r, n)

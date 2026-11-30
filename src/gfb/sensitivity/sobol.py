@@ -349,12 +349,19 @@ def _run_metadata(root: Path, run_id: str, settings) -> Dict[str, object]:
     tracked = ["src/gfb/sensitivity/sobol.py", "src/gfb/sensitivity/model.py", "src/gfb/sensitivity/report14.py",
                "src/gfb/core/schemas.py", "src/gfb/core/rng.py", "src/gfb/potential/numbers.py",
                "src/gfb/suitability/core.py", "config/settings.yaml", "config/parameters.yaml", "config/economics.yaml"]
-    hashes = {name: _sha256(root / name) for name in tracked if (root / name).is_file()}
+    missing = [name for name in tracked if not (root / name).is_file()]
+    if missing:
+        raise SobolError(f"provenance files not found: {', '.join(missing)}")
+    hashes = {name: _sha256(root / name) for name in tracked}
+    head_reason = None
     try:
         head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=root, capture_output=True, text=True, check=True).stdout.strip()
         dirty = bool(subprocess.run(["git", "status", "--porcelain"], cwd=root, capture_output=True, text=True, check=True).stdout.strip())
-    except (OSError, subprocess.CalledProcessError):
+    except (OSError, subprocess.CalledProcessError) as exc:
         head, dirty = None, None
+        detail = (getattr(exc, "stderr", None) or "").strip()
+        head_reason = f"{type(exc).__name__}: {detail or exc}"
+        _say(f"WARNING: git head and dirty state unavailable ({head_reason})")
     try:
         salib_version = importlib.metadata.version("SALib")
     except importlib.metadata.PackageNotFoundError:
@@ -363,7 +370,7 @@ def _run_metadata(root: Path, run_id: str, settings) -> Dict[str, object]:
             "root_seed": int(settings.rng.root_seed), "expected_countries": [c.iso3 for c in settings.countries],
             "python_version": platform.python_version(),
             "numpy_version": np.__version__, "SALib_version": salib_version, "bit_generator": "PCG64",
-            "git_head": head, "git_dirty": dirty, "sha256": hashes}
+            "git_head": head, "git_head_unavailable_reason": head_reason, "git_dirty": dirty, "sha256": hashes}
 
 
 def main(argv=None) -> int:

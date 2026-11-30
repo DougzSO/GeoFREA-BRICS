@@ -1,8 +1,11 @@
 """Command 14: the pure parts of the global sensitivity analysis."""
 
+import subprocess
+from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 
 from gfb.sensitivity import model as M
 from gfb.sensitivity import sobol as S
@@ -126,3 +129,45 @@ def test_run_design_rejects_wrong_output_shape():
         return {"y": np.ones(1)}
     with pytest.raises(S.SobolError, match="expected output shape"):
         S.run_design(["a", "b"], f, ("y",), _st(), 16, 16, seed=8, label="shape", log=lambda _: None)
+
+
+_REPO = Path(__file__).resolve().parents[1]
+_SETTINGS = SimpleNamespace(rng=SimpleNamespace(root_seed=1), countries=[])
+
+
+def _fake_git(command, **_):
+    return SimpleNamespace(stdout="abc123\n" if "rev-parse" in command else "")
+
+
+def test_run_metadata_records_no_reason_when_git_answers(monkeypatch):
+    monkeypatch.setattr(S.subprocess, "run", _fake_git)
+    meta = S._run_metadata(_REPO, "t", _SETTINGS)
+    assert meta["git_head"] == "abc123" and meta["git_dirty"] is False
+    assert meta["git_head_unavailable_reason"] is None
+
+
+def test_run_metadata_raises_on_a_missing_provenance_file(monkeypatch, tmp_path):
+    monkeypatch.setattr(S.subprocess, "run", _fake_git)
+    tracked = list(S._run_metadata(_REPO, "t", _SETTINGS)["sha256"])
+    absent = "src/gfb/sensitivity/report14.py"
+    for name in tracked:
+        if name != absent:
+            (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+            (tmp_path / name).write_text("x\n", encoding="utf-8")
+    with pytest.raises(S.SobolError, match=f"provenance files not found: {absent}$"):
+        S._run_metadata(tmp_path, "t", _SETTINGS)
+
+
+@pytest.mark.parametrize(("error", "expected"), [
+    (subprocess.CalledProcessError(128, ["git"], stderr="fatal: not a git repository\n"), "CalledProcessError: fatal: not a git repository"),
+    (FileNotFoundError("git not found"), "FileNotFoundError: git not found"),
+])
+def test_run_metadata_records_and_warns_when_git_fails(monkeypatch, capsys, error, expected):
+    def fail(*_, **__):
+        raise error
+    monkeypatch.setattr(S.subprocess, "run", fail)
+    meta = S._run_metadata(_REPO, "t", _SETTINGS)
+    assert meta["git_head"] is None and meta["git_dirty"] is None
+    assert meta["git_head_unavailable_reason"] == expected
+    assert f"WARNING: git head and dirty state unavailable ({expected})" in capsys.readouterr().out
+    assert len(meta["sha256"]) == 10

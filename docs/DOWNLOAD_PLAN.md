@@ -159,5 +159,5 @@ python -m gfb.acquisition.ons_csv verify --out-dir NEW_DIR
 
 Execution of 2026-12-01: 12 files, 5,748,504 rows, 16,992 empty values of `val_geracao`, no null; 248 s; peak
 working set 227 MiB; `verify` and a separate column-by-column comparison with the parquet files (by `pyarrow`)
-found no difference. Run folder `G15_N3_20261201_154024`, outside the repository; the CSV files are not yet
-under the data root.
+found no difference. Run folder `G15_N3_20261201_154024`, outside the repository. The CSV files were copied on
+2026-12-01 to `interim/ons_geracao_usina_2023_csv/` under the data root, with equal sha256, and passed `verify` there.

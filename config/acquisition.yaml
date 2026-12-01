@@ -13,6 +13,7 @@ wdpa:
     token_env: PROTECTED_PLANET_API_KEY   # sent only as "Authorization: Bearer"
     query: {with_geometry: "true"}
     per_page: 50
+    checkpoint_pages: 50         # pages per partial block of fetch; an interrupted run loses less than one block
     timeout_s: 60
     min_interval_s: 0.2          # provider limit: 30 requests per 3 s
     retries: 4

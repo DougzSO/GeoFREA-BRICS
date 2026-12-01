@@ -6,6 +6,13 @@ by hand from the site (no network, no token), ``verify`` compares the two for on
 the pipeline, never during it: it replaces the current manifest in one step, after the new data of
 every country were downloaded on one UTC day and validated.
 
+``fetch`` saves blocks of pages and a state file under ``api/_partial/<ISO3>/`` of the release. After
+an interruption, ``fetch --resume`` checks the saved blocks, asks again for the first and the last
+saved page and continues. The partial files are removed only after the final file and its manifest row
+were written and checked. A resume on another UTC day needs ``--allow-day-change``, which is recorded
+in ``date_basis``; another UTC month is always refused. ``--release-month`` with ``--release-source``
+replaces the release month inferred from the download day.
+
 The token is read only from the variable named in ``config/acquisition.yaml``, taken from the process
 environment or else from the ``.env`` file of the repository root. It travels only in the
 ``Authorization: Bearer`` header, and is never printed, written or placed in an error message.
@@ -17,6 +24,7 @@ from __future__ import annotations
 import argparse
 import csv
 import gzip
+import hashlib
 import http.client
 import io
 import json
@@ -31,6 +39,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import zipfile
+import zlib
 from collections import Counter
 from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime
@@ -56,6 +65,8 @@ ENSURE_REPORT = "ensure_report.json"
 PASSED, WITH_EXCEPTIONS, NOT_PASSED = "PASSED", "PASSED_WITH_EXCEPTIONS", "NOT PASSED"
 RELEASE_INFERRED = "[inferred from the download day; the API does not state it]"
 RELEASE_DECLARED = "declared by the owner; confirm on the site page"
+RELEASE_BY_OWNER = "declared by owner (source: {})"      # fetch --release-month
+PARTIAL_DIR, STATE_FILE, STATE_VERSION = "_partial", "state.json", 1
 RETRYABLE = {429, 500, 502, 503, 504}
 
 
@@ -234,30 +245,44 @@ def keep_site(site: dict, api: dict) -> dict:
     return out
 
 
-def fetch_sites(cfg: dict, iso3: str, token: str, open_fn: Callable, sleep: Callable) -> tuple[list, int, dict]:
-    """All sites of a country. Every page must be full and the unique ids must equal the announced total."""
+def read_page(cfg: dict, iso3: str, page: int, total: int | None, token: str, open_fn: Callable,
+              sleep: Callable) -> tuple[list, int, dict]:
+    """The kept sites of one full page, the announced total and the kept headers. ``total`` must not change."""
     api = cfg["api"]
     per = api["per_page"]
+    body, head = get_page(page_url(api, iso3, page), token, api, open_fn, sleep)
+    batch, count = parse_page(body, page)
+    if total is None:
+        total = count
+        if total < 1:
+            raise AcquisitionError(f"{iso3}: the API announces {total} sites")
+    elif count != total:
+        raise AcquisitionError(f"{iso3}: total_count changed from {total} to {count} at page {page}")
+    pages = math.ceil(total / per)
+    expected = per if page < pages else total - per * (pages - 1)
+    if len(batch) != expected:
+        raise AcquisitionError(f"{iso3}: page {page}/{pages} has {len(batch)} sites, expected {expected}")
+    return [keep_site(s, api) for s in batch], total, head
+
+
+def merge_headers(headers: dict[str, list], new: Mapping[str, list]) -> None:
+    """Add the header values not seen yet, in the order of appearance."""
+    for name, values in new.items():
+        kept = headers.setdefault(name, [])
+        kept += [v for v in values if v not in kept]
+
+
+def fetch_sites(cfg: dict, iso3: str, token: str, open_fn: Callable, sleep: Callable) -> tuple[list, int, dict]:
+    """All sites of a country, in memory. Every page must be full and the unique ids must equal the total."""
+    api = cfg["api"]
     sites: list[dict] = []
     headers: dict[str, list] = {}
     total, page, pages, start = None, 1, 1, time.monotonic()
     while page <= pages:
-        body, head = get_page(page_url(api, iso3, page), token, api, open_fn, sleep)
-        batch, count = parse_page(body, page)
-        if total is None:
-            total = count
-            if total < 1:
-                raise AcquisitionError(f"{iso3}: the API announces {total} sites")
-            pages = math.ceil(total / per)
-        elif count != total:
-            raise AcquisitionError(f"{iso3}: total_count changed from {total} to {count} at page {page}")
-        expected = per if page < pages else total - per * (pages - 1)
-        if len(batch) != expected:
-            raise AcquisitionError(f"{iso3}: page {page}/{pages} has {len(batch)} sites, expected {expected}")
-        sites += [keep_site(s, api) for s in batch]
-        for name, value in head.items():
-            if value not in headers.setdefault(name, []):
-                headers[name].append(value)
+        batch, total, head = read_page(cfg, iso3, page, total, token, open_fn, sleep)
+        pages = math.ceil(total / api["per_page"])
+        sites += batch
+        merge_headers(headers, {k: [v] for k, v in head.items()})
         eta = (time.monotonic() - start) / page * (pages - page)
         _say(f"  {iso3} page {page}/{pages}, {len(sites)}/{total} sites, about {eta:.0f}s left")
         page += 1
@@ -271,28 +296,85 @@ def fetch_sites(cfg: dict, iso3: str, token: str, open_fn: Callable, sleep: Call
 
 def fetch(cfg: dict, countries: list[str], root: Path, manifest_dir: Path, env: Mapping[str, str],
           open_fn: Callable = open_no_redirect, sleep: Callable = time.sleep, now: Callable = net.utc_now, *,
-          env_file: Path | None = None) -> None:
+          env_file: Path | None = None, resume: bool = False, allow_day_change: bool = False,
+          release_month: str | None = None, release_source: str | None = None) -> None:
+    """Download each country with partial blocks on disk, then write the final file and its manifest row."""
+    if resume and len(countries) != 1:
+        raise AcquisitionError("--resume takes exactly one country")
+    if (release_month is None) != (release_source is None):
+        raise AcquisitionError("--release-month and --release-source must be given together")
     token = read_token(env, cfg["api"]["token_env"], env_file)
+    declared_basis = None
+    if release_month is not None:
+        release_tag(release_month)     # refuses anything that is not YYYY-MM
+        source = release_source.strip()
+        if not source or not source.isprintable() or token in source:
+            raise AcquisitionError("--release-source must be one line of text, without the credential")
+        declared_basis = RELEASE_BY_OWNER.format(source)
     manifest = manifest_dir / API_MANIFEST
     for iso3 in countries:
         rows = read_manifest(manifest)
         started = now()
-        day, release = started[:10], started[:7]
+        partials = find_partials(cfg, root, iso3)
         if any(r["country"] == iso3 for r in rows):
             row = only_row(rows, iso3, API_MANIFEST)
             verified_file(root, row)
             check_same_date(rows, iso3, row["release_month"], row["accessed_utc"][:10])
+            if release_month not in (None, row["release_month"]):
+                raise AcquisitionError(f"{iso3}: the manifest has release {row['release_month']}, "
+                                       f"--release-month says {release_month}")
             _say(f"{iso3}: already fetched on {row['accessed_utc'][:10]}, hash verified")
+            for folder in partials:
+                _say(f"{iso3}: leftover partial files kept in {folder.relative_to(root).as_posix()}")
             continue
-        check_same_date(rows, iso3, release, day)
-        rel = f"{cfg['raw_subdir']}/wdpa_{release}/api/{iso3}.json.gz"
+        if len(partials) > (1 if resume else 0):
+            found = ", ".join(p.relative_to(root).as_posix() for p in partials)
+            hint = "keep only one and use --resume" if resume else "use --resume, or move it away to start over"
+            raise AcquisitionError(f"{iso3}: partial download found in {found}; {hint}")
+        if resume:
+            if not partials:
+                raise AcquisitionError(f"{iso3}: --resume, but there is no partial download to resume")
+            folder = partials[0]
+            state = read_state(cfg, iso3, folder, release_month, declared_basis)
+            check_clock(iso3, state["started_utc"], started, allow_day_change)
+        else:
+            state = new_state(cfg, iso3, started, release_month or started[:7], declared_basis or RELEASE_INFERRED)
+        release = state["release_month"]
+        check_same_date(rows, iso3, release, state["started_utc"][:10])
+        base = f"{cfg['raw_subdir']}/wdpa_{release}/api"
+        rel = f"{base}/{iso3}.json.gz"
         dest = root / rel
         if dest.exists():
             raise AcquisitionError(f"{rel} exists without a manifest row (unverified cache); remove it first")
-        sites, total, headers = fetch_sites(cfg, iso3, token, open_fn, sleep)
-        if now()[:10] != day:
-            raise AcquisitionError(f"{iso3}: the day (UTC) changed during the download; run it again")
-        add_row(manifest, save_download(cfg, dest, rel, iso3, started, sites, total, headers))
+        if not resume:
+            folder = root / base / PARTIAL_DIR / iso3
+        try:
+            ids = load_blocks(cfg, iso3, folder, state)
+            if resume:
+                check_saved_pages(cfg, iso3, folder, state, token, open_fn, sleep)
+                if started[:10] != state["started_utc"][:10]:
+                    state["resumed_days_utc"] = sorted({*state["resumed_days_utc"], started[:10]})
+                    write_state(folder, state)
+            download_blocks(cfg, iso3, folder, state, ids, token, open_fn, sleep, now, allow_day_change)
+            row, content_sha = assemble(cfg, iso3, folder, state, dest, rel)
+            add_row(manifest, row)
+            check_saved(root, manifest, iso3, row, content_sha)
+        except BaseException:
+            if (folder / STATE_FILE).is_file():
+                _say(f"{iso3}: partial files kept in {folder.relative_to(root).as_posix()}; nothing was deleted")
+            raise
+        remove_partial(folder, state)
+
+
+def api_row(cfg: dict, iso3: str, rel: str, started: str, total: int, obtained: int, without: int, size: int,
+            sha: str, release: str, release_basis: str, date_basis: str = "request time") -> dict:
+    """One row of the API manifest."""
+    return {
+        "country": iso3, "url": page_url(cfg["api"], iso3), "release_month": release,
+        "release_basis": release_basis, "accessed_utc": started, "date_basis": date_basis,
+        "total_announced": total, "total_obtained": obtained, "without_geometry": without, "bytes": size,
+        "sha256": sha, "license": cfg["license"], "path": rel,
+    }
 
 
 def save_download(cfg: dict, dest: Path, rel: str, iso3: str, started: str, sites: list, total: int,
@@ -305,12 +387,8 @@ def save_download(cfg: dict, dest: Path, rel: str, iso3: str, started: str, site
     blob = gzip.compress(json.dumps(doc, ensure_ascii=False, sort_keys=True).encode("utf-8"), mtime=0)
     net.atomic_write_bytes(dest, blob)
     _say(f"{iso3}: {len(sites)}/{total} sites, {without} without geometry, {len(blob) / 1e6:.1f} MB")
-    return {
-        "country": iso3, "url": url, "release_month": started[:7], "release_basis": RELEASE_INFERRED,
-        "accessed_utc": started, "date_basis": "request time", "total_announced": total,
-        "total_obtained": len(sites), "without_geometry": without, "bytes": len(blob),
-        "sha256": net.sha256_file(dest), "license": cfg["license"], "path": rel,
-    }
+    return api_row(cfg, iso3, rel, started, total, len(sites), without, len(blob), net.sha256_file(dest),
+                   started[:7], RELEASE_INFERRED)
 
 
 def load_download(path: Path) -> dict:
@@ -333,6 +411,245 @@ def download_problems(row: dict, doc: dict, api: dict) -> list[str]:
     problems = [f"{label} is {n}, the announced total is {total}" for label, n in counts.items()
                 if str(n) != str(total)]
     return problems if total >= 1 else [*problems, f"the announced total is {total}"]
+
+
+# --------------------------------------------------------------------------------------
+# Partial files of fetch (checkpoint and resume)
+# --------------------------------------------------------------------------------------
+
+
+def find_partials(cfg: dict, root: Path, iso3: str) -> list[Path]:
+    """Directories with a saved state for this country, under any release month."""
+    pattern = f"{cfg['raw_subdir']}/wdpa_*/api/{PARTIAL_DIR}/{iso3}/{STATE_FILE}"
+    return sorted(p.parent for p in root.glob(pattern))
+
+
+def query_identity(cfg: dict, iso3: str) -> dict:
+    """What must not change between the first run and a resume."""
+    api = cfg["api"]
+    return {"version": STATE_VERSION, "country": iso3, "url": page_url(api, iso3), "per_page": api["per_page"],
+            "fields": api["fields"], "optional_fields": api["optional_fields"]}
+
+
+def new_state(cfg: dict, iso3: str, started: str, release: str, release_basis: str) -> dict:
+    return {**query_identity(cfg, iso3), "started_utc": started, "release_month": release,
+            "release_basis": release_basis, "total_announced": None, "last_page": 0, "resumed_days_utc": [],
+            "blocks": []}
+
+
+def write_state(folder: Path, state: dict) -> None:
+    net.atomic_write_bytes(folder / STATE_FILE, json.dumps(state, indent=1, ensure_ascii=False).encode("utf-8"))
+
+
+def read_state(cfg: dict, iso3: str, folder: Path, release_month: str | None, declared_basis: str | None) -> dict:
+    """The saved state, only if the query and the release declaration are those of the first run."""
+    try:
+        state = json.loads((folder / STATE_FILE).read_text(encoding="utf-8"))
+        wanted = query_identity(cfg, iso3)
+        differs = [k for k, v in wanted.items() if state.get(k) != v]
+        missing = sorted(set(new_state(cfg, iso3, "", "", "")) - set(state))
+    except (OSError, ValueError, AttributeError) as exc:
+        raise AcquisitionError(f"{iso3}: the saved state is unreadable ({type(exc).__name__})") from None
+    if differs or missing:
+        raise AcquisitionError(f"{iso3}: the saved state differs from the configuration in {differs + missing}")
+    saved = (state["release_month"], state["release_basis"])
+    given = (release_month or state["started_utc"][:7], declared_basis or RELEASE_INFERRED)
+    if saved != given:
+        raise AcquisitionError(
+            f"{iso3}: the release differs from the saved one (month {saved[0]}, basis '{saved[1]}'); "
+            "repeat the --release-month and --release-source of the first run, or none of them")
+    return state
+
+
+def check_clock(iso3: str, started: str, moment: str, allow_day_change: bool) -> None:
+    """Another UTC month is always refused; another UTC day needs ``--allow-day-change``."""
+    if moment[:7] != started[:7]:
+        raise AcquisitionError(f"{iso3}: the month (UTC) changed during the download (started {started[:10]}, "
+                               f"now {moment[:10]}); this is refused even with --allow-day-change")
+    if moment[:10] != started[:10] and not allow_day_change:
+        raise AcquisitionError(f"{iso3}: the day (UTC) changed during the download (started {started[:10]}, "
+                               f"now {moment[:10]}); only --resume --allow-day-change continues it")
+
+
+def read_block(iso3: str, folder: Path, block: dict) -> list[dict]:
+    """The sites of one saved block, after checking its hash."""
+    path = folder / block["file"]
+    if not path.is_file() or net.sha256_file(path) != block["sha256"]:
+        raise AcquisitionError(f"{iso3}: partial block {block['file']} is missing or differs from its saved hash")
+    return load_download(path)["sites"]
+
+
+def load_blocks(cfg: dict, iso3: str, folder: Path, state: dict) -> set[int]:
+    """Check every saved block (contiguous pages, hash, size, unique ids) and return the ids."""
+    per, total, last = cfg["api"]["per_page"], state["total_announced"], 0
+    ids: set[int] = set()
+    count = 0
+    for block in state["blocks"]:
+        if block["first_page"] != last + 1 or block["last_page"] < block["first_page"]:
+            raise AcquisitionError(f"{iso3}: the saved blocks are not contiguous at {block['file']}")
+        last = block["last_page"]
+        sites = read_block(iso3, folder, block)
+        if len(sites) != min(last * per, total) - (block["first_page"] - 1) * per:
+            raise AcquisitionError(f"{iso3}: partial block {block['file']} has {len(sites)} sites")
+        count += len(sites)
+        ids.update(s["site_id"] for s in sites)
+    if last != state["last_page"] or len(ids) != count:
+        raise AcquisitionError(f"{iso3}: the saved blocks do not match the state (last page or repeated site ids)")
+    return ids
+
+
+def check_saved_pages(cfg: dict, iso3: str, folder: Path, state: dict, token: str, open_fn: Callable,
+                      sleep: Callable) -> None:
+    """Ask again for the first and the last saved page: same total, same site ids in the same order."""
+    per = cfg["api"]["per_page"]
+    for page in sorted({1, state["last_page"]}):
+        block = next(b for b in state["blocks"] if b["first_page"] <= page <= b["last_page"])
+        start = (page - block["first_page"]) * per
+        saved = [s["site_id"] for s in read_block(iso3, folder, block)[start:start + per]]
+        batch, _, _ = read_page(cfg, iso3, page, state["total_announced"], token, open_fn, sleep)
+        if [s["site_id"] for s in batch] != saved:
+            raise AcquisitionError(f"{iso3}: page {page} differs from the saved one (site ids or their order "
+                                   "changed); the download cannot be resumed")
+        _say(f"  {iso3} page {page} matches the saved one")
+        sleep(cfg["api"]["min_interval_s"])
+
+
+def save_block(folder: Path, state: dict, first: int, last: int, sites: list, headers: dict, days: set) -> None:
+    """Write the block and only then the state that lists it."""
+    name = f"block_{first:05d}-{last:05d}.json.gz"
+    text = json.dumps({"sites": sites}, ensure_ascii=False, sort_keys=True)
+    net.atomic_write_bytes(folder / name, gzip.compress(text.encode("utf-8"), mtime=0))
+    state["blocks"].append({
+        "file": name, "first_page": first, "last_page": last, "sites": len(sites),
+        "without_geometry": sum(s["geometry"] is None for s in sites), "bytes": (folder / name).stat().st_size,
+        "sha256": net.sha256_file(folder / name), "days_utc": sorted(days), "headers": headers,
+    })
+    state["last_page"] = last
+    write_state(folder, state)
+
+
+def download_blocks(cfg: dict, iso3: str, folder: Path, state: dict, ids: set[int], token: str, open_fn: Callable,
+                    sleep: Callable, now: Callable, allow_day_change: bool) -> None:
+    """Request the pages not saved yet; a repeated site id stops the run at the page that shows it."""
+    api = cfg["api"]
+    per, size = api["per_page"], api["checkpoint_pages"]
+    total = state["total_announced"]
+    first = page = state["last_page"] + 1
+    done, start = 0, time.monotonic()
+    sites: list[dict] = []
+    headers: dict[str, list] = {}
+    days: set[str] = set()
+    while total is None or page <= math.ceil(total / per):
+        batch, total, head = read_page(cfg, iso3, page, total, token, open_fn, sleep)
+        moment = now()
+        check_clock(iso3, state["started_utc"], moment, allow_day_change)
+        pages = math.ceil(total / per)
+        found = Counter(s["site_id"] for s in batch)
+        repeated = sorted(i for i, n in found.items() if n > 1 or i in ids)
+        if repeated:
+            raise AcquisitionError(f"{iso3}: page {page}/{pages} repeats site id(s) {repeated[:10]}; "
+                                   "the pagination is not stable")
+        ids.update(found)
+        state["total_announced"] = total
+        sites += batch
+        merge_headers(headers, {k: [v] for k, v in head.items()})
+        days.add(moment[:10])
+        if page - first + 1 == size or page == pages:
+            save_block(folder, state, first, page, sites, headers, days)
+            first, sites, headers, days = page + 1, [], {}, set()
+        done += 1
+        eta = (time.monotonic() - start) / done * (pages - page)
+        _say(f"  {iso3} page {page}/{pages}, {len(ids)}/{total} sites, saved up to page {state['last_page']}, "
+             f"about {eta:.0f}s left")
+        page += 1
+        if page <= pages:
+            sleep(api["min_interval_s"])
+    if len(ids) != total:
+        raise AcquisitionError(f"{iso3}: {len(ids)} unique site ids against {total} announced")
+
+
+def date_basis(state: dict) -> str:
+    """``request time``, or the days of the requests when ``--allow-day-change`` let them differ."""
+    pages = sorted({day for block in state["blocks"] for day in block["days_utc"]})
+    resumed = state["resumed_days_utc"]
+    if pages == [state["started_utc"][:10]] and not resumed:
+        return "request time"
+    text = f"request time of the first page; --allow-day-change: pages requested on {', '.join(pages)}"
+    return text + (f"; resumed on {', '.join(resumed)}" if resumed else "")
+
+
+def assemble(cfg: dict, iso3: str, folder: Path, state: dict, dest: Path, rel: str) -> tuple[dict, str]:
+    """Stream the blocks into the final file, one block in memory at a time.
+
+    The bytes are those of ``save_download`` for the same sites. Returns the manifest row and the
+    SHA-256 of the uncompressed content.
+    """
+    started, total = state["started_utc"], state["total_announced"]
+    headers: dict[str, list] = {}
+    for block in state["blocks"]:
+        merge_headers(headers, block["headers"])
+    without = sum(b["without_geometry"] for b in state["blocks"])
+
+    def dumps(value) -> str:
+        return json.dumps(value, ensure_ascii=False, sort_keys=True)
+
+    # the keys in the order of sort_keys: accessed_utc, country, headers | sites | total_count, url, without_geometry
+    opening = dumps({"accessed_utc": started, "country": iso3, "headers": headers})[:-1] + ', "sites": ['
+    closing = "], " + dumps({"total_count": total, "url": state["url"], "without_geometry": without})[1:]
+    ids: set[int] = set()
+    obtained = 0
+    content, packed = hashlib.sha256(), zlib.compressobj(9, zlib.DEFLATED, 31)   # gzip, mtime 0
+    with net.atomic_output(dest) as stream:
+        def put(text: str) -> None:
+            data = text.encode("utf-8")
+            content.update(data)
+            stream.write(packed.compress(data))
+
+        put(opening)
+        for n, block in enumerate(state["blocks"], 1):
+            for site in read_block(iso3, folder, block):
+                put((", " if obtained else "") + dumps(site))
+                ids.add(site["site_id"])
+                obtained += 1
+            _say(f"  {iso3} assembling block {n}/{len(state['blocks'])}")
+        if not obtained == len(ids) == total:
+            raise AcquisitionError(f"{iso3}: {len(ids)} unique site ids in {obtained} sites against {total} announced")
+        put(closing)
+        stream.write(packed.flush())
+    size = dest.stat().st_size
+    _say(f"{iso3}: {obtained}/{total} sites, {without} without geometry, {size / 1e6:.1f} MB")
+    row = api_row(cfg, iso3, rel, started, total, obtained, without, size, net.sha256_file(dest),
+                  state["release_month"], state["release_basis"], date_basis(state))
+    return row, content.hexdigest()
+
+
+def check_saved(root: Path, manifest: Path, iso3: str, row: dict, content_sha: str) -> None:
+    """Read back the manifest row and the final file before any partial file is removed."""
+    saved = only_row(read_manifest(manifest), iso3, API_MANIFEST)
+    differs = [k for k, v in row.items() if saved.get(k) != str(v)]
+    if differs:
+        raise AcquisitionError(f"{iso3}: the manifest row read back differs in {differs}")
+    digest = hashlib.sha256()
+    with gzip.open(verified_file(root, saved), "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    if digest.hexdigest() != content_sha:
+        raise AcquisitionError(f"{iso3}: the content of {row['path']} differs from what was assembled")
+
+
+def remove_partial(folder: Path, state: dict) -> None:
+    """Remove the state, its blocks and leftover temporary files of one checked download."""
+    try:
+        (folder / STATE_FILE).unlink()
+        for block in state["blocks"]:
+            (folder / block["file"]).unlink()
+        for leftover in folder.glob(".*.tmp"):
+            leftover.unlink()
+        for empty in (folder, folder.parent):
+            if not any(empty.iterdir()):
+                empty.rmdir()
+    except OSError as exc:
+        _say(f"  the download is saved, but partial files could not be removed ({type(exc).__name__})")
 
 
 # --------------------------------------------------------------------------------------
@@ -1259,6 +1576,11 @@ def main(argv=None, env: Mapping[str, str] | None = None) -> int:
     sub = ap.add_subparsers(dest="command", required=True)
     p = sub.add_parser("fetch", parents=[common])
     p.add_argument("--countries", required=True, help="comma-separated ISO3 codes")
+    p.add_argument("--resume", action="store_true", help="continue the partial download of one country")
+    p.add_argument("--allow-day-change", action="store_true",
+                   help="accept requests on another UTC day of the same month; recorded in date_basis")
+    p.add_argument("--release-month", help="YYYY-MM declared by the owner; default: month of the download day")
+    p.add_argument("--release-source", help="where the declared month comes from; goes with --release-month")
     p = sub.add_parser("register", parents=[common])
     p.add_argument("--zip", required=True)
     p.add_argument("--country", required=True)
@@ -1287,7 +1609,9 @@ def main(argv=None, env: Mapping[str, str] | None = None) -> int:
         if any(p.resolve().is_relative_to(REPO) for p in (root, manifest_dir, report_dir) if p):
             raise AcquisitionError("data, manifests and reports must be outside the repository")
         if a.command == "fetch":
-            fetch(cfg, wanted, root, manifest_dir, os.environ if env is None else env, env_file=ENV_FILE)
+            fetch(cfg, wanted, root, manifest_dir, os.environ if env is None else env, env_file=ENV_FILE,
+                  resume=a.resume, allow_day_change=a.allow_day_change, release_month=a.release_month,
+                  release_source=a.release_source)
         elif a.command == "register":
             register(cfg, Path(a.zip), a.country, a.release, root, manifest_dir, a.downloaded_on)
         elif a.command == "ensure":

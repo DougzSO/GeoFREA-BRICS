@@ -126,7 +126,7 @@ def test_fetch_refuses_a_bad_answer_and_writes_nothing(cfg, tmp_path, edit, mess
 
 
 def test_fetch_refuses_a_total_that_differs_from_the_sites_obtained(cfg, tmp_path):
-    with pytest.raises(aq.AcquisitionError, match="3 unique site ids against 4"):
+    with pytest.raises(aq.AcquisitionError, match="page 2/2 repeats site id\\(s\\) \\[3\\]"):
         fetch(cfg, tmp_path, open_fn=server([site(1), site(2), site(3), site(3)]))
     with pytest.raises(aq.AcquisitionError, match="announces 0"):
         fetch(cfg, tmp_path, open_fn=server([]))
@@ -1011,3 +1011,315 @@ def test_ensure_never_writes_or_shows_the_token(cfg, tmp_path, capsys, monkeypat
     out = capsys.readouterr()
     assert TOKEN not in shown + runs.out + runs.err + out.out + out.err
     assert TOKEN.encode() not in written(data)
+
+
+# ---- fetch: checkpoint and resume (G15-D3) ----------------------------------------------
+
+
+START = "2026-11-29T12:00:00Z"
+NEXT_DAY = "2026-11-30T08:00:00Z"
+NINE = [site(1, name="Área de proteção")] + [site(i) for i in range(2, 9)] + [site(9, geometry=None)]
+FINAL = "raw_new/wdpa_2026-11/api/ZAF.json.gz"
+
+
+@pytest.fixture
+def blocks(cfg):
+    """Two pages per block: nine sites are 5 pages in the blocks 1-2, 3-4 and 5."""
+    cfg["api"]["checkpoint_pages"] = 2
+    return cfg
+
+
+def run(cfg, root, open_fn=None, now=START, **flags):
+    aq.fetch(cfg, ["ZAF"], root, root / "manifests", {VAR: TOKEN}, open_fn=open_fn or server(NINE),
+             sleep=lambda s: None, now=now if callable(now) else lambda: now, **flags)
+
+
+def pages_of(seen):
+    return [int(r.full_url.rsplit("page=", 1)[1]) for r in seen]
+
+
+def stop_at(page, sites=NINE, error=KeyboardInterrupt):
+    """A fake opener that dies when ``page`` is requested."""
+    ok = server(sites)
+
+    def open_fn(request, timeout):
+        if pages_of([request]) == [page]:
+            raise error
+        return ok(request, timeout)
+    return open_fn
+
+
+def interrupted(cfg, root, page=5, **flags):
+    with pytest.raises(KeyboardInterrupt):
+        run(cfg, root, stop_at(page), **flags)
+
+
+def partial(root, release="2026-11"):
+    return root / f"raw_new/wdpa_{release}/api/_partial/ZAF"
+
+
+def tree(root):
+    return {p.relative_to(root).as_posix(): p.read_bytes() for p in root.rglob("*") if p.is_file()}
+
+
+def saved_state(root):
+    return json.loads((partial(root) / aq.STATE_FILE).read_text(encoding="utf-8"))
+
+
+def test_the_streamed_file_has_the_bytes_of_save_download(blocks, tmp_path):
+    run(blocks, tmp_path / "new")
+    sites, total, headers = aq.fetch_sites(blocks, "ZAF", TOKEN, server(NINE), lambda s: None)
+    old = aq.save_download(blocks, tmp_path / "old.json.gz", FINAL, "ZAF", START, sites, total, headers)
+    assert (tmp_path / "new" / FINAL).read_bytes() == (tmp_path / "old.json.gz").read_bytes()
+    [row] = rows(tmp_path / "new")
+    assert row == {**{k: "" for k in aq.MANIFEST_FIELDS}, **{k: str(v) for k, v in old.items()}}
+    assert (row["date_basis"], row["release_basis"]) == ("request time", aq.RELEASE_INFERRED)
+    assert not partial(tmp_path / "new").parent.exists()
+
+
+def test_a_checkpoint_has_state_blocks_and_hashes_and_no_token(blocks, tmp_path, capsys):
+    interrupted(blocks, tmp_path)
+    state = saved_state(tmp_path)
+    assert (state["country"], state["started_utc"], state["per_page"]) == ("ZAF", START, 2)
+    assert (state["total_announced"], state["last_page"], state["release_month"]) == (9, 4, "2026-11")
+    assert [b["file"] for b in state["blocks"]] == ["block_00001-00002.json.gz", "block_00003-00004.json.gz"]
+    for block in state["blocks"]:
+        assert block["sha256"] == aq.net.sha256_file(partial(tmp_path) / block["file"])
+    assert sorted(p.name for p in partial(tmp_path).iterdir()) == [
+        "block_00001-00002.json.gz", "block_00003-00004.json.gz", "state.json"]
+    assert TOKEN.encode() not in written(tmp_path) and not rows(tmp_path)
+    assert "partial files kept in raw_new/wdpa_2026-11/api/_partial/ZAF" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("stop, asked", [(5, [1, 4, 5]), (4, [1, 2, 3, 4, 5])])
+def test_resume_after_an_interruption_gives_the_same_file_and_row(blocks, tmp_path, stop, asked):
+    run(blocks, tmp_path / "whole")
+    root = tmp_path / "cut"
+    interrupted(blocks, root, page=stop)
+    seen = []
+    run(blocks, root, server(NINE, seen=seen), now="2026-11-29T18:00:00Z", resume=True)
+    assert pages_of(seen) == asked                       # first and last saved page again, then the rest
+    assert (root / FINAL).read_bytes() == (tmp_path / "whole" / FINAL).read_bytes()
+    assert rows(root) == rows(tmp_path / "whole")        # accessed_utc is still the start of the first run
+    assert not partial(root).parent.exists()
+
+
+def test_a_failed_request_keeps_the_partial_files(blocks, tmp_path):
+    with pytest.raises(aq.AcquisitionError, match="OSError"):
+        run(blocks, tmp_path, stop_at(5, error=OSError("network down")))
+    assert saved_state(tmp_path)["last_page"] == 4
+
+
+def test_partial_files_need_resume_and_resume_needs_partial_files(blocks, tmp_path):
+    seen = []
+    with pytest.raises(aq.AcquisitionError, match="no partial download"):
+        run(blocks, tmp_path, server(NINE, seen=seen), resume=True)
+    interrupted(blocks, tmp_path)
+    before = tree(tmp_path)
+    for flags in ({}, {"release_month": "2026-10", "release_source": "page"}):
+        with pytest.raises(aq.AcquisitionError, match="use --resume"):
+            run(blocks, tmp_path, server(NINE, seen=seen), **flags)
+    with pytest.raises(aq.AcquisitionError, match="exactly one country"):
+        aq.fetch(blocks, ["ZAF", "BRA"], tmp_path, tmp_path / "manifests", {VAR: TOKEN}, resume=True,
+                 open_fn=server(NINE, seen=seen))
+    assert not seen and tree(tmp_path) == before
+
+
+def test_resume_on_another_utc_day_is_refused_without_the_flag(blocks, tmp_path):
+    interrupted(blocks, tmp_path)
+    before, seen = tree(tmp_path), []
+    with pytest.raises(aq.AcquisitionError, match="--allow-day-change"):
+        run(blocks, tmp_path, server(NINE, seen=seen), now=NEXT_DAY, resume=True)
+    assert not seen and tree(tmp_path) == before
+
+
+def test_allow_day_change_is_recorded_in_date_basis(blocks, tmp_path):
+    interrupted(blocks, tmp_path)
+    run(blocks, tmp_path, now=NEXT_DAY, resume=True, allow_day_change=True)
+    [row] = rows(tmp_path)
+    assert (row["accessed_utc"], row["release_month"]) == (START, "2026-11")
+    assert row["date_basis"] == ("request time of the first page; --allow-day-change: pages requested on "
+                                 "2026-11-29, 2026-11-30; resumed on 2026-11-30")
+
+
+def test_the_resumed_day_is_remembered_across_a_second_interruption(blocks, tmp_path):
+    interrupted(blocks, tmp_path, page=3)
+    with pytest.raises(KeyboardInterrupt):
+        run(blocks, tmp_path, stop_at(5), now=NEXT_DAY, resume=True, allow_day_change=True)
+    assert saved_state(tmp_path)["resumed_days_utc"] == ["2026-11-30"]
+    run(blocks, tmp_path, now=NEXT_DAY, resume=True, allow_day_change=True)
+    assert rows(tmp_path)[0]["date_basis"].endswith("2026-11-29, 2026-11-30; resumed on 2026-11-30")
+
+
+def clock_changing_at(page, later):
+    """An opener and a clock: from ``page`` on, the time is ``later``."""
+    clock, seen, ok = [START], [], server(NINE)
+
+    def open_fn(request, timeout):
+        seen.append(request)
+        if pages_of([request])[0] >= page:
+            clock[0] = later
+        return ok(request, timeout)
+    return open_fn, lambda: clock[0], seen
+
+
+def test_a_day_change_during_the_run_stops_at_once_and_keeps_the_blocks(blocks, tmp_path):
+    open_fn, now, seen = clock_changing_at(4, NEXT_DAY)
+    with pytest.raises(aq.AcquisitionError, match="changed during the download"):
+        run(blocks, tmp_path, open_fn, now=now)
+    assert pages_of(seen) == [1, 2, 3, 4] and saved_state(tmp_path)["last_page"] == 2 and not rows(tmp_path)
+
+
+def test_a_day_change_during_the_run_with_the_flag_is_recorded(blocks, tmp_path):
+    open_fn, now, _ = clock_changing_at(4, NEXT_DAY)
+    run(blocks, tmp_path, open_fn, now=now, allow_day_change=True)
+    assert rows(tmp_path)[0]["date_basis"].endswith("pages requested on 2026-11-29, 2026-11-30")
+
+
+def test_another_month_is_refused_even_with_the_flag(blocks, tmp_path):
+    open_fn, now, _ = clock_changing_at(4, "2026-12-01T00:00:01Z")
+    with pytest.raises(aq.AcquisitionError, match="month \\(UTC\\) changed"):
+        run(blocks, tmp_path, open_fn, now=now, allow_day_change=True)
+    before, seen = tree(tmp_path), []
+    with pytest.raises(aq.AcquisitionError, match="refused even with --allow-day-change"):
+        run(blocks, tmp_path, server(NINE, seen=seen), now="2026-12-01T00:00:01Z", resume=True,
+            allow_day_change=True)
+    assert not seen and tree(tmp_path) == before and not rows(tmp_path)
+
+
+def swapped(i, j):
+    out = list(NINE)
+    out[i], out[j] = out[j], out[i]
+    return out
+
+
+@pytest.mark.parametrize("sites, message", [
+    ([*NINE, site(10)], "total_count changed from 9 to 10"),
+    (swapped(0, 1), "page 1 differs"),                       # order on the first page
+    (swapped(6, 7), "page 4 differs"),                       # order on the last saved page
+    ([site(20), *NINE[:-1]], "page 1 differs"),              # same total, shifted
+])
+def test_resume_refuses_a_changed_pagination(blocks, tmp_path, sites, message):
+    interrupted(blocks, tmp_path)
+    before = tree(tmp_path)
+    with pytest.raises(aq.AcquisitionError, match=message):
+        run(blocks, tmp_path, server(sites), resume=True)
+    assert tree(tmp_path) == before
+
+
+def test_an_id_repeated_across_blocks_stops_at_that_page(blocks, tmp_path):
+    sites, seen = [*NINE[:6], NINE[2], *NINE[7:]], []
+    with pytest.raises(aq.AcquisitionError, match="page 4/5 repeats site id\\(s\\) \\[3\\]"):
+        run(blocks, tmp_path, server(sites, seen=seen))
+    assert pages_of(seen) == [1, 2, 3, 4] and saved_state(tmp_path)["last_page"] == 2 and not rows(tmp_path)
+
+
+@pytest.mark.parametrize("damage, message", [
+    ("block", "differs from its saved hash"),
+    ("missing", "differs from its saved hash"),
+    ("per_page", "differs from the configuration in \\['url', 'per_page'\\]"),
+    ("state", "unreadable"),
+])
+def test_resume_refuses_damaged_partial_files_before_any_request(blocks, tmp_path, damage, message):
+    interrupted(blocks, tmp_path)
+    block = partial(tmp_path) / "block_00003-00004.json.gz"
+    if damage == "block":
+        block.write_bytes(block.read_bytes()[:-3])
+    elif damage == "missing":
+        block.unlink()
+    elif damage == "per_page":
+        blocks["api"]["per_page"] = 3
+    else:
+        (partial(tmp_path) / aq.STATE_FILE).write_bytes(b"{")
+    before, seen = tree(tmp_path), []
+    with pytest.raises(aq.AcquisitionError, match=message):
+        run(blocks, tmp_path, server(NINE, seen=seen), resume=True)
+    assert not seen and tree(tmp_path) == before
+
+
+def test_a_failed_manifest_keeps_the_partial_files_and_resume_does_not_download_again(blocks, tmp_path, monkeypatch):
+    def refuse(*args):
+        raise PermissionError("locked")
+
+    with monkeypatch.context() as m:
+        m.setattr(aq, "write_manifest", refuse)
+        with pytest.raises(PermissionError):
+            run(blocks, tmp_path)
+    assert saved_state(tmp_path)["last_page"] == 5 and (tmp_path / FINAL).is_file() and not rows(tmp_path)
+    with pytest.raises(aq.AcquisitionError, match="unverified cache"):
+        run(blocks, tmp_path, resume=True)
+    (tmp_path / FINAL).unlink()
+    seen = []
+    run(blocks, tmp_path, server(NINE, seen=seen), resume=True)
+    assert pages_of(seen) == [1, 5] and len(rows(tmp_path)) == 1 and not partial(tmp_path).exists()
+
+
+def test_partial_files_stay_when_the_saved_result_does_not_check(blocks, tmp_path, monkeypatch):
+    real = aq.assemble
+
+    def wrong_content(*args):
+        row, _ = real(*args)
+        return row, "0" * 64
+
+    monkeypatch.setattr(aq, "assemble", wrong_content)
+    with pytest.raises(aq.AcquisitionError, match="differs from what was assembled"):
+        run(blocks, tmp_path)
+    assert saved_state(tmp_path)["last_page"] == 5
+    seen = []
+    run(blocks, tmp_path, server(NINE, seen=seen))            # already fetched: reported, not removed
+    assert not seen and partial(tmp_path).is_dir()
+
+
+def test_declared_release_month_goes_to_the_paths_and_the_manifest(blocks, tmp_path):
+    declared = {"release_month": "2026-11", "release_source": "site page, read by the owner"}
+    now = "2026-12-01T09:00:00Z"
+    interrupted(blocks, tmp_path, now=now, **declared)
+    assert partial(tmp_path).is_dir() and not partial(tmp_path, "2026-12").exists()
+    before, seen = tree(tmp_path), []
+    for flags in ({}, {**declared, "release_month": "2026-12"}, {**declared, "release_source": "another"}):
+        with pytest.raises(aq.AcquisitionError, match="release differs from the saved one"):
+            run(blocks, tmp_path, server(NINE, seen=seen), now=now, resume=True, **flags)
+    assert not seen and tree(tmp_path) == before
+    run(blocks, tmp_path, now=now, resume=True, **declared)
+    [row] = rows(tmp_path)
+    assert (row["release_month"], row["path"], row["accessed_utc"]) == ("2026-11", FINAL, now)
+    assert row["release_basis"] == "declared by owner (source: site page, read by the owner)"
+    assert row["date_basis"] == "request time"
+    with pytest.raises(aq.AcquisitionError, match="--release-month says 2026-12"):
+        run(blocks, tmp_path, now=now, **{**declared, "release_month": "2026-12"})
+
+
+def test_a_resume_cannot_declare_a_release_that_the_first_run_inferred(blocks, tmp_path):
+    interrupted(blocks, tmp_path)
+    with pytest.raises(aq.AcquisitionError, match="release differs from the saved one"):
+        run(blocks, tmp_path, resume=True, release_month="2026-11", release_source="page")
+
+
+@pytest.mark.parametrize("flags, message", [
+    ({"release_month": "2026-11"}, "must be given together"),
+    ({"release_source": "page"}, "must be given together"),
+    ({"release_month": "Nov2026", "release_source": "page"}, "must be YYYY-MM"),
+    ({"release_month": "2026-11", "release_source": "  "}, "one line of text"),
+    ({"release_month": "2026-11", "release_source": "a\nb"}, "one line of text"),
+    ({"release_month": "2026-11", "release_source": f"page {TOKEN}"}, "without the credential"),
+])
+def test_bad_release_arguments_send_nothing_and_write_nothing(blocks, tmp_path, flags, message):
+    seen = []
+    with pytest.raises(aq.AcquisitionError, match=message) as err:
+        run(blocks, tmp_path, server(NINE, seen=seen), **flags)
+    assert TOKEN not in str(err.value) and not seen and not list(tmp_path.rglob("*"))
+
+
+def test_command_line_passes_the_checkpoint_flags(blocks, tmp_path, monkeypatch):
+    monkeypatch.setattr(aq, "load_config", lambda: blocks)
+    clock, opener = [START], [stop_at(5)]
+    monkeypatch.setattr(aq.fetch, "__defaults__",
+                        (lambda r, t: opener[0](r, t), lambda s: None, lambda: clock[0]))
+    args = ["fetch", "--countries", "ZAF", "--data-root", str(tmp_path),
+            "--release-month", "2026-11", "--release-source", "site page"]
+    with pytest.raises(KeyboardInterrupt):
+        aq.main(args, env={VAR: TOKEN})
+    clock[0], opener[0] = NEXT_DAY, server(NINE)
+    assert aq.main([*args, "--resume"], env={VAR: TOKEN}) == 2
+    assert aq.main([*args, "--resume", "--allow-day-change"], env={VAR: TOKEN}) == 0
+    assert rows(tmp_path)[0]["release_basis"] == "declared by owner (source: site page)"

@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import csv
 import hashlib
+import io
 import ipaddress
 import os
 import re
@@ -31,6 +32,10 @@ MANIFEST_FIELDS = [
 
 
 class DownloadError(Exception):
+    pass
+
+
+class ManifestError(DownloadError):
     pass
 
 
@@ -494,14 +499,40 @@ def download(dest: Path, expected: Head, retries: int = 5, chunk: int = 1 << 20)
     return sha256_file(dest)
 
 
-def append_manifest(path: Path, row: dict) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    new = not path.is_file()
-    with open(path, "a", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=MANIFEST_FIELDS, lineterminator="\n")
-        if new:
-            w.writeheader()
-        w.writerow({k: row.get(k, "") for k in MANIFEST_FIELDS})
+def manifest_has(path: Path, dest: str, sha256: str) -> bool:
+    """True if ``dest`` is recorded with this hash; a row of ``dest`` with another hash raises."""
+    if not path.is_file() or path.stat().st_size == 0:
+        return False
+    with open(path, newline="", encoding="utf-8") as f:
+        reader = csv.DictReader(f)
+        if reader.fieldnames != MANIFEST_FIELDS:
+            raise ManifestError(f"{path.name}: unexpected header")
+        hashes = {r["sha256"] for r in reader if r["dest"] == dest}
+    if hashes - {sha256}:
+        raise ManifestError(f"{path.name}: {dest} is recorded with another sha256")
+    return bool(hashes)
+
+
+def append_manifest(path: Path, row: dict) -> bool:
+    """Add the row of a new ``dest`` and return True; the same hash again adds nothing.
+
+    The manifest is replaced in one atomic step and the existing bytes are kept as they are.
+    """
+    dest, sha = row.get("dest"), row.get("sha256")
+    if not dest or not sha:
+        raise ManifestError("a manifest row needs dest and sha256")
+    if manifest_has(path, dest, sha):
+        return False
+    old = path.read_bytes() if path.is_file() else b""
+    out = io.StringIO(newline="")
+    w = csv.DictWriter(out, fieldnames=MANIFEST_FIELDS, lineterminator="\n")
+    if not old:
+        w.writeheader()
+    w.writerow({k: row.get(k, "") for k in MANIFEST_FIELDS})
+    if old and not old.endswith(b"\n"):
+        old += b"\n"
+    atomic_write_bytes(path, old + out.getvalue().encode("utf-8"))
+    return True
 
 
 def utc_now() -> str:

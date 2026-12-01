@@ -8,37 +8,44 @@ sources:
     abnt: "INTERNATIONAL ENERGY AGENCY. World energy investment 2025. Paris: IEA, 2025. Available at: https://bdd.pseau.org/outils/ouvrages/iea_world_energy_investment_2025_2025.pdf (public mirror; iea.org returns 403 to automated clients). Accessed: 24 nov. 2026."
     url: "https://bdd.pseau.org/outils/ouvrages/iea_world_energy_investment_2025_2025.pdf"
     file: iea_world_energy_investment_2025.pdf
+    mode: api
     license: "IEA CC BY 4.0 (as printed in the report)"
   MCC18:
     abnt: "MCCOLLUM, D. L. et al. Energy investment needs for fulfilling the Paris Agreement and achieving the Sustainable Development Goals. Nature Energy, v. 3, p. 589-599, 2018. DOI: 10.1038/s41560-018-0179-z. Accepted manuscript available at: https://publications.pik-potsdam.de/pubman/item/item_22493_1/component/file_22494/8117oa.pdf. Accessed: 24 nov. 2026."
     url: "https://publications.pik-potsdam.de/pubman/item/item_22493_1/component/file_22494/8117oa.pdf"
     file: mccollum_2018_nature_energy.pdf
+    mode: api
     license: "open access accepted manuscript (PIK repository)"
   PIBNEP23:
     abnt: "INDIA. Ministry of Power. Central Electricity Authority notifies the National Electricity Plan for the period of 2022-32 (press release PRID 1928750). New Delhi: PIB, 31 maio 2023. Available at: https://pib.gov.in/PressReleasePage.aspx?PRID=1928750. Accessed: 24 nov. 2026."
     url: "https://pib.gov.in/PressReleasePage.aspx?PRID=1928750"
     file: pib_nep_2022_32.html
+    mode: api
     license: "Government of India, PIB press release"
   SOUPS24:
     abnt: "RUSSIA. Sistemnyi operator edinoi energeticheskoi sistemy. Proekt Generalnoi skhemy razmeshcheniia obektov elektroenergetiki do 2042 goda (public discussion, 2024); the scheme was approved by the Government order of 30 Dec. 2024 N 4153-r. Moscow: SO UPS, 2024. Available at: https://www.so-ups.ru/fileadmin/files/company/future_plan/genshema/public_discussion/2024/genschem_2042_public_disc.pdf. Accessed: 24 nov. 2026."
     url: "https://www.so-ups.ru/fileadmin/files/company/future_plan/genshema/public_discussion/2024/genschem_2042_public_disc.pdf"
     file: genschem_2042_public_disc.pdf
+    mode: api
     license: "public document of the System Operator"
   EPE25:
     abnt: "BRASIL. Empresa de Pesquisa Energetica. Discussao do Plano Decenal de Expansao de Energia - PDE 2034 (presentation to the Comissao de Minas e Energia da Camara dos Deputados). Brasilia: EPE, 30 set. 2025. Available at: https://www2.camara.leg.br/atividade-legislativa/comissoes/comissoes-permanentes/cme/apresentacoes-em-eventos/apresentacao-de-convidados-2025/30-09-2025-10h-discussao-do-plano-decenal-de-expansao-de-energia-pde-2034/1.%20EPE.pdf. Accessed: 24 nov. 2026."
     url: "https://www2.camara.leg.br/atividade-legislativa/comissoes/comissoes-permanentes/cme/apresentacoes-em-eventos/apresentacao-de-convidados-2025/30-09-2025-10h-discussao-do-plano-decenal-de-expansao-de-energia-pde-2034/1.%20EPE.pdf"
     file: epe_pde2034_presentation.pdf
+    mode: api
     license: "public document of the Brazilian Chamber of Deputies"
 
   EPEPDE36:
     abnt: "BRASIL. Empresa de Pesquisa Energetica. Plano Decenal de Expansao de Energia 2036. Rio de Janeiro: EPE, 2026. Supplied by the author (literature/author/EPE_PDE2036.pdf). Read: 25 nov. 2026."
     url: "author-supplied file"
     file: EPE_PDE2036.pdf
+    mode: manual
     license: "public document of EPE"
   ZAFJETIP:
     abnt: "SOUTH AFRICA. Presidential Climate Commission. Just Energy Transition Investment Plan (JET IP) 2023-2027. Pretoria, 2022. Supplied by the author (literature/author/ZAF_JET_IP.pdf). Read: 25 nov. 2026."
     url: "author-supplied file"
     file: ZAF_JET_IP.pdf
+    mode: manual
     license: "public document of the South African Government"
 
 # (i) current annual investment in clean energy and power grids (IEAWEI25), USD billion per year, USD of 2024 at market exchange rates

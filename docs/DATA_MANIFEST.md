@@ -24,6 +24,17 @@ file output, with these columns:
 | `license` | Source license or terms as recorded by the project |
 | `note` | Additional context, substitutions, or acquisition limitations |
 
+Rows written through `gfb.acquisition.http.append_manifest` are keyed by `dest`: recording the same
+`sha256` again adds no row, a different `sha256` is an error, and the file is replaced atomically with
+the existing bytes unchanged. Earlier rows are not deduplicated or checked against each other. The
+Global Solar Atlas downloader (`gfb.acquisition.gsa`) keeps its own append function, which does not
+apply these rules.
+
+`python -m gfb.acquisition.generic anchors` completes the budget-anchor documents: sources of mode
+`api` are fetched; sources of mode `manual` are never fetched, and the file placed by hand under
+`raw_new/anchors/` is registered with the access date given by `--accessed-utc KEY=...`, with a blank
+`url_final`.
+
 ## Selected data coverage (curated summary)
 
 | Layer | Countries | Source | Version | Status |

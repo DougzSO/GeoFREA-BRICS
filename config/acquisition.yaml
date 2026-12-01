@@ -1,6 +1,20 @@
-# Acquisition of the protected-area data (WDPA) from Protected Planet (G15-D2, owner decisions of
-# 2026-11-30). No data and no credential in this file. The data and the manifests stay outside the
-# repository; they are never published on GitHub.
+# Acquisition settings. No data and no credential in this file. The data and the manifests stay outside
+# the repository; they are never published on GitHub.
+
+# Sets of single-file sources handled by gfb.acquisition.generic. Each entry of the "sources" of "file"
+# (in this directory) declares url, file, license and mode: "api" is fetched by code; "manual" is placed
+# under raw_new/<subdir> by hand and only registered.
+catalogs:
+  anchors:
+    file: anchors.yaml
+    id: DL-12
+    layer_prefix: anchor_
+    subdir: anchors
+    note: "anchor of the budget axis of the investment scenarios (D-54d)"
+    user_agent_prefix: "Mozilla/5.0 "    # kept from the earlier downloader; before the client name
+    timeout_s: 120
+
+# Protected-area data (WDPA) from Protected Planet (G15-D2, owner decisions of 2026-11-30).
 wdpa:
   countries: [BRA, CHN, IND, RUS, ZAF]
   license: "terms summary read 2026-12-01; owner declares academic non-commercial use; see manifests/wdpa_2026-12/license in the data root"

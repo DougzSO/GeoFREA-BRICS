@@ -1,8 +1,8 @@
 """Command 13c (D-54d): the three anchors of the budget axis of the transition-investment scenarios.
 
-``python -m gfb.economics.anchors [--fetch]``
+``python -m gfb.economics.anchors``
 
-* ``--fetch`` downloads the documents listed in ``config/anchors.yaml`` (``sources``) into ``<raw_new>/anchors`` with a manifest row each (url, sha256, bytes, accessed_utc, license).
+* The documents listed in ``config/anchors.yaml`` (``sources``) are fetched, or registered when supplied by the author, by ``python -m gfb.acquisition.generic anchors``.
 * ``anchor_budgets(settings)`` returns, per country, the three anchors in USD billion per year of the base year and as a share of the GDP (WDI, latest year):
   (i) current annual investment in clean energy and grids (IEA World Energy Investment 2025), (ii) the annualised investment planned in the official plan,
   (iii) the electricity investment of the 2 degrees scenario of McCollum et al. (2018). An anchor without a value in the document read is ``None`` with the reason (no proxy);
@@ -11,23 +11,14 @@
 
 from __future__ import annotations
 
-import hashlib
+import argparse
 import sys
 from pathlib import Path
 
 import yaml
 
-from gfb.acquisition.http import (
-    UA,
-    append_manifest,
-    atomic_write_bytes,
-    fetch_bytes,
-    utc_now,
-)
 from gfb.core.config import load_settings
 from gfb.economics.wdi import fx_year, gdp_latest
-
-DL_ID = "DL-12"
 
 
 class AnchorError(Exception):
@@ -36,39 +27,6 @@ class AnchorError(Exception):
 
 def load_anchors(root: Path) -> dict[str, object]:
     return yaml.safe_load((root / "config" / "anchors.yaml").read_text(encoding="utf-8"))
-
-
-def fetch(settings, root: Path) -> None:
-    doc = load_anchors(root)
-    d = settings.data_dir("raw_new") / "anchors"
-    d.mkdir(parents=True, exist_ok=True)
-    man = settings.data_dir("manifests") / "raw_new_manifest.csv"
-
-    for key, source in doc["sources"].items():
-        body, final = fetch_bytes(
-            source["url"],
-            timeout=120,
-            headers={"User-Agent": "Mozilla/5.0 " + UA},
-        )
-        dest = d / source["file"]
-        atomic_write_bytes(dest, body)
-        append_manifest(
-            man,
-            {
-                "id": DL_ID,
-                "layer": f"anchor_{key}",
-                "country": "",
-                "url_requested": source["url"],
-                "url_final": final,
-                "dest": f"anchors/{source['file']}",
-                "bytes": len(body),
-                "sha256": hashlib.sha256(body).hexdigest(),
-                "accessed_utc": utc_now(),
-                "license": source["license"],
-                "note": "anchor of the budget axis of the investment scenarios (D-54d)",
-            },
-        )
-        print(f"{key}: {len(body)} bytes", flush=True)
 
 
 def _deflate(settings, usd: float, from_year: int) -> float:
@@ -124,10 +82,9 @@ def anchor_budgets(settings, root: Path) -> dict[str, dict[str, object]]:
 
 
 def main(argv=None) -> int:
+    argparse.ArgumentParser(prog="python -m gfb.economics.anchors").parse_args(argv)   # no option: --fetch is refused
     root = Path(__file__).resolve().parents[3]
     s = load_settings(root / "config" / "settings.yaml")
-    if "--fetch" in (argv if argv is not None else sys.argv[1:]):
-        fetch(s, root)
     res = anchor_budgets(s, root)
     for iso, d in res.items():
         line = f"{iso}: GDP {d['gdp_usd_bn']:,.0f} bn; "

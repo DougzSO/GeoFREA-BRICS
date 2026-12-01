@@ -108,8 +108,8 @@ def test_download_checks_size_resumes_and_writes_manifest(server, tmp_path):
     assert sha == dl.sha256_file(dest)
     assert dl.download(dest, h) == sha  # a complete file is not fetched again
     m = tmp_path / "m.csv"
-    dl.append_manifest(m, {"id": "DL-X", "url_requested": server, "sha256": sha, "bytes": h.size})
-    dl.append_manifest(m, {"id": "DL-Y"})
+    dl.append_manifest(m, {"id": "DL-X", "url_requested": server, "dest": "a/f.bin", "sha256": sha, "bytes": h.size})
+    dl.append_manifest(m, {"id": "DL-Y", "dest": "a/g.bin", "sha256": sha})
     lines = m.read_text().splitlines()
     assert lines[0].split(",")[:2] == ["id", "layer"] and len(lines) == 3
 

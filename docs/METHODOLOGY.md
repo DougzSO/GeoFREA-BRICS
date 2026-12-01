@@ -950,6 +950,12 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   reported as outside the boundary when none of its features, as read, intersects the boundary. The criteria stage
   records beside each protected-area raster the release, the zip hash, the rules and the grid, and rebuilds the raster
   when they differ. The rasters on disk have not been rebuilt, and no official run has used this reader.
+  **Single-release check (step S9, 2026-12-01):** `gfb.io.wdpa.check_single_release` requires, in the release marks,
+  the five countries of `config/wdpa.yaml` and no other, the same release label (`2026-12`) and the same label stated
+  inside the zips (`Dec2026`) in every row, and every zip matching its recorded size and SHA-256; any difference is an
+  error (D-63). Read-only run on the promoted release: the five rows agree, and each zip equals the hash of the record
+  made at promotion (4.3 s, 99 MiB peak working set). A test keeps the official coverage values of the table above
+  equal to `config/protected_coverage.yaml`. The check does not change the verify status of any country.
 - **Source:** owner decisions of 2026-12-01; no external primary source. UNEP-WORLD CONSERVATION MONITORING CENTRE.
   Calculating protected area and OECM coverage. Protected Planet, 2024. Page dated 25 October 2024. Available at:
   https://www.protectedplanet.net/en/resources/calculating-protected-area-coverage. Accessed: 1 dec. 2026 (read for

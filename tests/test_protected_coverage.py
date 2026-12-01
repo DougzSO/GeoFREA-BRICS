@@ -6,6 +6,7 @@ Synthetic layers with a known split (the helpers are those of test_wdpa). No rea
 from __future__ import annotations
 
 import copy
+import re
 
 import numpy as np
 import pytest
@@ -207,6 +208,30 @@ def test_official_values_are_the_land_column_read_on_2026_12_01(cov):
     assert marine == {"BRA": 27.89, "CHN": 4.82, "IND": 0.15, "RUS": 2.21, "ZAF": 15.43}
     assert cov["official_coverage"]["label"] == "release not declared"
     assert cov["official_coverage"]["read_on"] == "2026-12-01"
+
+
+def d66_table():
+    """The official coverage table of D-66 in docs/METHODOLOGY.md: {iso: (land, marine, land with OECMs or None)}."""
+    text = (W.REPO / "docs" / "METHODOLOGY.md").read_text(encoding="utf-8")
+    section = text.split("## D-66", 1)[1].split("\n## ", 1)[0]
+    number = r"(\d+\.\d+)"
+    pattern = re.compile(rf"^[ \t]*\|\s*([A-Z]{{3}})\s*\|\s*{number}(?: \({number} with OECMs\))?\s*\|\s*{number}"
+                         rf"(?: \({number} with OECMs\))?\s*\|\s*$", re.MULTILINE)
+    return {m[1]: (float(m[2]), float(m[4]), float(m[3]) if m[3] else None) for m in pattern.finditer(section)}
+
+
+def test_configured_values_equal_the_table_of_d66(cov):
+    table = d66_table()
+    assert sorted(table) == ["BRA", "CHN", "IND", "RUS", "ZAF"]
+    official = cov["official_coverage"]
+    for iso, (land, marine, with_oecm) in table.items():
+        assert official["land_pct"][iso]["central"] == land, iso
+        assert official["marine_pct_reference_only"][iso] == marine, iso
+    assert official["land_pct_with_oecm"] == {iso: v[2] for iso, v in table.items() if v[2] is not None}
+
+
+def test_the_five_countries_of_the_release_are_those_of_the_coverage_values(cov, wcfg):
+    assert set(wcfg["countries"]) == set(cov["official_coverage"]["land_pct"])
 
 
 def test_every_country_has_low_central_high_in_order(cov):

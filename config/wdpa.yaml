@@ -2,6 +2,8 @@
 # amendments. No data and no local path in this file. The zip layout is that of acquisition.yaml (wdpa.zip).
 
 release: "2026-12"                                          # D-63
+internal_release: Dec2026                                   # label inside the zips (marks column zip_internal_release)
+countries: [BRA, CHN, IND, RUS, ZAF]                        # D-63: the five countries read from this one release
 marks_manifest: manifests/wdpa_release_marks_2026-12.csv    # relative to the data root; pins each zip (D-66)
 zip_dir: raw_new/wdpa_2026-12                               # relative to the data root; promoted layout (D-66 (f))
 

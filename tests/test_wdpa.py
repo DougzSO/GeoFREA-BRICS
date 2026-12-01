@@ -304,6 +304,77 @@ def test_repeated_country_row_is_an_error(cfg, root):
         W.release_source(cfg, root, "BRA")
 
 
+# ---- one release for the five countries (D-63, step S9) ----------------------------------
+
+FIVE = ("BRA", "CHN", "IND", "RUS", "ZAF")
+
+
+def five_marks(root, labels=None, drop=(), extra=()):
+    """Release marks for the five countries. One small zip serves every row: the check reads the marks and the
+    file hash, not the content. ``labels`` replaces the internal release label of some countries."""
+    path = write_zip(root, "BRA", [polygon(1), polygon(2), polygon(3)])
+    isos = [i for i in (*FIVE, *extra) if i not in drop]
+    mf = write_marks(root, {iso: path for iso in isos})
+    with open(mf, encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    for row in rows:
+        row["zip_internal_release"] = (labels or {}).get(row["iso"], TAG)
+    with open(mf, "w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, [*rows[0]])
+        writer.writeheader()
+        writer.writerows(rows)
+    return mf
+
+
+def test_configuration_names_the_five_countries_and_the_internal_label(cfg):
+    assert tuple(cfg["countries"]) == FIVE
+    assert cfg["internal_release"] == TAG and cfg["release"] == RELEASE
+
+
+def test_single_release_passes_when_the_five_agree(cfg, root):
+    five_marks(root)
+    sources = W.check_single_release(cfg, root)
+    assert [s.iso3 for s in sources] == list(FIVE)
+    assert {s.release for s in sources} == {RELEASE}
+
+
+def test_single_release_needs_every_country(cfg, root):
+    five_marks(root, drop=("IND",))
+    with pytest.raises(W.WdpaError, match="no row for IND"):
+        W.check_single_release(cfg, root)
+
+
+def test_single_release_rejects_a_country_outside_the_five(cfg, root):
+    five_marks(root, extra=("USA",))
+    with pytest.raises(W.WdpaError, match="USA"):
+        W.check_single_release(cfg, root)
+
+
+def test_single_release_rejects_a_different_internal_label(cfg, root):
+    five_marks(root, labels={"RUS": "Nov2026"})
+    with pytest.raises(W.WdpaError, match=r"RUS.*Nov2026"):
+        W.check_single_release(cfg, root)
+
+
+def test_single_release_rejects_marks_without_the_internal_label(cfg, root):
+    mf = five_marks(root)
+    text = mf.read_text(encoding="utf-8").splitlines()
+    keep = [i for i, c in enumerate(text[0].split(",")) if c != "zip_internal_release"]
+    mf.write_text("\n".join(",".join(line.split(",")[i] for i in keep) for line in text) + "\n", encoding="utf-8")
+    with pytest.raises(W.WdpaError, match="zip_internal_release"):
+        W.check_single_release(cfg, root)
+
+
+def test_single_release_still_checks_the_file_hash(cfg, root):
+    five_marks(root)
+    zip_path = root / "raw_new" / f"wdpa_{RELEASE}" / "zip" / f"wdpa_BRA_{RELEASE}.zip"
+    blob = bytearray(zip_path.read_bytes())
+    blob[-1] ^= 1
+    zip_path.write_bytes(bytes(blob))
+    with pytest.raises(W.WdpaError, match="sha256 differs"):
+        W.check_single_release(cfg, root)
+
+
 # ---- no silent fallback ------------------------------------------------------------------
 
 

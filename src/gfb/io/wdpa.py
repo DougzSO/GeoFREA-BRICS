@@ -96,6 +96,26 @@ def release_source(cfg: dict, data_root: Path, iso3: str) -> Source:
     return Source(iso3, cfg["release"], path, relative.as_posix(), digest, size)
 
 
+def check_single_release(cfg: dict, data_root: Path) -> list[Source]:
+    """One release for the five countries (D-63): every country present, no other country, one release label and
+    one internal label in the marks, and every zip matching its size and SHA-256. Any difference is an error."""
+    countries = list(cfg["countries"])
+    sources = [release_source(cfg, data_root, iso) for iso in countries]       # also raises on a missing row
+    marks = Path(data_root) / cfg["marks_manifest"]
+    with open(marks, encoding="utf-8-sig", newline="") as f:
+        rows = list(csv.DictReader(f))
+    outside = sorted({r.get("iso") for r in rows} - set(countries))
+    if outside:
+        raise WdpaError(f"WDPA release marks hold countries outside the five: {', '.join(map(str, outside))}")
+    if rows and "zip_internal_release" not in rows[0]:
+        raise WdpaError(f"WDPA release marks lack the column zip_internal_release: {marks.name}")
+    for row in rows:
+        if row["zip_internal_release"] != cfg["internal_release"]:
+            raise WdpaError(f"{row['iso']}: the zip states release {row['zip_internal_release']!r}, "
+                            f"expected {cfg['internal_release']}")
+    return sources
+
+
 # --------------------------------------------------------------------------------------
 # Geodesic circle of a point with area
 # --------------------------------------------------------------------------------------

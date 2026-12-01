@@ -1099,3 +1099,14 @@ Hudson (2015) is supplied.
 - **Choice of the assistant, reversible:** the layout of the new root (S0 holds the five WDPA zips, the release marks and the five
   harmonization reports; nothing else) and the decision not to rerun C7 follow the most conservative reading of (c).
 - **Source:** owner decisions of 2026-12-01; no external primary source.
+- **Addendum (2026-12-01, buffer cost; owner decisions):** (e) the RUS pilot was cancelled by the owner; the peak memory of RUS and IND
+  is measured by the wrapper in the first session that rasterizes those countries (S1), `by_country` of the memory gate stays empty until
+  then (defaults 1.0 / 1.2 / 1.5 GB), and afterwards the rule is: required free memory = peak working set + 0.30 GB (central), peak working
+  set (low), peak commit + 0.30 GB (high), in a config-only commit. (f) The round runs from the working tree; the sensitivity-run hash check
+  compares with the working-tree hashes, both sets being in the run metadata. (g) The cost of the 2 km buffer was profiled: the hypothesis
+  of a slow vector buffer is refuted; 97% to 99% of the time is in the raster dilation (elliptical element, 2 km at one tenth of the cell),
+  18.8 s per 100-row strip in South Africa and 210.8 s in Russia near latitude 55 N. The time limit of the session did not allow a
+  validated replacement, so the code is unchanged and the restrictive scenario is declared not computed for Russia (L-57). The proposal for
+  later, not implemented: the exact distance transform of the complement in column blocks with a halo of the element width (same
+  inequality as the element, so the result should be identical; acceptance: maximum absolute difference per cell 0.01 and difference of the
+  total area 0.1%, against the current method on South Africa and a Russian strip). `src/gfb/criteria/fine.py` is not in the C14 hash list.

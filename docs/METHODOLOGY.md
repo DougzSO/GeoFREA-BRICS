@@ -846,6 +846,18 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   the units with data only are **choices of this study** (author's decision, not taken from a source). The effect of the
   cost change and the effect of the capacity factor are reported separately. The year of the operational data (2023)
   differs from the year of the cost (2026), which is declared.
+- **Amendment (S3b, 2026-12-01, owner's choice, reversible):** in the rescaled variant, the factor of each unit is limited
+  to 1.0 after the rescaling, because a factor above one is physically impossible. The limit applies to that variant only:
+  the observed variant is untouched, as are units without data, and nothing changes outside Brazil. A limited unit lowers
+  the capacity-weighted mean of its fuel below the fleet factor; this is declared and not compensated. No observed factor
+  of 2023 is above one: the excess comes from the scale of the rescaling. Over the range of the fleet gas factor of the
+  draws (0.25 to 0.35), four of the 48 screened units are limited in some draws: Jaguatirica II, Euzébio Rocha, Parnaíba
+  and Mauá 3 (the table names; in about 78%, 30%, 28% and 21% of the range, in that order). The per-run count of limited
+  units and draws is stored in the retirement result (`capacity_factor_unit`).
+- **Check of the unit table (S3b):** Porto de Sergipe I is in the ONS 2023 files under the code of the table (same code
+  once the leading zero is dropped), with all 8,760 hours filled and zero generation in the year. No other record of the
+  files names it. The table row stays as it is: the zero is a recorded generation, not a missing match, and the unit is
+  listed as a zero-generation unit (N) in this sensitivity.
 - **Source:** OPERADOR NACIONAL DO SISTEMA ELÉTRICO (Brazil). Geração por usina em base horária: 2023. ONS open data.
   Available at: https://dados.ons.org.br/dataset/geracao-usina-2. Accessed: 30 nov. 2026. License CC BY.
 

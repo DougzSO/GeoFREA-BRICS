@@ -4,7 +4,7 @@
   The ANEEL code of the row (ONS column ``ceg``; the ONS writes the last segment with two digits, ANEEL with one: both are normalized) selects the ONS records. Units that share one
   record share its generation in proportion to their capacity, so they have the same factor. A composite row sums its records and needs all of them in the ONS file.
 * The factor is generation / (capacity x hours), with the capacity of the unit in the model (GEM) and the hours of ``settings.yaml``: the repository holds no ANEEL capacity, and with
-  this denominator the modelled generation of the unit equals the generation of the ONS record (choice of this study, reversible). A factor above one is kept and listed, not changed.
+  this denominator the modelled generation of the unit equals the generation of the ONS record (choice of this study, reversible). An observed factor above one is kept and listed, not changed; the rescaled variant limits each unit to 1.0.
 * **N** (D-62): a unit without a usable factor takes the fleet factor of the draw and the modelled cost, **never a factor of zero**. N is a unit that is not in the ONS file (or whose
   hours are all empty), or whose generation sums to zero; both are counted and listed separately.
 * ``apply_unit_capacity_factors`` has two variants: ``rescale`` makes the capacity-weighted mean of the units with data equal to the fleet factor of the draw (by fuel); without it
@@ -151,12 +151,17 @@ def unit_capacity_factors(table: pd.DataFrame, units: pd.DataFrame, generation: 
     return cf, status
 
 
-def apply_unit_capacity_factors(fleet_cf: np.ndarray, observed_cf: np.ndarray, cap_mw: np.ndarray, is_coal: np.ndarray, rescale: bool) -> np.ndarray:
+def apply_unit_capacity_factors(fleet_cf: np.ndarray, observed_cf: np.ndarray, cap_mw: np.ndarray, is_coal: np.ndarray, rescale: bool, capped: np.ndarray | None = None) -> np.ndarray:
     """Factor per unit for one draw. A unit with an observed factor above zero takes it (``rescale``: scaled, by fuel, so that the capacity-weighted mean of the units with data
-    equals their fleet factor); any other unit keeps the fleet factor, never zero."""
+    equals their fleet factor, then limited to 1.0 per unit); any other unit keeps the fleet factor, never zero.
+
+    The limit (D-62, choice of this study, reversible) applies to the rescaled variant only: a factor above one is physically impossible. A limited unit lowers the weighted mean
+    of its fuel below the fleet factor. ``capped`` (boolean, one per unit), if given, is overwritten with the units limited in this call."""
     out = np.array(fleet_cf, dtype=float)
     obs = np.asarray(observed_cf, dtype=float)
     have = np.isfinite(obs) & (obs > 0.0)
+    if capped is not None:
+        capped[:] = False
     if not rescale:
         out[have] = obs[have]
         return out
@@ -165,6 +170,10 @@ def apply_unit_capacity_factors(fleet_cf: np.ndarray, observed_cf: np.ndarray, c
         h = have & mask
         if h.any():
             out[h] = obs[h] * float((cap[h] * out[h]).sum() / (cap[h] * obs[h]).sum())
+            over = h & (out > 1.0)
+            out[over] = 1.0
+            if capped is not None:
+                capped |= over
     return out
 
 

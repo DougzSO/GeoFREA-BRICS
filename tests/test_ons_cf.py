@@ -171,6 +171,27 @@ def test_rescaling_is_done_by_fuel():
     assert out == pytest.approx([0.4, 0.4, 0.6, 0.6])
 
 
+def test_rescaled_factor_is_limited_to_one_and_the_limited_units_are_flagged():
+    fleet = np.full(4, 0.8)
+    obs = np.array([0.1, 0.5, 0.9, np.nan])
+    capped = np.zeros(4, dtype=bool)
+    out = OC.apply_unit_capacity_factors(fleet, obs, np.ones(4), np.zeros(4, dtype=bool), True, capped=capped)   # the scale is 1.6: the third unit would reach 1.44
+    assert out == pytest.approx([0.16, 0.8, 1.0, 0.8])
+    assert capped.tolist() == [False, False, True, False]
+
+
+def test_limit_does_not_touch_factors_below_one_units_without_data_or_the_observed_variant():
+    fleet = np.array([0.4, 0.4, 1.1])
+    obs = np.array([0.2, 0.6, np.nan])
+    capped = np.ones(3, dtype=bool)                                                         # reset by the call
+    out = OC.apply_unit_capacity_factors(fleet, obs, np.ones(3), np.zeros(3, dtype=bool), True, capped=capped)
+    assert out[:2] == pytest.approx([0.4 * 0.2 / 0.4, 0.4 * 0.6 / 0.4]) and out[2] == 1.1       # no unit above one: same as before; a unit without data keeps its fleet factor
+    assert not capped.any()
+    seen = np.zeros(3, dtype=bool)
+    out = OC.apply_unit_capacity_factors(np.full(3, 0.8), np.array([1.2, 0.5, np.nan]), np.ones(3), np.zeros(3, dtype=bool), False, capped=seen)
+    assert out[0] == 1.2 and not seen.any()                                                 # as observed, nothing is limited
+
+
 def test_no_data_at_all_is_the_identity():
     fleet = np.array([0.4, 0.4, 0.6])
     for rescale in (True, False):

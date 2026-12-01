@@ -242,7 +242,9 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
     A = {b: {"cap": np.zeros((nd_, nR, nC)), "gen": np.zeros((nd_, nR, nC)), "n": np.zeros((nd_, nR, nC)), "cnt": np.zeros((nu, nR, nC), dtype=np.int32)} for b in bms}
     tot_cap = np.zeros(nd_)
     tot_gen = np.zeros(nd_)
-    med = {k: np.zeros(nd_) for k in ("srmc", "gfc", "ef", "comp_bn")}
+    cf_capped = np.zeros(nu, dtype=bool)                                                      # D-62: units limited to a factor of 1.0 in the current draw (rescaled variant)
+    cf_capped_draws = np.zeros(nu, dtype=np.int64)
+    med ={k: np.zeros(nd_) for k in ("srmc", "gfc", "ef", "comp_bn")}
     served_cnt = np.zeros((nu, nC))
     served_n = np.zeros((nd_, nC))
     served_gen = np.zeros((nd_, nC))
@@ -290,7 +292,8 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
             chk_hist[i] = srmc_mod[chk_idx]
             cfi = np.where(is_coal, cfs["coal"][1] + bench["cf_u"][i] * (cfs["coal"][2] - cfs["coal"][1]), cfs["gas"][1] + bench["cf_u"][i] * (cfs["gas"][2] - cfs["gas"][1]))
             if cf_obs is not None:                                                              # D-62: units without a usable factor keep the fleet factor, never zero
-                cfi = apply_unit_capacity_factors(cfi, cf_obs, cap_mw, is_coal, cf_rescale)
+                cfi = apply_unit_capacity_factors(cfi, cf_obs, cap_mw, is_coal, cf_rescale, capped=cf_capped)
+                cf_capped_draws += cf_capped
             gen =cap_mw * cfi * hours / 1e6                                                    # TWh/yr
             fom = np.array([ret[f"fom.{g}"][i] for g in GROUPS])[gidx] * ret["avoid"][i]
             mcx_gas = np.array([0.0] + [ret[f"mcx.{g}"][i] for g in GAS_GROUPS])[gidx]
@@ -380,7 +383,10 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
                               "emission_factor_median_t_mwh": _summ(med["ef"], pcts), "compensation_total_bn": _summ(med["comp_bn"], pcts),
                               "consistency_max_abs_diff_usd_t": cons_max, "level_b": {}}
     if cf_obs is not None:
-        out["capacity_factor_unit"] = {"rescaled": cf_rescale, "n_units_with_factor": int((np.isfinite(cf_obs) & (cf_obs > 0)).sum())}
+        out["capacity_factor_unit"] = {"rescaled": cf_rescale, "n_units_with_factor": int((np.isfinite(cf_obs) & (cf_obs > 0)).sum()),
+                                      "n_units_limited_to_one": int((cf_capped_draws > 0).sum()),                   # D-62: units limited in at least one draw
+                                      "units_limited_to_one": {str(u): int(n) for u, n in zip(units["gem_unit_id"], cf_capped_draws, strict=True) if n > 0},   # draws (of n_draws) in which each was limited
+                                      "n_draws": nd_}
     for bname in bms:
         out["level_b"][bname] = {f"{r:g}": {f"{cr:.2f}": {"capacity_share": _summ(A[bname]["cap"][:, ri, ci_] / tot_cap, pcts), "generation_share": _summ(A[bname]["gen"][:, ri, ci_] / tot_gen, pcts),
                                                          "units_share": _summ(A[bname]["n"][:, ri, ci_] / nu, pcts)} for ci_, cr in enumerate(rates)} for ri, r in enumerate(radii)}

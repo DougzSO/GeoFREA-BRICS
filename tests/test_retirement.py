@@ -383,7 +383,7 @@ def test_country_tech_keeps_the_base_on_top_and_stores_the_brazilian_variants(mo
     res = R.country_tech(settings, None, None, iso, "solar_pv", rng, {iso: (2025, 1.0)})
     assert res["obs_seen"] == "base" and res["observed"] == {"variant": "base"}
     if others is None:
-        assert "observed_variants" not in res
+        assert "observed_variants" not in res and "capacity_factor" not in res               # D-62 runs for Brazil only
     else:
         assert set(res["observed_variants"]) == others
         assert all(v["obs_seen"] == k and v["observed"] == {"variant": k} for k, v in res["observed_variants"].items())

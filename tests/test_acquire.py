@@ -231,24 +231,37 @@ def test_fetch_refuses_a_day_change_during_the_download(cfg, tmp_path):
 
 
 def make_zip(folder, shapes, iso3="ZAF", parts=(0, 1, 2), drop=None, name="site.zip", gis_area=100.0,
-             realms=None):
-    """A nested zip as delivered by the site: one inner zip per part, polygons only."""
+             realms=None, points=None, without=None):
+    """A nested zip as delivered by the site: one inner zip per part, with a polygons layer.
+
+    ``points`` adds a points layer, which like the real one has no GIS_AREA and no GIS_M_AREA.
+    ``without`` maps a layer to one more column to leave out of it.
+    """
     folder.mkdir(parents=True, exist_ok=True)
     outer = folder / name
+    layers = {"polygons": shapes, **({"points": points} if points else {})}
     with zipfile.ZipFile(outer, "w") as out:
         out.writestr("Resources_in_English/manual.pdf", b"synthetic")
         for part in parts:
-            ids = [i for k, i in enumerate(sorted(shapes)) if k % 3 == part % 3]
-            base = f"WDPA_WDOECM_Nov2026_Public_{iso3}_shp-polygons"
             work = folder / f"work_{name}_{part}"
             work.mkdir()
-            n = len(ids)
-            gpd.GeoDataFrame({
-                "SITE_ID": ids, "NAME": [f"Site {i}" for i in ids], "DESIG": ["Reserve"] * n,
-                "STATUS": ["Designated"] * n, "IUCN_CAT": ["Not Reported"] * n, "SITE_TYPE": ["PA"] * n,
-                "GOV_TYPE": ["x"] * n, "GIS_AREA": [gis_area] * n, "PRNT_ISO3": [iso3] * n,
-                "REALM": [(realms or {}).get(i, "Terrestrial") for i in ids],
-            }, geometry=[shapes[i] for i in ids], crs="EPSG:4326").to_file(work / f"{base}.shp")
+            for layer, geometries in layers.items():
+                ids = [i for k, i in enumerate(sorted(geometries)) if k % 3 == part % 3]
+                if layer == "points" and not ids:
+                    continue
+                base = f"WDPA_WDOECM_Nov2026_Public_{iso3}_shp-{layer}"
+                n = len(ids)
+                columns = {
+                    "SITE_ID": ids, "NAME": [f"Site {i}" for i in ids], "DESIG": ["Reserve"] * n,
+                    "STATUS": ["Designated"] * n, "IUCN_CAT": ["Not Reported"] * n, "SITE_TYPE": ["PA"] * n,
+                    "GOV_TYPE": ["x"] * n, "GIS_M_AREA": [0.0] * n, "GIS_AREA": [gis_area] * n,
+                    "PRNT_ISO3": [iso3] * n, "REALM": [(realms or {}).get(i, "Terrestrial") for i in ids],
+                }
+                if layer == "points":
+                    del columns["GIS_M_AREA"], columns["GIS_AREA"]
+                columns.pop((without or {}).get(layer), None)
+                gpd.GeoDataFrame(columns, geometry=[geometries[i] for i in ids], crs="EPSG:4326").to_file(
+                    work / f"{base}.shp")
             buffer = io.BytesIO()
             with zipfile.ZipFile(buffer, "w") as inner:
                 for f in work.iterdir():
@@ -311,6 +324,29 @@ def test_register_refuses_another_release_mixed_days_and_outside_files(cfg, tmp_
     with pytest.raises(aq.AcquisitionError, match="mixed dates"):
         register(cfg, tmp_path, brazil, iso3="BRA", day="2026-11-29")
     assert len(rows(tmp_path, aq.ZIP_MANIFEST)) == 1
+
+
+def test_a_declared_release_goes_to_a_derived_manifest_and_the_source_stays(cfg, tmp_path):
+    fetch(cfg, tmp_path, open_fn=server([site(i) for i in SHAPES]), now="2026-12-01T01:00:00Z")
+    source, derived = tmp_path / "manifests" / aq.API_MANIFEST, tmp_path / "derived"
+    before = source.read_bytes()
+    basis = "declared by owner: synthetic"
+    aq.declare_release(source, derived, "2026-11", basis)
+    [old], [new] = rows(tmp_path), aq.read_manifest(derived / aq.API_MANIFEST)
+    assert source.read_bytes() == before
+    assert {k for k in old if old[k] != new[k]} == {"release_month", "release_basis", "previous_manifest_sha256"}
+    assert (new["release_month"], new["release_basis"]) == ("2026-11", basis)
+    assert new["previous_manifest_sha256"] == aq.net.sha256_file(source)
+    path = make_zip(tmp_path / "in", SHAPES)
+    aq.register(cfg, path, "ZAF", "2026-11", tmp_path, derived, "2026-12-01")
+    assert aq.verify(cfg, "ZAF", tmp_path, derived)["release_month"] == "2026-11"
+    for target, release, text, message in ((derived, "2026-11", basis, "already exists"),
+                                           (source.parent, "2026-11", basis, "already exists"),
+                                           (tmp_path / "x", "Nov2026", basis, "YYYY-MM"),
+                                           (tmp_path / "x", "2026-11", " ", "one line of text")):
+        with pytest.raises(aq.AcquisitionError, match=message):
+            aq.declare_release(source, target, release, text)
+    assert source.read_bytes() == before and not (tmp_path / "x").exists()
 
 
 def test_data_inside_the_repository_is_refused(capsys):
@@ -503,8 +539,16 @@ def test_collection_counts_only_polygon_area(cfg, tmp_path):
 
 
 def test_point_on_the_api_side_has_no_area_and_is_counted(cfg, tmp_path):
-    result = both(cfg, tmp_path, [site(1, geometry=Point(21.05, -29.95))] + [site(i) for i in (2, 3, 4)])
-    assert {"total_geometric_area_rel", "outlier_sites_fraction"} <= failed(result)
+    point = site(1, geometry=Point(21.05, -29.95), gis_area=None)
+    result = both(cfg, tmp_path, [point] + [site(i) for i in (2, 3, 4)])
+    assert failed(result) == {"outlier_sites_fraction"}            # 1 of 4; the area sum leaves the site out
+    [outlier] = result["exceptions"]["outlier_sites"]
+    assert (outlier["site_id"], outlier["reasons"], outlier["area_km2_api"]) == (1, ["point_one_side"], None)
+    na = result["area_not_applicable"]
+    assert na["api"]["matched_point_on_this_side_only"] == [1] and na["matched_points_on_both_sides"] == []
+    assert na["zip"]["area_km2_left_out"] == pytest.approx(aq_area(square(1)))
+    assert na["api"]["area_km2_left_out"] == 0 and na["api"]["point_area_km2"] is None
+    assert result["report_only"]["area_km2_zip"] == pytest.approx(sum(aq_area(square(i)) for i in (2, 3, 4)))
     assert result["unverified"]["sites"] == 0
     assert result["report_only"]["non_polygon_parts"]["api"]["points"] == 1
     assert result["report_only"]["counts"]["api"]["geometry_type"] == {"Point": 1, "Polygon": 3}
@@ -520,7 +564,7 @@ def test_sites_on_one_side_are_described(cfg, tmp_path):
     assert one_side["api"]["by_geometry_type"] == {"Point": 1, "Polygon": 1}
     first, second = one_side["api"]["sites"]
     assert (first["site_id"], first["name"], first["designation"]) == (8, "Site 8", "Reserve")
-    assert (first["site_type"], first["geometry_type"], first["area_km2"]) == ("OECM", "Point", 0.0)
+    assert (first["site_type"], first["geometry_type"], first["area_km2"]) == ("OECM", "Point", None)
     assert second["area_km2"] == pytest.approx(aq_area(square(9)))
     assert one_side["zip"]["sites"][0]["site_id"] == 4
     assert one_side["zip"]["sites"][0]["area_km2"] == pytest.approx(aq_area(square(4)))
@@ -745,6 +789,102 @@ def test_land_figures_are_reported_without_a_limit(cfg, tmp_path, capsys):
     assert everyone["outside_tolerance"]["vertex"]["weight_zip"] == pytest.approx(1 / 120, rel=0.05)
     assert result["result"] == aq.WITH_EXCEPTIONS                                # land +0.7% fails nothing
     assert "land (no limit): 60 sites" in capsys.readouterr().out
+
+
+# ---- verify: point sites have no area ----------------------------------------------------
+
+ZIP_POINTS = {i: Point(40 + i / 1000, -30) for i in range(201, 301)}
+
+
+def api_point(i):
+    return site(i, geometry=Point(40 + i / 1000, -30), gis_area=None)
+
+
+def with_points(cfg, root, api_extra, zip_points=ZIP_POINTS, edit=None):
+    """The 120 equal polygon sites on both sides, plus point sites."""
+    area = aq_area(square(1))
+    register(cfg, root, make_zip(root / "in", MANY, gis_area=area, points=zip_points))
+    api = [site(i, gis_area=str(area)) for i in MANY] + api_extra
+    if edit:
+        edit(api)
+    fetch(cfg, root, open_fn=server(api))
+    return aq.verify(cfg, "ZAF", root, root / "manifests")
+
+
+def test_the_points_layer_has_no_area_columns_and_its_sites_are_registered(cfg, tmp_path):
+    assert cfg["zip"]["absent_in_points"] == ["GIS_AREA", "GIS_M_AREA"]
+    path = make_zip(tmp_path / "in", SHAPES, points={7: Point(25, -25), 8: Point(26, -25)})
+    report = register(cfg, tmp_path, path)
+    assert report["summary"]["features"] == report["summary"]["unique_site_id"] == 6
+    assert sum(p["features"] for p in report["parts"] if p["layer"] == "points") == 2
+    assert "GIS_AREA" in report["fields"]
+    content = aq.read_site_zip(path, cfg, "ZAF", "2026-11")
+    sites = aq.by_site(content["records"])
+    assert (sites[7]["gis_area"], sites[1]["gis_area"]) == (None, 100.0)
+
+
+@pytest.mark.parametrize("without", [{"points": "REALM"}, {"points": "GOV_TYPE"}, {"polygons": "GIS_AREA"}])
+def test_only_the_area_columns_may_be_absent_and_only_from_the_points(cfg, tmp_path, without):
+    path = make_zip(tmp_path / "in", SHAPES, points={7: Point(25, -25)}, without=without)
+    with pytest.raises(aq.AcquisitionError, match="columns missing"):
+        register(cfg, tmp_path, path)
+    assert not rows(tmp_path, aq.ZIP_MANIFEST)
+
+
+def test_points_on_both_sides_have_no_area_and_leave_the_outlier_denominator(cfg, tmp_path, capsys):
+    result = with_points(cfg, tmp_path, [api_point(i) for i in ZIP_POINTS], edit=other_gis_area(5))
+    assert result["result"] == aq.WITH_EXCEPTIONS and not failed(result)
+    na = result["area_not_applicable"]
+    assert na["matched_points_on_both_sides"] == sorted(ZIP_POINTS)
+    assert (na["matched_excluded_from_area"], na["outlier_fraction_denominator"]) == (100, 120)
+    for side in ("api", "zip"):
+        assert na[side] == {"point_sites": 100, "point_area_km2": None, "matched_point_on_this_side_only": [],
+                            "area_km2_left_out": 0}
+    assert check(result, "outlier_sites_fraction")["value"] == pytest.approx(1 / 120)
+    assert result["report_only"]["matched"] == 220 and result["area_figures"]["all_realms"]["sites"] == 120
+    assert result["report_only"]["area_km2_zip"] == pytest.approx(120 * aq_area(square(1)), rel=0.01)
+    assert "area not applicable (points): 100 matched sites" in capsys.readouterr().out
+
+
+def test_point_sites_do_not_dilute_the_outlier_fraction(cfg, tmp_path):
+    result = with_points(cfg, tmp_path, [api_point(i) for i in ZIP_POINTS], edit=other_gis_area(5, 6))
+    assert failed(result) == {"outlier_sites_fraction"}            # 2 of 120; 2 of 220 would pass
+    assert check(result, "outlier_sites_fraction")["value"] == pytest.approx(2 / 120)
+
+
+def test_point_sites_count_for_the_ids(cfg, tmp_path):
+    result = with_points(cfg, tmp_path, [api_point(i) for i in sorted(ZIP_POINTS)[4:]])
+    assert result["exceptions"]["only_zip"] == [201, 202, 203, 204]
+    assert check(result, "ids_one_side_fraction")["value"] == pytest.approx(4 / 220)
+
+
+def test_a_point_on_the_zip_side_only_is_an_outlier_without_area(cfg, tmp_path):
+    polygon = site(201, geometry=square(1), gis_area=str(aq_area(square(1))))
+    result = with_points(cfg, tmp_path, [polygon], zip_points={201: Point(21.05, -29.95)})
+    assert result["result"] == aq.WITH_EXCEPTIONS and not failed(result)     # the area sum leaves it out
+    [outlier] = result["exceptions"]["outlier_sites"]
+    assert (outlier["reasons"], outlier["area_km2_zip"]) == (["point_one_side"], None)
+    assert result["exceptions"]["count_by_reason"]["point_one_side"] == 1
+    assert result["exceptions"]["count_by_reason"]["gis_area"] == 0
+    na = result["area_not_applicable"]
+    assert na["zip"]["matched_point_on_this_side_only"] == [201] and na["outlier_fraction_denominator"] == 121
+    assert na["api"]["area_km2_left_out"] == pytest.approx(aq_area(square(1)))
+
+
+def test_a_polygon_site_without_gis_area_is_an_error(cfg, tmp_path):
+    with pytest.raises(aq.AcquisitionError, match="site 5 is not a point and has no gis_area"):
+        many(cfg, tmp_path, lambda api: api[4].update(gis_area=None))
+
+
+def test_without_a_points_layer_nothing_is_not_applicable(cfg, tmp_path, capsys):
+    result = many(cfg, tmp_path, other_gis_area(5))
+    side = {"point_sites": 0, "point_area_km2": None, "matched_point_on_this_side_only": [], "area_km2_left_out": 0}
+    assert result["area_not_applicable"] == {"matched_excluded_from_area": 0, "matched_points_on_both_sides": [],
+                                             "outlier_fraction_denominator": 120, "api": side, "zip": side}
+    assert result["exceptions"]["count_by_reason"] == {"gis_area": 1, "area": 0, "vertex": 0,
+                                                       "vertex_not_verified": 0}
+    assert check(result, "outlier_sites_fraction")["value"] == pytest.approx(1 / 120)
+    assert "area not applicable" not in capsys.readouterr().out
 
 
 def test_the_verify_report_can_go_to_another_directory(cfg, tmp_path, capsys):

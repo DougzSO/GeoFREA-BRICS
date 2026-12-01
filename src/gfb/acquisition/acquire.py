@@ -115,6 +115,28 @@ def add_row(path: Path, row: dict) -> None:
     write_manifest(path, read_manifest(path) + [row])
 
 
+def declare_release(source: Path, dest_dir: Path, release: str, basis: str) -> list[dict]:
+    """Derive an API manifest, in another directory, with the release month declared by the owner.
+
+    Only ``release_month``, ``release_basis`` and ``previous_manifest_sha256`` (the SHA-256 of ``source``)
+    change. ``source`` is only read, and an existing destination is refused.
+    """
+    release_tag(release)     # refuses anything that is not YYYY-MM
+    if not basis.strip() or not basis.isprintable():
+        raise AcquisitionError("the release basis must be one line of text")
+    rows = read_manifest(source)
+    if not rows:
+        raise AcquisitionError(f"no manifest rows in {source.name}")
+    dest = dest_dir / API_MANIFEST
+    if dest.exists():
+        raise AcquisitionError(f"{dest_dir.name}/{dest.name} already exists; it is not replaced")
+    previous = net.sha256_file(source)
+    derived = [{**r, "release_month": release, "release_basis": basis, "previous_manifest_sha256": previous}
+               for r in rows]
+    write_manifest(dest, derived)
+    return derived
+
+
 def check_same_date(rows: list[dict], country: str, release: str, day: str) -> None:
     """All countries of a manifest share the download day (UTC) and the release month."""
     for r in rows:
@@ -665,7 +687,8 @@ def release_tag(release: str) -> str:
     return MONTHS[int(m.group(2)) - 1] + m.group(1)
 
 
-def read_layer(shp: Path, zc: dict) -> tuple[list[dict], list[str]]:
+def read_layer(shp: Path, zc: dict, may_lack: tuple = ()) -> tuple[list[dict], list[str]]:
+    """The records and column names of one shapefile. A column of ``may_lack`` that is absent reads as None."""
     import shapely
     from pyogrio.raw import read
     from pyproj import CRS
@@ -675,10 +698,11 @@ def read_layer(shp: Path, zc: dict) -> tuple[list[dict], list[str]]:
             CRS.from_user_input(zc["crs"]), ignore_axis_order=True):
         raise AcquisitionError(f"{shp.name}: CRS is {meta['crs']}, expected {zc['crs']}")
     fields = [str(f) for f in meta["fields"]]
-    missing = [c for c in zc["columns"].values() if c not in fields]
+    missing = [c for c in zc["columns"].values() if c not in fields and c not in may_lack]
     if missing:
         raise AcquisitionError(f"{shp.name}: columns missing: {missing}")
-    columns = {k: data[fields.index(c)].tolist() for k, c in zc["columns"].items()}
+    columns = {k: data[fields.index(c)].tolist() if c in fields else [None] * len(wkb)
+               for k, c in zc["columns"].items()}
     records = []
     for i, blob in enumerate(wkb):
         geometry, error = parse_geometry(shapely.from_wkb, blob, "unreadable WKB")
@@ -752,10 +776,12 @@ def read_site_zip(path: Path, cfg: dict, iso3: str, release: str) -> dict:
                             (folder / member).write_bytes(inner.read(member))
                         except (zipfile.BadZipFile, OSError) as exc:
                             raise AcquisitionError(f"{name}: {member} unreadable ({type(exc).__name__})") from None
-                got, cols = read_layer(folder / f"{base}.shp", zc)
-                if fields is not None and cols != fields:
+                may_lack = tuple(zc["absent_in_points"]) if layer == "points" else ()
+                got, cols = read_layer(folder / f"{base}.shp", zc, may_lack)
+                # the polygon layer of the first part is read first and gives the reference columns
+                if fields is not None and cols != [c for c in fields if c in cols or c not in may_lack]:
                     raise AcquisitionError(f"{name}: layer {layer} has other columns than the previous layer")
-                fields = cols
+                fields = fields or cols
                 records += [{**r, "layer": layer} for r in got]
                 parts.append({"part": part, "layer": layer, "features": len(got)})
     if not records:
@@ -842,17 +868,21 @@ def register(cfg: dict, zip_path: Path, iso3: str, release: str, root: Path, man
 
 
 def by_site(records: list[dict]) -> dict[int, dict]:
-    """Group features (parcels) by site id: geometries, summed gis_area, attribute values, realms and error."""
+    """Group features (parcels) by site id: geometries, summed gis_area, attribute values, realms and error.
+
+    ``gis_area`` is the sum of the stated values, and None when no feature of the site states one.
+    """
     out: dict[int, dict] = {}
     for r in records:
         s = out.setdefault(int(r["site_id"]),
-                           {"geometries": [], "gis_area": 0.0, "values": {}, "realm": set(), "error": None})
+                           {"geometries": [], "gis_area": None, "values": {}, "realm": set(), "error": None})
         if r.get("realm"):
             s["realm"].add(str(r["realm"]))
         if r["geometry"] is not None and not r["geometry"].is_empty:
             s["geometries"].append(r["geometry"])
         s["error"] = s["error"] or r.get("geometry_error")
-        s["gis_area"] += float(r["gis_area"])
+        if r["gis_area"] is not None:
+            s["gis_area"] = (s["gis_area"] or 0.0) + float(r["gis_area"])
         for k in ("name", "designation", "legal_status", "iucn_category", "site_type"):
             s["values"].setdefault(k, set()).add(r[k])
     return out
@@ -949,8 +979,16 @@ def area_km2(geometries: list, to_equal_area) -> float:
     return polygon_area([p for g in geometries for p in split_parts(g)[0]], to_equal_area)[0]
 
 
+def is_point_site(measured: dict) -> bool:
+    """Whether a measured site holds points and nothing else, so that it has no area."""
+    return bool(measured["points"]) and not measured["polygons"] and not measured["lines"]
+
+
 def measure(site: dict, to_equal_area) -> dict:
-    """Parts, area and counts of one site on one side. A bad geometry is returned in ``error``, not raised."""
+    """Parts, area and counts of one site on one side. A bad geometry is returned in ``error``, not raised.
+
+    The area of a point site is None (not applicable), never zero.
+    """
     import shapely
     from shapely.errors import ShapelyError
 
@@ -971,6 +1009,8 @@ def measure(site: dict, to_equal_area) -> dict:
             out["error"] = exc.info
         except (ShapelyError, ValueError) as exc:
             out["error"] = GeometryError("+".join(out["types"]), str(exc)).info
+    if is_point_site(out):
+        out["area_km2"] = None
     return out
 
 
@@ -1058,6 +1098,12 @@ def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dic
     ids on one side only and the fraction of matched sites outside a per-site tolerance. A site with a
     geometry error is left out of the geometric checks; its ``gis_area`` and attributes are still
     compared. A matched site whose vertex distance cannot be computed counts as outside tolerance.
+
+    A point has no area: a matched site that is a point on either side is left out of every area sum
+    and per-site area test, and still counts for the ids and attributes. A point on one side only is
+    outside tolerance (``point_one_side``). Points on both sides are never tested, so they are left
+    out of the denominator of the outlier fraction. Any other matched site without ``gis_area`` is an
+    error.
     """
     from pyproj import Geod, Transformer
     from shapely.errors import ShapelyError
@@ -1072,6 +1118,8 @@ def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dic
     gis_bad, area_bad, distance_bad = [], [], []
     gis_max = distance_max = 0.0
     below, no_distance, ring_diff, vertices, compared = [], [], [], [0, 0], []
+    both_points: list[int] = []
+    one_point: dict[str, list[int]] = {"api": [], "zip": []}     # by the side that is the point
     attribute_diff = Counter()
     errors: list[dict] = []
     sides = {"api": api, "zip": site}
@@ -1091,29 +1139,39 @@ def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dic
         if i not in matched:
             continue
         a, z = api[i], site[i]
-        if a["gis_area"] == z["gis_area"]:
-            rel = 0.0
+        ma, mz = measured["api"][i], measured["zip"][i]
+        point_sides = [side for side, m in (("api", ma), ("zip", mz)) if is_point_site(m)]
+        if len(point_sides) == 2:
+            both_points.append(i)
+        elif point_sides:
+            one_point[point_sides[0]].append(i)
+        elif a["gis_area"] is None or z["gis_area"] is None:
+            if not (ma["error"] or mz["error"]):
+                raise AcquisitionError(f"site {i} is not a point and has no gis_area on one side")
         else:
-            rel = abs(a["gis_area"] - z["gis_area"]) / z["gis_area"] if z["gis_area"] else math.inf
-        gis_max = max(gis_max, rel)
-        if rel > vc["gis_area_rel"][use]:
-            gis_bad.append(i)
+            if a["gis_area"] == z["gis_area"]:
+                rel = 0.0
+            else:
+                rel = abs(a["gis_area"] - z["gis_area"]) / z["gis_area"] if z["gis_area"] else math.inf
+            gis_max = max(gis_max, rel)
+            if rel > vc["gis_area_rel"][use]:
+                gis_bad.append(i)
         for key, values in a["values"].items():
             if not values <= z["values"][key]:
                 attribute_diff[key] += 1
-        ma, mz = measured["api"][i], measured["zip"][i]
         vertices = [vertices[0] + ma["vertices"], vertices[1] + mz["vertices"]]
         if ma["error"] or mz["error"]:
             continue
-        compared.append(i)
-        area_a, area_z = ma["area_km2"], mz["area_km2"]
-        if area_z or area_a:
-            diff = abs(area_a - area_z) / area_z if area_z else math.inf
-            band = next((b for b in bands if z["gis_area"] >= b["min_km2"]), None)
-            if band is None:
-                below.append(diff)
-            elif diff > band[use]:
-                area_bad.append(i)
+        if not point_sides:
+            compared.append(i)
+            area_a, area_z = ma["area_km2"], mz["area_km2"]
+            if area_z or area_a:
+                diff = abs(area_a - area_z) / area_z if area_z else math.inf
+                band = next((b for b in bands if z["gis_area"] >= b["min_km2"]), None)
+                if band is None:
+                    below.append(diff)
+                elif diff > band[use]:
+                    area_bad.append(i)
         if ma["rings"] != mz["rings"]:
             ring_diff.append(i)
         try:
@@ -1134,10 +1192,14 @@ def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dic
     unverified = sorted(set(untreated) | set(distance_only))
     sum_api = sum(measured["api"][i]["area_km2"] for i in compared)
     sum_zip = sum(measured["zip"][i]["area_km2"] for i in compared)
-    if not sum_zip and not unverified:
+    tested = len(matched) - len(both_points)
+    if not tested or (not sum_zip and not unverified):
         raise AcquisitionError("the matched sites have no polygon area in the zip")
     reasons = {"gis_area": set(gis_bad), "area": set(area_bad), "vertex": set(distance_bad),
                "vertex_not_verified": set(distance_only)}
+    mixed = set(one_point["api"]) | set(one_point["zip"])
+    if mixed:
+        reasons["point_one_side"] = mixed
     outliers = sorted(set().union(*reasons.values()))
     one_side = sorted(only_api + only_zip)
 
@@ -1157,7 +1219,7 @@ def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dic
         check("untreated_geometry_errors", "hard", len(untreated), 0, beyond=untreated),
         check("ids_one_side_fraction", "fraction", len(one_side) / len(site),
               vc["ids_one_side_max_fraction"][use], beyond=one_side),
-        check("outlier_sites_fraction", "fraction", len(outliers) / len(matched),
+        check("outlier_sites_fraction", "fraction", len(outliers) / tested,
               vc["outlier_sites_max_fraction"][use], beyond=outliers),
     ]
     site_checks = [
@@ -1182,6 +1244,22 @@ def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dic
     else:
         result = WITH_EXCEPTIONS if one_side or outliers or no_distance else PASSED
 
+    def point_figures(side: str, other: str) -> dict:
+        """Point sites of one side, and the area of this side left out because the other side is a point."""
+        return {
+            "point_sites": sum(is_point_site(m) for m in measured[side].values()),
+            "point_area_km2": None,     # not applicable
+            "matched_point_on_this_side_only": one_point[side],
+            "area_km2_left_out": sum(measured[side][i]["area_km2"] or 0.0 for i in one_point[other]),
+        }
+
+    not_applicable = {
+        "matched_excluded_from_area": len(both_points) + len(mixed),
+        "matched_points_on_both_sides": both_points,
+        "outlier_fraction_denominator": tested,
+        "api": point_figures("api", "zip"), "zip": point_figures("zip", "api"),
+    }
+
     land_realms = vc["land_realms"]
     land = [i for i in compared if is_land(site[i], land_realms)]
     groups = {"any": set(outliers), **reasons}
@@ -1205,6 +1283,7 @@ def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dic
             "geometry_errors": errors,
         },
         "area_figures": figures,
+        "area_not_applicable": not_applicable,
         "report_only": {
             "sites_zip": len(site), "sites_api": total_api, "matched": len(matched),
             "total_sites_rel": abs(total_api - len(site)) / len(site),
@@ -1293,6 +1372,15 @@ def print_verify(result: dict) -> None:
     _say(f"  not verified: {unverified['sites']} sites ({unverified['untreated_geometry_error_sites']} with "
          f"untreated geometry_error, {unverified['vertex_distance_only_sites']} without vertex distance), "
          f"by side {unverified['sites_by_side']}")
+    na = result["area_not_applicable"]
+    if na["api"]["point_sites"] or na["zip"]["point_sites"]:
+        _say(f"  area not applicable (points): {na['matched_excluded_from_area']} matched sites left out of area, "
+             f"{len(na['matched_points_on_both_sides'])} points on both sides; outlier fraction over "
+             f"{na['outlier_fraction_denominator']} sites")
+        for side in ("api", "zip"):
+            s = na[side]
+            _say(f"    {side}: {s['point_sites']} point sites, area N/A; {len(s['matched_point_on_this_side_only'])} "
+                 f"point on this side only; area of this side left out {s['area_km2_left_out']:.1f} km2")
     for side, listed in result["report_only"]["one_side"].items():
         _say(f"  only in {side}: {listed['count']} sites, by site_type {listed['by_site_type']}, "
              f"by geometry {listed['by_geometry_type']}")

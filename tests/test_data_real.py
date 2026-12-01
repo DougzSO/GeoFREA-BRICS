@@ -46,16 +46,6 @@ def test_grid_area_vs_geodesic_polygon_area(real_settings, iso):
 
 
 @pytest.mark.parametrize("iso", ISO)
-def test_wdpa_union_equals_sum_of_parts_without_duplicate_site_pid(real_settings, iso):
-    r = layers.load_wdpa(real_settings, iso, read_geometry=False)
-    sizes = [n for _, n in r.parts]
-    print(f"\n{iso}: parts {sizes} union {r.n_union} duplicates dropped {r.n_duplicates_dropped}")
-    assert len(sizes) >= 2                       # source A read only the first part
-    assert r.n_union == sum(sizes) and r.n_duplicates_dropped == 0
-    assert r.data["SITE_PID"].is_unique          # SITE_ID repeats for multi-polygon sites (RUS)
-
-
-@pytest.mark.parametrize("iso", ISO)
 def test_roads_grip_sources_cover_the_country(real_settings, iso):
     r = layers.road_sources(real_settings, iso)
     print(f"\n{iso}: {[p.parent.name for p in r.paths]} bbox coverage {r.bbox_coverage:.4f}")

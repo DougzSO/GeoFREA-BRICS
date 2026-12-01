@@ -6,10 +6,11 @@ manifests (D-19); there is no fallback.
 
 from __future__ import annotations
 
-from typing import Dict, Iterator, List, Sequence, Tuple
+from collections import Counter
+from pathlib import Path
+from typing import Iterator, List, Sequence, Tuple
 
 import numpy as np
-import pandas as pd
 import pyogrio
 import shapely
 
@@ -17,6 +18,7 @@ from gfb.core.schemas import Settings
 from gfb.criteria.fine import to_grid_longitudes
 from gfb.io import layers as L
 from gfb.io import registry as R
+from gfb.io import wdpa
 
 # Protected-area groups, ordered from the least to the most restrictive (the later group wins where polygons
 # overlap, see fine.polygon_class_fractions). D-18: Ia, Ib and II are the hard group.
@@ -52,33 +54,33 @@ def polygonal(g):
     return None if g is None or g.is_empty else g
 
 
-def _polys(gdf) -> Tuple[List, List[str]]:
-    """Valid polygon geometries and their IUCN group; points and lines are skipped."""
-    geoms, groups = [], []
-    for g, c in zip(gdf.geometry.values, gdf["IUCN_CAT"].values, strict=True):
-        if g is None or g.is_empty or g.geom_type not in ("Polygon", "MultiPolygon"):
-            continue
-        g = polygonal(g)
+def load_wdpa_items(settings: Settings, iso: str, convention: str, variant: str = wdpa.BASE,
+                    source: wdpa.Source | None = None, work_dir: Path | None = None,
+                    report: dict | None = None) -> tuple[list[tuple[object, int]], dict[str, int]]:
+    """``[(polygon, group_code)]`` for the country, plus counts by group, from the zip pinned by the release marks
+    (D-63, D-66; ``gfb.io.wdpa``). A point with area enters as its circle. ``variant`` is one of D-66 (q).
+
+    A ``report`` dict receives the counts by rule, including the sites outside the national boundary."""
+    cfg = wdpa.load_config()
+    source = source or wdpa.release_source(cfg, settings.paths.data_root, iso)
+    geoms: list = []
+    groups: list[str] = []
+
+    def take(site: int, geometry, category: object) -> None:
+        g = polygonal(geometry)
         if g is None:
-            continue
+            raise wdpa.WdpaError(f"{iso} site {site}: no polygon is left after the geometry repair")
         geoms.append(g)
-        groups.append(wdpa_group(c))
-    return geoms, groups
+        groups.append(wdpa_group(category))
 
-
-def load_wdpa_items(settings: Settings, iso: str, convention: str) -> Tuple[List[Tuple[object, int]], Dict[str, int]]:
-    """``[(polygon, group_code)]`` for the country, plus counts by group. India reads the Protected Planet API
-    extract registered in the reuse manifest (D-22); the other countries read the WDPA parts (D-04)."""
-    if iso == "IND":
-        path = R.registered_files(settings, "wdpa_api_extract", iso)[0]
-        gdf = pyogrio.read_dataframe(path, columns=["IUCN_CAT"])
-    else:
-        gdf = L.load_wdpa(settings, iso, columns=["IUCN_CAT"]).data
-    geoms, groups = _polys(gdf)
+    boundary = None if report is None else L.country_boundary(settings, iso).geometry
+    counted = wdpa.read_sites(cfg, source, take, variant=variant, boundary=boundary, work_dir=work_dir)
+    if report is not None:
+        report.update(counted)
     geoms = to_grid_longitudes(geoms, convention)
     code = dict(zip(WDPA_GROUPS, WDPA_CODES, strict=True))
     items = [(g, code[k]) for g, k in zip(geoms, groups, strict=True)]
-    return items, pd.Series(groups).value_counts().to_dict()
+    return items, dict(Counter(groups).most_common())
 
 
 def _bbox_list(settings: Settings, iso: str) -> List[Tuple[float, float, float, float]]:

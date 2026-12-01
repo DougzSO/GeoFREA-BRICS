@@ -1,6 +1,6 @@
 """Layer loaders with explicit sources and no silent fallback (decisions D-04, D-05, D-06).
 
-* WDPA: all parts ``shp_0..shp_n`` are read and merged (source A read only the first one).
+* WDPA: read by ``gfb.io.wdpa`` from the pinned release zips (D-63, D-66).
 * Roads: GRIP4 only. The country -> region mapping is explicit in ``config/grip_regions.yaml``;
   a country without a mapping, a missing region file or insufficient coverage raises ``LayerError``.
   There is no OSM fallback.
@@ -13,11 +13,9 @@ precedence.
 from __future__ import annotations
 
 import hashlib
-import logging
-import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Dict, Iterable, List, Mapping, Optional, Tuple
 
 import geopandas as gpd
 import pandas as pd
@@ -28,8 +26,6 @@ from shapely.ops import unary_union
 
 from gfb.core.geodesy import equal_area_polygon_km2
 from gfb.core.schemas import Settings
-
-log = logging.getLogger("gfb.io.layers")
 
 
 class LayerError(Exception):
@@ -93,95 +89,6 @@ def country_boundary(settings: Settings, iso3: str) -> gpd.GeoDataFrame:
     if not shp.is_file():
         raise LayerError(f"national boundary not found: {shp}")
     return pyogrio.read_dataframe(shp)
-
-
-# --------------------------------------------------------------------------------------
-# WDPA
-# --------------------------------------------------------------------------------------
-
-_PART_RE = re.compile(r"^shp_(\d+)$")
-
-
-def _wdpa_base(settings: Settings, iso3: str) -> Path:
-    c = settings.country(iso3)
-    root = source_root(settings, settings.layer_sources.wdpa)
-    return root / "protected_areas" / c.name if settings.layer_sources.wdpa == "raw" else root / "wdpa" / iso3
-
-
-def wdpa_part_files(settings: Settings, iso3: str) -> List[Path]:
-    """Polygon shapefiles of every WDPA part of the country, ordered by part number."""
-    base = _wdpa_base(settings, iso3)
-    if not base.is_dir():
-        raise LayerError(f"WDPA folder not found for {iso3}: {base}")
-    incomplete = [p for p in base.rglob("*") if "incomplete" in p.name.lower()]
-    if incomplete:
-        raise LayerError(
-            f"WDPA for {iso3} has marker(s) of an incomplete download: "
-            + ", ".join(p.name for p in incomplete[:3])
-        )
-    part_dirs = sorted(
-        (d for d in base.iterdir() if d.is_dir() and _PART_RE.match(d.name)),
-        key=lambda d: int(_PART_RE.match(d.name).group(1)),  # type: ignore[union-attr]
-    )
-    files: List[Path] = []
-    for d in part_dirs:
-        found = sorted(d.glob("*polygons.shp"))
-        if len(found) != 1:
-            raise LayerError(f"expected exactly one *polygons.shp in {d}, found {len(found)}")
-        files.append(found[0])
-    direct = sorted(base.glob("*polygons.shp"))
-    if files and direct:
-        raise LayerError(f"ambiguous WDPA layout for {iso3}: parts in shp_* and a shapefile in {base}")
-    if not files:
-        files = direct
-    if not files:
-        raise LayerError(f"no WDPA polygon shapefile found for {iso3} under {base}")
-    return files
-
-
-@dataclass(frozen=True)
-class WdpaLoad:
-    data: pd.DataFrame  # GeoDataFrame when geometry was read
-    parts: Tuple[Tuple[str, int], ...]  # (file name, rows read) per part
-    n_union: int
-    n_duplicates_dropped: int
-
-
-def load_wdpa(
-    settings: Settings,
-    iso3: str,
-    columns: Optional[Sequence[str]] = None,
-    read_geometry: bool = True,
-) -> WdpaLoad:
-    """Union of all WDPA parts.
-
-    The polygon key is ``SITE_PID`` (for example ``209777_1``). ``SITE_ID`` is NOT unique: a
-    protected area made of several polygons repeats it (RUS has such sites). A row repeated across
-    parts (same ``SITE_PID``) is kept once and counted in ``n_duplicates_dropped``; a warning is
-    logged when that count is not zero. ``SITE_ID`` and ``SITE_PID`` are always returned."""
-    files = wdpa_part_files(settings, iso3)
-    cols = list(dict.fromkeys(["SITE_ID", "SITE_PID", *(columns or [])]))
-    frames: List[pd.DataFrame] = []
-    parts: List[Tuple[str, int]] = []
-    crs = None
-    for f in files:
-        df = pyogrio.read_dataframe(f, columns=cols, read_geometry=read_geometry)
-        if read_geometry:
-            if crs is None:
-                crs = df.crs
-            elif df.crs != crs:
-                raise LayerError(f"WDPA parts of {iso3} have different CRS: {df.crs} vs {crs}")
-        frames.append(df)
-        parts.append((f.name, len(df)))
-    merged = pd.concat(frames, ignore_index=True)
-    n_total = len(merged)
-    merged = merged.drop_duplicates(subset="SITE_PID", keep="first").reset_index(drop=True)
-    dropped = n_total - len(merged)
-    if dropped:
-        log.warning("WDPA %s: %d duplicated SITE_PID dropped across parts", iso3, dropped)
-    if read_geometry:
-        merged = gpd.GeoDataFrame(merged, geometry="geometry", crs=crs)
-    return WdpaLoad(data=merged, parts=tuple(parts), n_union=len(merged), n_duplicates_dropped=dropped)
 
 
 # --------------------------------------------------------------------------------------

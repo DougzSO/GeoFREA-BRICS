@@ -1,0 +1,56 @@
+# Reader of the protected-area zips (gfb.io.wdpa). Rules: docs/METHODOLOGY.md, D-63 and D-66 with its two
+# amendments. No data and no local path in this file. The zip layout is that of acquisition.yaml (wdpa.zip).
+
+release: "2026-12"                                          # D-63
+marks_manifest: manifests/wdpa_release_marks_2026-12.csv    # relative to the data root; pins each zip (D-66)
+zip_dir: raw_new/wdpa_2026-12                               # relative to the data root; promoted layout (D-66 (f))
+
+# Columns read in addition to those of acquisition.yaml (wdpa.zip.columns).
+columns: {desig_eng: DESIG_ENG, rep_area: REP_AREA}
+
+# D-66 (g). A status in neither list is an error.
+status:
+  counted: [Designated, Established, Inscribed]
+  proposed: Proposed
+  not_reported: Not Reported
+
+# D-66 (h). A site type in neither field is an error.
+site_types: {protected_area: PA, oecm: OECM}
+
+# The designations below are values of DESIG_ENG, compared exactly. A designation that matches a
+# guard pattern and is in no list is an error. Spellings: those of release 2026-12 (OQ-41).
+mab:                       # D-66 (i) and (p)
+  designations: [UNESCO-MAB Biosphere Reserve]
+  guard_pattern: '(?i)\bMAB\b'
+
+india:
+  eco_sensitive:           # D-66 (l)
+    - Eco Sensitive Area
+    - Eco-Sensitive Zone
+    - Eco-Sensitive Zones
+  eco_sensitive_guard_pattern: '(?i)eco[\s-]*sensitive'
+  forest_law:              # group 1 of OQ-41; used only by the variant of D-66 (q)
+    - Anchal Reserve Forest
+    - Proposed Reserve Forest
+    - Protected Area and Reserve Forest
+    - Protected Forest
+    - Protected Forest and Punjab Land Preservation Act, 1990
+    - Protected Forest and Reserve Forest
+    - Protected Forest and Revenue
+    - Protected Forest and Unclassed Forest
+    - Protected Forest, Reserve Forest and Revenue
+    - Protected Forest, Reserve Forest, Unclassed Forest and Revenue
+    - Reserve Forest
+    - Reserve Forest and Protected Forest
+    - Reserved Forest
+    - Reserved Forest and Revenue
+    - Reserved Forest, Protected Forest and Unclassed Forest
+    - Village Forest
+    - Village Reserve Forest
+
+# Geodesic circle of a point with area (D-66 (a) and (j)): vertices of the polygon, whose radius is
+# solved so that its geodesic area equals the reported area. Source: engineering choice of 2026-12-01,
+# no external primary source; the area does not depend on it.
+circle:
+  use: central
+  vertices: {low: 90, central: 360, high: 720}

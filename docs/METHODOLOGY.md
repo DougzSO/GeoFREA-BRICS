@@ -325,16 +325,18 @@ primary-source entry yet and must not be cited in the manuscript until completed
 
 ## D-22 WDPA India. APPROVED (author, 2026-11-23). Gate AMENDED by D-57 (author, 2026-11-30)
 
-- **Statement:** The Indian protected areas come from the Protected Planet API extract of
-  Oct-2026 in `GeoFREA_data` (193,478 features), reused by manifest (D-19), with: `make_valid`
-  on the 30,387 invalid polygons, dissolve of overlapping geometries before any area statistic,
-  and the IUCN values "Not Reported" and "Not Applicable" scored by the graded rule of D-18
-  (OQ-02). The official download (DL-06) is not made.
+- **Statement:** The Indian protected areas come from the pinned release zips of D-63, read by
+  the rules of D-66 as for the other countries (this replaces, since 2026-12-01, the Protected
+  Planet API extract of Oct-2026 in `GeoFREA_data`, reused by manifest under D-19, of the
+  original statement). Invalid polygons are repaired with `make_valid`, overlapping geometries
+  are dissolved before any area statistic, and the IUCN values "Not Reported" and "Not
+  Applicable" are scored by the graded rule of D-18 (OQ-02).
 - **Gate (Command 6b/7):** compare the dissolved area with the terrestrial protected coverage
   published by Protected Planet for India. If they differ by more than 10%, stop and report; the
   return to DL-06 then stays OPEN. Closes OQ-11 unless the gate fails. (D-66 (o), 2026-12-01: the gate is indicative.)
-- **Caveat:** geometry is simplified (median 5 vertices) and only `IUCN_CAT`, `wdpa_id` and `name`
-  are available; the Brazilian extract of the same kind agrees with the full copy within 1% in area.
+- **Caveat (of the replaced extract):** its geometry is simplified (median 5 vertices) and only
+  `IUCN_CAT`, `wdpa_id` and `name` are available; the Brazilian extract of the same kind agrees with
+  the full copy within 1% in area.
 - **Source:** Protected Planet (UNEP-WCMC and IUCN) [ABNT pending].
 
 ## D-23 Spatial harmonization. PROPOSED (Command 7)
@@ -901,11 +903,11 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   2026-12-01 after seeing the attribute tables of Brazil, China and Russia and the identifier sets of Brazil, China,
   Russia and South Africa, before any comparison of those countries was run; it is not an independent test for them
   either. South Africa has no points layer and its figures do not depend on the rule.
-- **Limitation:** Point sites are not checked geometrically. The pipeline still uses polygons only; the downstream
-  treatment of D-66 is not implemented.
+- **Limitation:** Point sites are not checked geometrically. Their downstream treatment is that of D-66, applied by the
+  reader since 2026-12-01.
 - **Source:** owner decisions of 2026-12-01; no external primary source.
 
-## D-66 Downstream use of the protected-area sites. APPROVED (author, 2026-12-01). AMENDED (author, 2026-12-01). Implementation pending
+## D-66 Downstream use of the protected-area sites. APPROVED (author, 2026-12-01). AMENDED (author, 2026-12-01). Reader implemented; coverage figures and variants pending
 
 - **Statement:** the pipeline reads the release of D-63 from the country zips, pinned by the SHA-256 recorded in the
   release marks (`manifests/wdpa_release_marks_2026-12.csv`, path relative to the data root). Reading from the zips
@@ -920,8 +922,19 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
 - **Rationale:** the zips state their release, which the API does not (OQ-45), and carry more detailed geometry (India:
   45.34 million vertices against 2.29 million in the API files; OQ-46). Leaving `ensure` out keeps a later download from
   replacing the single release of D-63.
-- **Limitation:** the circle of (a) stands for a site whose boundary is not given. The memory needed to read the India
-  zip has not been measured.
+- **Limitation:** the circle of (a) stands for a site whose boundary is not given. On the 6 GB machine of this study,
+  reading the India zip peaked at 1,105 MiB of working set and 1,421 MiB of committed memory (76 s), and reading plus
+  rasterizing it on the national grid at 2,041 MiB and 3,260 MiB (172 s in all); the other four countries were read
+  with at most 408 MiB of working set and 497 MiB of committed memory and were not rasterized in that run (measured on
+  2026-12-01).
+- **Implementation (2026-12-01):** reader `gfb.io.wdpa`, rules in `config/wdpa.yaml`, applied to the base; it accepts
+  the variants of (q) by parameter. A status, site type or biosphere-reserve or eco-sensitive designation that no rule
+  names is an error. A feature that more than one rule leaves out is counted under the first one (status, biosphere
+  reserve or OECM, India designation, point). The circle of (a) has 360 vertices, with the radius solved so that its geodesic area
+  equals the reported one, is split at +/-180 degrees, and a circle reaching a pole is an error [choice]. A site is
+  reported as outside the boundary when none of its features, as read, intersects the boundary. The criteria stage
+  records beside each protected-area raster the release, the zip hash, the rules and the grid, and rebuilds the raster
+  when they differ. The rasters on disk have not been rebuilt, and no official run has used this reader.
 - **Source:** owner decisions of 2026-12-01; no external primary source. UNEP-WORLD CONSERVATION MONITORING CENTRE.
   Calculating protected area and OECM coverage. Protected Planet, 2024. Page dated 25 October 2024. Available at:
   https://www.protectedplanet.net/en/resources/calculating-protected-area-coverage. Accessed: 1 dec. 2026 (read for

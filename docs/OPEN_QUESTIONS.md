@@ -15,7 +15,7 @@ Format: ID, status, question, linked decision, evidence needed, opened by.
 | OQ-08 | OPEN | Observed generation by plant: scope beyond Brazil (ONS). | D-11 | Command 6 acquisition result | C3 |
 | OQ-09 | RESOLVED by D-15 | Whether TOPSIS vector norms and ideal solutions are weighted by area. | D-15, D-16 | None: vector normalization removed | C4 |
 | OQ-10 | RESOLVED (author, 2026-11-23) | `roads.min_bbox_coverage = 0.97`, fixed after observing the data (RUS = 0.9802); see D-05. | D-05 | none | C5 |
-| OQ-11 | RESOLVED by D-22 (author, 2026-11-23); reopens if the 10% gate fails | India WDPA: reuse the Oct-2026 API extract with make_valid and dissolve. Gate: dissolved area within 10% of Protected Planet terrestrial coverage. | D-04, D-18, D-22 | Gate result | C6a |
+| OQ-11 | RESOLVED by D-22 (author, 2026-11-23); source replaced by D-63 and D-66; gate indicative since 2026-12-01 (D-66 (o)) | India WDPA: the pinned release zips of D-63, read by D-66, replace the Oct-2026 API extract. The difference against the Protected Planet terrestrial coverage is computed and reported; it neither fails nor blocks. | D-04, D-18, D-22, D-63, D-66 | Reported difference | C6a |
 | OQ-12 | RESOLVED by D-20 extension (author, 2026-11-23) | India wind masked north of 33.28N with the area reported; solar kept up to the DEM limit after DL-04. | D-07, D-20 | none | C6a |
 | OQ-13 | RESOLVED by D-26 (author, 2026-11-23) | Resampling of continuous layers: area-weighted average ignoring nodata. | D-23, D-26 | none | C7 |
 | OQ-14 | RESOLVED by D-24 (author, 2026-11-23) | Cells without data leave the eligible domain of the technology; area reported; gate 95%. | D-24 | none | C7 |

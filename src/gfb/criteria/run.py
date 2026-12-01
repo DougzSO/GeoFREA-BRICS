@@ -37,6 +37,7 @@ from gfb.harmonize import landcover as LC
 from gfb.harmonize import masks as M
 from gfb.harmonize import run as H
 from gfb.io import registry as R
+from gfb.io import wdpa
 
 TECHS = ("solar_pv", "wind_onshore")
 GATE = 0.95                 # D-24
@@ -162,28 +163,56 @@ def _write_block_dem(group: List[Path], out: Path, block: int = 18) -> None:
         dst.write(dem, 1)
 
 
+def _inputs_path(raster: Path) -> Path:
+    return raster.with_suffix(".inputs.json")
+
+
+def _built_from(raster: Path, record: dict) -> bool:
+    """Whether ``raster`` exists and its record states these inputs. A raster without a record is stale."""
+    saved = _inputs_path(raster)
+    return raster.is_file() and saved.is_file() and json.loads(saved.read_text(encoding="utf-8")) == record
+
+
 def stage_protected(ctx: Ctx, params, force: bool) -> Dict[str, int]:
     """Group shares (central and permissive scenarios) and, for the restrictive scenario, the share within the
-    buffer of any designated polygon (D-31)."""
+    buffer of any designated polygon (D-31).
+
+    The source is the pinned zip of the release, checked on every call (D-66). Each raster records its inputs in
+    ``<name>.inputs.json`` and is rebuilt when they differ; ``wdpa_read.json`` holds the counts by rule."""
     out = ctx.path("wdpa_fractions.tif")
     cnt_path = ctx.path("wdpa_counts.json")
     buf_km = float(params["protected.sensitivity_buffer_km"].high)
     buf = ctx.path(f"wdpa_buffer_{buf_km:g}km.tif")
-    need_groups = force or not (out.is_file() and cnt_path.is_file())
-    need_buf = ctx.protected == "restrictive" and (force or not buf.is_file())
+    cfg = wdpa.load_config()
+    source = wdpa.release_source(cfg, ctx.settings.paths.data_root, ctx.iso)
+    g = ctx.grid
+    record = {"release": source.release, "zip_sha256": source.sha256, "variant": wdpa.BASE, "rules": cfg,
+              "grid": {"west": g.west, "north": g.north, "res": g.res, "height": g.height, "width": g.width,
+                       "lon_convention": g.lon_convention},
+              "fine_factor": FINE_FACTOR, "groups": list(vectors.WDPA_GROUPS)}
+    buf_record = {**record, "buffer_km": buf_km}
+    need_groups = force or not (_built_from(out, record) and cnt_path.is_file())
+    need_buf = ctx.protected == "restrictive" and (force or not _built_from(buf, buf_record))
     if not need_groups and not need_buf:
         return json.loads(cnt_path.read_text(encoding="utf-8"))
-    _say(f"-- {ctx.iso} protected areas by IUCN group (fine factor {FINE_FACTOR})")
-    items, counts = vectors.load_wdpa_items(ctx.settings, ctx.iso, ctx.convention)
-    _say(f"   {len(items)} polygons {counts}")
+    _say(f"-- {ctx.iso} protected areas by IUCN group (release {source.release}, fine factor {FINE_FACTOR})")
+    read: dict = {}
+    items, counts = vectors.load_wdpa_items(ctx.settings, ctx.iso, ctx.convention, source=source, report=read)
+    ctx.path("wdpa_read.json").write_text(json.dumps(read, indent=1), encoding="utf-8")
+    _say(f"   {len(items)} polygons {counts}; {len(read['outside_boundary']['included_site_ids'])} sites included "
+         "outside the boundary")
     if need_groups:
+        _inputs_path(out).unlink(missing_ok=True)
         frac = fine.polygon_class_fractions(items, vectors.WDPA_CODES, ctx.grid, FINE_FACTOR, log=_say)
         _write_like(out, ctx.grid, frac, list(vectors.WDPA_GROUPS), nodata=None)
         cnt_path.write_text(json.dumps(counts), encoding="utf-8")
+        _inputs_path(out).write_text(json.dumps(record, indent=1), encoding="utf-8")
     if need_buf:
         _say(f"   restrictive scenario: all polygons plus a {buf_km:g} km buffer")
+        _inputs_path(buf).unlink(missing_ok=True)
         b = fine.buffered_fraction([([g for g, _ in items], False)], ctx.grid, buf_km, FINE_FACTOR, log=_say, label="protected buffer")
         _write_like(buf, ctx.grid, b, nodata=None)
+        _inputs_path(buf).write_text(json.dumps(buf_record, indent=1), encoding="utf-8")
     return counts
 
 

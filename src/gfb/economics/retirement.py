@@ -34,6 +34,11 @@ from gfb.economics import competitiveness as K
 from gfb.economics import joint as J
 from gfb.economics import lcoe as E
 from gfb.economics.observed import observed_srmc, read_bra_config
+from gfb.economics.ons_cf import (
+    apply_unit_capacity_factors,
+    brazil_unit_capacity_factors,
+)
+from gfb.economics.ons_cf import read_config as read_cf_config
 from gfb.economics.propose import FUELS
 from gfb.economics.wdi import gdp_latest
 from gfb.potential import mc as MC
@@ -181,7 +186,8 @@ def _summ(x: np.ndarray, pcts: List[float]) -> Dict[str, float]:
 # engine
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 
-def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, bench, ret, rho, units, cfs, gdp: Tuple[int, float], obs: np.ndarray | None, check: np.ndarray | None = None, log=_say) -> Dict[str, object]:
+def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, bench, ret, rho, units, cfs, gdp: Tuple[int, float], obs: np.ndarray | None, check: np.ndarray | None = None, log=_say, *, cf_obs: np.ndarray | None = None,
+           cf_rescale: bool = False) -> Dict[str, object]:
     cp = settings.competitiveness
     rs = settings.retirement
     c = cp.constants
@@ -208,6 +214,8 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
         obs = obs[keep]
     if check is not None:
         check = check[keep]
+    if cf_obs is not None:                                                                    # D-62: observed factor per unit (NaN = N), a sensitivity beside the base
+        cf_obs = cf_obs[keep]
     units = units[keep].reset_index(drop=True)
     nu = len(units)
     if nu == 0:
@@ -281,7 +289,9 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
             mod_hist[i] = srmc_mod[matched]
             chk_hist[i] = srmc_mod[chk_idx]
             cfi = np.where(is_coal, cfs["coal"][1] + bench["cf_u"][i] * (cfs["coal"][2] - cfs["coal"][1]), cfs["gas"][1] + bench["cf_u"][i] * (cfs["gas"][2] - cfs["gas"][1]))
-            gen = cap_mw * cfi * hours / 1e6                                                    # TWh/yr
+            if cf_obs is not None:                                                              # D-62: units without a usable factor keep the fleet factor, never zero
+                cfi = apply_unit_capacity_factors(cfi, cf_obs, cap_mw, is_coal, cf_rescale)
+            gen =cap_mw * cfi * hours / 1e6                                                    # TWh/yr
             fom = np.array([ret[f"fom.{g}"][i] for g in GROUPS])[gidx] * ret["avoid"][i]
             mcx_gas = np.array([0.0] + [ret[f"mcx.{g}"][i] for g in GAS_GROUPS])[gidx]
             mcx_coal = ret["coal_int"][i] + ret["coal_slope"][i] * age + ret["coal_fgd"][i]
@@ -369,6 +379,8 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
                               "total_generation_twh": _summ(tot_gen, pcts), "srmc_median_usd_mwh": _summ(med["srmc"], pcts), "gfc_median_usd_mwh": _summ(med["gfc"], pcts),
                               "emission_factor_median_t_mwh": _summ(med["ef"], pcts), "compensation_total_bn": _summ(med["comp_bn"], pcts),
                               "consistency_max_abs_diff_usd_t": cons_max, "level_b": {}}
+    if cf_obs is not None:
+        out["capacity_factor_unit"] = {"rescaled": cf_rescale, "n_units_with_factor": int((np.isfinite(cf_obs) & (cf_obs > 0)).sum())}
     for bname in bms:
         out["level_b"][bname] = {f"{r:g}": {f"{cr:.2f}": {"capacity_share": _summ(A[bname]["cap"][:, ri, ci_] / tot_cap, pcts), "generation_share": _summ(A[bname]["gen"][:, ri, ci_] / tot_gen, pcts),
                                                          "units_share": _summ(A[bname]["n"][:, ri, ci_] / nu, pcts)} for ci_, cr in enumerate(rates)} for ri, r in enumerate(radii)}
@@ -424,9 +436,9 @@ def country_tech(settings, params, ep, iso: str, tech: str, rng: RunRng, gdp, lo
     units = K.fossil_units(settings, iso)
     cfs = K.fleet_cf(settings, iso)
 
-    def run(variant: str | None) -> dict[str, object]:                                     # every variant reuses the draws above (paired by index)
+    def run(variant: str | None, **cf) -> dict[str, object]:                               # every variant reuses the draws above (paired by index)
         obs, check, status = observed_srmc(settings, iso, units, variant)
-        out = screen(settings, params, ep, iso, tech, tab, ranges, d11, ec, bench, ret, d11["rho"], units, cfs, gdp[iso], obs, check, log)
+        out = screen(settings, params, ep, iso, tech, tab, ranges, d11, ec, bench, ret, d11["rho"], units, cfs, gdp[iso], obs, check, log, **cf)
         out["observed"] = status
         return out
 
@@ -437,6 +449,11 @@ def country_tech(settings, params, ep, iso: str, tech: str, rng: RunRng, gdp, lo
             if name != res["observed"]["variant"]:
                 log(f"  {iso} {tech} retirement: variant {name}")
                 res["observed_variants"][name] = run(name)
+        cf_obs, cf_status = brazil_unit_capacity_factors(settings, units)                  # D-62: capacity factor per unit (ONS 2023), base cost, base stays on top
+        res["capacity_factor"] = {"status": cf_status, "cost_variant": res["observed"]["variant"], "variants": {}}
+        for name, v in read_cf_config()["variants"].items():
+            log(f"  {iso} {tech} retirement: capacity-factor variant {name}")
+            res["capacity_factor"]["variants"][name] = run(None, cf_obs=cf_obs, cf_rescale=v["rescale"])
     res["benchmark_ranges_retirement"] = {k: list(v) for k, v in retirement_ranges(ep, iso, tech).items()}
     return res
 

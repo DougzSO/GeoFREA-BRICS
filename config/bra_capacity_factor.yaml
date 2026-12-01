@@ -1,0 +1,13 @@
+# D-62: capacity factor of each accepted Brazilian unit from the ONS hourly plant generation of 2023. Kept outside settings.yaml and economics.yaml, which the sensitivity run hashes.
+# The base case keeps one fleet factor per fuel; these variants are sensitivities beside it, never the base.
+ons_dir: interim/ons_geracao_usina_2023_csv      # under the data root; holds the twelve CSV files and ons_csv_manifest.csv (sha256 and row count are checked before any reading)
+year: 2023                                       # D-62; one value decided, so there is no low/high
+file_pattern: "GERACAO_USINA-2_{year}_{month:02d}.csv"
+# Fuels that take a per-unit factor. D-62 is about gas: the coal units keep the fleet factor. Choice of this study (reversible): the statement of D-62 names gas only.
+fuels: [gas]
+# Declared variants. cf_rescaled: the capacity-weighted mean of the units with data equals the fleet factor of the draw; cf_observed: the factor as observed.
+variants:
+  cf_rescaled: {rescale: true}
+  cf_observed: {rescale: false}
+# Rows read at a time. Source: engineering choice of 2026-12-01, no external primary source; the results do not depend on it.
+chunk_rows: {low: 100000, central: 500000, high: 1000000}

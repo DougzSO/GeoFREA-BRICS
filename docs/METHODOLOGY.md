@@ -830,7 +830,7 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   13c report that says otherwise is corrected.
 - **Source:** the deck cited in D-60.
 
-## D-62 Capacity factor of gas units: sensitivity and upper-bound statement. APPROVED (author, 2026-11-30). Implementation pending
+## D-62 Capacity factor of gas units: sensitivity and upper-bound statement. APPROVED (author, 2026-11-30). Implemented (S3, 2026-12-01; `config/bra_capacity_factor.yaml`, `src/gfb/economics/ons_cf.py`), no official run
 
 - **Statement:** the base case keeps one fleet capacity factor for every gas unit, and the share of Brazilian gas-fired
   generation that can be replaced is reported as an **upper bound** (expensive units tend to generate less; expected

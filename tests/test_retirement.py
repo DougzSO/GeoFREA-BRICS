@@ -376,8 +376,10 @@ def test_country_tech_keeps_the_base_on_top_and_stores_the_brazilian_variants(mo
         monkeypatch.setattr(module, name, lambda *a: {})
     monkeypatch.setattr(R.MC, "draw_parameters", lambda *a: {"rho": None})
     monkeypatch.setattr(R, "observed_srmc", lambda s, c, u, variant=None: (variant or "base", None, {"variant": variant or "base"}))
-    monkeypatch.setattr(R, "screen", lambda *a: {"obs_seen": a[-3]})
-    rng = SimpleNamespace(stream=lambda *a: None)
+    monkeypatch.setattr(R, "screen", lambda *a, **k: {"obs_seen": a[-3]})
+    monkeypatch.setattr(R, "brazil_unit_capacity_factors", lambda s, u: (None, {}))
+    monkeypatch.setattr(R, "read_cf_config", lambda: {"variants": {}})
+    rng =SimpleNamespace(stream=lambda *a: None)
     res = R.country_tech(settings, None, None, iso, "solar_pv", rng, {iso: (2025, 1.0)})
     assert res["obs_seen"] == "base" and res["observed"] == {"variant": "base"}
     if others is None:

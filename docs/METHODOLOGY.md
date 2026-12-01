@@ -64,8 +64,8 @@ primary-source entry yet and must not be cited in the manuscript until completed
   round in force is 2026-12, checked 2026-12-01; the article states the release and the check date.
 - **Terms note, redistribution (2026-12-01):** the terms forbid redistribution, so no WDPA data or manifests go to
   GitHub (config rule); the article reports aggregate figures only. Derived rasters (`stage_protected`) are not
-  published (D-66 (e), owner decision of 2026-12-01). Whether publishing them would count as redistribution was not
-  asked of UNEP-WCMC.
+  published (D-66 (e), owner decision of 2026-12-01); that line is closed. Maps made from the protected-area layer
+  are put to UNEP-WCMC (pca@unep-wcmc.org) before any publication (OQ-48, L-56).
 - **Source of both notes:** terms summary pasted by the owner, not the full legal terms, read 2026-12-01
   (https://www.unep-wcmc.org/en/wdpa-data-license).
 
@@ -954,7 +954,11 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   `config/protected_coverage.yaml` for reference only, because the gate compares a terrestrial raster), carries the
   label "release not declared", shows the figure with OECMs beside it, and never fails or blocks. The China high
   level (about 18%, OQ-42) is blocked: the configuration rejects a value for it, and it is not run. Official values
-  are a single reading per country, so low = central = high [choice, reversible]. **For G32:** the protected-area
+  are a single reading per country, so low = central = high (owner decision, 2026-12-01; the China high level stays
+  blocked, OQ-42 closed as declared absent, L-54). The permissive level of India stays under the rule of D-31 and is
+  0.00% by the data (190,180 of 190,188 features "Not Reported"); it is declared as a limit of the source (owner
+  decision, 2026-12-01; OQ-47, L-53). The settings keys `observed_dir` and `observed_capacity_tolerance` are
+  unused and are left unchanged (L-55). **For G32:** the protected-area
   rasters on disk still come from the previous loader, and `potential/tables.py` and `economics/joint.py` read them
   without checking the inputs record (`*.inputs.json`); the rasters must be rebuilt and those two readers made to
   check the record before any official figure is taken from them. The circle of (a) has 360 vertices, with the radius solved so that its geodesic area

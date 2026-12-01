@@ -25,9 +25,10 @@ import rasterio
 from rasterio.windows import Window
 
 from gfb.core.config import load_parameters, load_settings
+from gfb.core.memgate import Gate
 from gfb.criteria import core as C
 from gfb.criteria import vectors
-from gfb.criteria.run import TECHS, Ctx, water_buffer_km
+from gfb.criteria.run import TECHS, Ctx, require_wdpa_rasters, water_buffer_km
 from gfb.harmonize import landcover as LC
 from gfb.harmonize import masks as M
 from gfb.potential.fslope import NODATA, SCALE, limits_grid
@@ -55,6 +56,7 @@ def build_tables(ctx: Ctx, params, tech: str, settings, log=_say) -> Path:
     ncls = len(LC.CLASS_CODES)
     wkm = [water_buffer_km(params, lv) for lv in LEVELS]
     buf_km = float(params["protected.sensitivity_buffer_km"].high)
+    require_wdpa_rasters(ctx, params, buffer=True)          # a stale or unregistered raster must not pass (G32-PREP)
     names = {"mask": "country_mask.tif", "flags": "scope_masks.tif", "pvout": "pvout_kwh_kwp_day.tif", "wspd": "wind_speed_100m.tif",
              "cf1": "wind_cf_iec1.tif", "cf2": "wind_cf_iec2.tif", "cf3": "wind_cf_iec3.tif", "lc": "land_cover_fractions.tif",
              "terr": f"terrain_{tech}.tif", "fsc": f"fslope_{tech}.tif", "grp": "wdpa_fractions.tif", "buf": f"wdpa_buffer_{buf_km:g}km.tif",
@@ -166,10 +168,12 @@ def main(argv=None) -> int:
     s = load_settings(Path(a.config))
     params, _ = load_parameters(Path(a.parameters))
     techs = [x for x in a.technologies.split(",") if x] or list(TECHS)
+    gate = Gate.for_settings(s)
     for iso in [x for x in a.countries.split(",") if x] or [c.iso3 for c in s.countries]:
         ctx = Ctx(s, iso)
         for t in techs:
-            build_tables(ctx, params, t, s)
+            with gate.stage(iso, f"tables_{t}"):
+                build_tables(ctx, params, t, s)
     _say("DONE")
     return 0
 

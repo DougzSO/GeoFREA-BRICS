@@ -38,8 +38,18 @@ primary-source entry yet and must not be cited in the manuscript until completed
   data errors (WDPA read in one of three parts; roads silently falling back to OSM).
 - **Source:** `GFB_AUDIT_REPORT.md` and `GFB_DATA_COVERAGE.md`.
 
-## D-04 WDPA. PROPOSED
+## D-04 WDPA. PROPOSED. Download and reading SUPERSEDED by D-63 and D-66 (2026-12-01)
 
+- **Superseded (G32-PREP, 2026-12-01):** the statement below, the rationale and the C5 and C6a notes record the
+  first approach and are kept as history. What the pipeline does now is set by D-63 (one release, 2026-12, for the five
+  countries, India included) and D-66: it reads the pinned country zips of `raw_new/wdpa_2026-12/` through
+  `gfb.io.wdpa` (SHA-256 of each zip against the release marks, one internal release label, point sites with area
+  as geodesic circles, the base variant), it does not call the Protected Planet API, and the "merging all `shp_*`
+  parts" and "token from environment variable" steps no longer apply. The pipeline calls
+  `gfb.io.wdpa.check_single_release` before any country (`gfb.criteria.run.stage_release_check`), and the consumers
+  of `wdpa_fractions.tif` and `wdpa_buffer_<km>km.tif` raise when the raster has no inputs record or one that differs
+  from the release (`require_wdpa_rasters`). The hard exclusion (IUCN Ia, Ib, II) and the graded scores of Table S8 are
+  not changed by this note. Source: D-63, D-66 and `docs/LIMITATIONS.md`.
 - **Statement:** New complete download of the five countries by code (Protected Planet API, token
   from environment variable), merging all parts (`shp_0..n`). Feature count is checked against the
   per-country Protected Planet statistic. Hard exclusion: IUCN categories Ia, Ib, II. Other

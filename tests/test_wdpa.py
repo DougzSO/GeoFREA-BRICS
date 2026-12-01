@@ -594,3 +594,71 @@ def test_restrictive_buffer_has_its_own_record(stage, monkeypatch):
     assert json.loads(record.read_text(encoding="utf-8"))["zip_sha256"] != first["zip_sha256"]
     forbid_reading(monkeypatch)
     RUN.stage_protected(ctx, params, False)
+
+
+# ---- G32-PREP: consumers check the inputs record; the pipeline checks the single release -------------
+
+
+def test_require_rasters_passes_on_fresh_rasters_and_names_the_stale_one(stage):
+    settings, params, _root, _ = stage
+    ctx = RUN.Ctx(settings, "BRA", "restrictive")
+    RUN.stage_protected(ctx, params, False)
+    RUN.require_wdpa_rasters(ctx, params, buffer=True)
+    record = ctx.path("wdpa_fractions.inputs.json")
+    saved = record.read_text(encoding="utf-8")
+    record.unlink()                                                    # a raster of the old loader
+    with pytest.raises(W.WdpaError, match=r"wdpa_fractions\.tif.*no inputs record or one that differs"):
+        RUN.require_wdpa_rasters(ctx, params, buffer=False)
+    record.write_text(saved, encoding="utf-8")
+    [buf] = sorted(ctx.dir.glob("wdpa_buffer_*km.tif"))
+    RUN.require_wdpa_rasters(ctx, params, buffer=False)
+    buf.with_suffix(".inputs.json").unlink()
+    RUN.require_wdpa_rasters(ctx, params, buffer=False)               # the buffer is checked only when asked
+    with pytest.raises(W.WdpaError, match=r"wdpa_buffer_.*km\.tif"):
+        RUN.require_wdpa_rasters(ctx, params, buffer=True)
+
+
+def test_require_rasters_rejects_a_raster_built_from_another_zip(stage):
+    settings, params, root, _ = stage
+    ctx = RUN.Ctx(settings, "BRA")
+    RUN.stage_protected(ctx, params, False)
+    country(root, "BRA", [polygon(1), polygon(2), polygon(3), polygon(4)], [point(11, 50.0)])   # new zip and new marks
+    with pytest.raises(W.WdpaError, match="no inputs record or one that differs"):
+        RUN.require_wdpa_rasters(ctx, params, buffer=False)
+
+
+def test_potential_tables_and_joint_check_the_record_before_reading(stage):
+    from gfb.economics import joint as J
+    from gfb.potential import tables as T
+
+    settings, params, _, _ = stage
+    ctx = RUN.Ctx(settings, "BRA")
+    RUN.stage_protected(ctx, params, False)
+    ctx.path("wdpa_fractions.inputs.json").unlink()
+    with pytest.raises(W.WdpaError, match="no inputs record"):
+        T.build_tables(ctx, params, "solar_pv", settings)
+    with pytest.raises(W.WdpaError, match="no inputs record"):
+        next(J.domain_strips(ctx, params, "solar_pv", settings))
+    with pytest.raises(W.WdpaError, match="no inputs record"):
+        next(J.domain_strips(ctx, params, "solar_pv", settings, raw=True))
+
+
+def test_release_stage_passes_for_five_and_raises_on_a_mismatch(settings):
+    root = settings.paths.data_root
+    five_marks(root)
+    assert [s.iso3 for s in RUN.stage_release_check(settings)] == list(FIVE)
+    five_marks(root, labels={"RUS": "Nov2026"})
+    with pytest.raises(W.WdpaError, match="RUS"):
+        RUN.stage_release_check(settings)
+
+
+def test_criteria_main_checks_the_release_before_any_country(settings, monkeypatch):
+    five_marks(settings.paths.data_root, labels={"CHN": "Nov2026"})
+    monkeypatch.setattr(RUN, "load_settings", lambda *a, **k: settings)
+
+    def fail(*a, **k):
+        raise AssertionError("a country ran before the release check")
+
+    monkeypatch.setattr(RUN, "run_country", fail)
+    with pytest.raises(W.WdpaError, match="CHN"):
+        RUN.main(["--countries", "BRA"])

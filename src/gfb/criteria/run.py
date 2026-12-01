@@ -15,6 +15,7 @@ four criteria; every pixel with ``f_avail > 0`` is in the domain and weighs ``A 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import json
 import sys
 import time
@@ -26,6 +27,7 @@ import rasterio
 from rasterio.windows import Window
 
 from gfb.core.config import assert_stage_ready, load_parameters, load_settings
+from gfb.core.memgate import Gate
 from gfb.core.rng import RunRng, write_rng_manifest
 from gfb.core.schemas import Parameter, Settings
 from gfb.criteria import core as C
@@ -172,6 +174,41 @@ def _built_from(raster: Path, record: dict) -> bool:
     return raster.is_file() and saved.is_file() and json.loads(saved.read_text(encoding="utf-8")) == record
 
 
+def _wdpa_records(ctx: Ctx, cfg: dict, source, variant: str, buf_km: float) -> tuple[dict, dict]:
+    """The inputs record of ``wdpa_fractions.tif`` and of ``wdpa_buffer_<km>km.tif`` for the pinned source."""
+    g = ctx.grid
+    record = {"release": source.release, "zip_sha256": source.sha256, "variant": variant, "rules": cfg,
+              "grid": {"west": g.west, "north": g.north, "res": g.res, "height": g.height, "width": g.width,
+                       "lon_convention": g.lon_convention},
+              "fine_factor": FINE_FACTOR, "groups": list(vectors.WDPA_GROUPS)}
+    return record, {**record, "buffer_km": buf_km}
+
+
+def require_wdpa_rasters(ctx: Ctx, params, buffer: bool) -> None:
+    """Consumers of the protected-area rasters (potential tables, joint tables, competitiveness) call this before
+    reading them: each raster needs an inputs record that equals the one of the pinned release, rules and grid, or the
+    call raises (no silent fallback). ``buffer`` also checks the restrictive buffer raster. The base variant is the one
+    of the base and central scenarios (S7)."""
+    buf_km = float(params["protected.sensitivity_buffer_km"].high)
+    cfg = wdpa.load_config()
+    variant = vectors.scenario_rule(vectors.load_coverage_config(), "central")["reader_variant"]
+    source = wdpa.release_source(cfg, ctx.settings.paths.data_root, ctx.iso)
+    record, buf_record = _wdpa_records(ctx, cfg, source, variant, buf_km)
+    checks = [(ctx.path("wdpa_fractions.tif"), record)]
+    if buffer:
+        checks.append((ctx.path(f"wdpa_buffer_{buf_km:g}km.tif"), buf_record))
+    for raster, expected in checks:
+        if not _built_from(raster, expected):
+            raise wdpa.WdpaError(f"{ctx.iso}: {raster.name} has no inputs record or one that differs from release "
+                                 f"{source.release}, its rules or the grid; rebuild it with gfb.criteria.run")
+
+
+def stage_release_check(settings: Settings) -> list:
+    """First pipeline stage that touches protected areas: one release for the five countries, every zip against its
+    size and SHA-256 (D-63, D-66). Any difference raises; a download is never started here."""
+    return wdpa.check_single_release(wdpa.load_config(), settings.paths.data_root)
+
+
 def stage_protected(ctx: Ctx, params, force: bool) -> dict[str, int]:
     """Group shares (central and permissive scenarios) and, for the restrictive scenario, the share within the
     buffer of any designated polygon (D-31).
@@ -185,12 +222,7 @@ def stage_protected(ctx: Ctx, params, force: bool) -> dict[str, int]:
     cfg = wdpa.load_config()
     variant = vectors.scenario_rule(vectors.load_coverage_config(), ctx.protected)["reader_variant"]   # S7: the base
     source = wdpa.release_source(cfg, ctx.settings.paths.data_root, ctx.iso)
-    g = ctx.grid
-    record = {"release": source.release, "zip_sha256": source.sha256, "variant": variant, "rules": cfg,
-              "grid": {"west": g.west, "north": g.north, "res": g.res, "height": g.height, "width": g.width,
-                       "lon_convention": g.lon_convention},
-              "fine_factor": FINE_FACTOR, "groups": list(vectors.WDPA_GROUPS)}
-    buf_record = {**record, "buffer_km": buf_km}
+    record, buf_record = _wdpa_records(ctx, cfg, source, variant, buf_km)
     need_groups = force or not (_built_from(out, record) and cnt_path.is_file())
     need_buf = ctx.protected == "restrictive" and (force or not _built_from(buf, buf_record))
     if not need_groups and not need_buf:
@@ -480,18 +512,27 @@ def render_maps(ctx: Ctx, fig_dir: Path) -> None:
 
 
 def run_country(settings: Settings, params, iso: str, force: bool, maps: bool, rng: RunRng,
-                protected: str = "central", water: str = "central", tag: str = "") -> dict[str, object]:
+                protected: str = "central", water: str = "central", tag: str = "", gate: Gate | None = None) -> dict[str, object]:
     t0 = time.time()
     ctx = Ctx(settings, iso, protected, water, tag)
     qc = settings.data_dir("outputs") / "qc"
     qc.mkdir(parents=True, exist_ok=True)
+
+    def stage(name: str):                       # the free-memory gate (G32-PREP); without a gate the stage runs as before
+        return gate.stage(iso, name) if gate is not None else contextlib.nullcontext()
+
     _say(f"== {iso}: criteria (protected {protected}, water buffer {water})")
-    stage_terrain(ctx, params, force)
-    counts = stage_protected(ctx, params, force)
-    stage_water(ctx, params, force)
-    stage_distances(ctx, force)
+    with stage("terrain"):
+        stage_terrain(ctx, params, force)
+    with stage("protected"):
+        counts = stage_protected(ctx, params, force)
+    with stage("water"):
+        stage_water(ctx, params, force)
+    with stage("distances"):
+        stage_distances(ctx, force)
     _say(f"-- {iso} criteria pass")
-    acc = criteria_pass(ctx, params)
+    with stage("criteria_pass"):
+        acc = criteria_pass(ctx, params)
     report: dict[str, object] = {"country": iso, "draft": True, "scenario": {"protected": protected, "water_buffer": water,
                                  "water_buffer_km": water_buffer_km(params, water)}, "wdpa_polygons_by_group": counts, "techs": {}}
     gate_fail = []
@@ -622,6 +663,7 @@ def main(argv=None) -> int:
                     help="only write the coverage and variants report (G15-S7) to OUT_DIR, read only, no pipeline run")
     a = ap.parse_args(argv)
     s = load_settings(Path(a.config))
+    stage_release_check(s)
     if a.protected_coverage:
         isos = [x for x in a.countries.split(",") if x] or [c.iso3 for c in s.countries]
         write_coverage_report(protected_coverage_report(s, isos), Path(a.protected_coverage))
@@ -633,10 +675,11 @@ def main(argv=None) -> int:
     assum = [n for n in reqs["criteria"] if params[n].is_author_assumption]
     _say(f"DRAFT run: {len(open_names)} OPEN parameters in use (provisional central values); {len(assum)} AUTHOR_ASSUMPTION")
     rng = RunRng(s.rng.root_seed)
+    gate = Gate.for_settings(s)
     isos = [x for x in a.countries.split(",") if x] or [c.iso3 for c in s.countries]
     pairs: list[dict] = []
     for iso in isos:
-        r = run_country(s, params, iso, a.force, not a.no_maps, rng, a.protected, a.water_buffer, a.tag)
+        r = run_country(s, params, iso, a.force, not a.no_maps, rng, a.protected, a.water_buffer, a.tag, gate)
         for _, x in r["correlation"].items():
             pairs += x.get("pairs", [])
     qc = s.data_dir("outputs") / "qc"

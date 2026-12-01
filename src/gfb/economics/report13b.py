@@ -10,6 +10,7 @@ import numpy as np
 
 from gfb.core.config import load_settings
 from gfb.economics.propose import ISO, TECHS
+from gfb.economics.report_variants import bra_variant_lines
 
 COLORS = {"1.00": "#08519c", "0.85": "#d94801", "0.70": "#238b45"}
 NAME = {"solar_pv": "solar PV", "wind_onshore": "onshore wind"}
@@ -216,6 +217,7 @@ def main(argv=None) -> int:
             L.append(f"| {iso} | {o['status']} | {o['kind']}; {o['units_matched']} of {o['units_total']} units | {b['n_matched_units']} | SRMC / bound: median {b['median_ratio_srmc_to_bound']:.2f} | {b['p25']:.2f} to {b['p75']:.2f} | n/a | share of units below the bound {100 * b['share_units_srmc_below_bound']:.0f}% |")
         else:
             L.append(f"| {iso} | {o['status']} | {o.get('detail', '')} | 0 | n/a | n/a | n/a | n/a |")
+    L += bra_variant_lines(res, R100, mid)
     L += ["\n## Break-even carbon price (D-51)\n",
           f"Share of the operating fossil capacity replaceable in energy (full coverage of the generation within {R100} km) when the carbon price is at least the value shown (capture rate {mid}); the second figure adds the firming adder (D-52b). "
           f"A unit is counted when `max(0, (LCOE / capture - going-forward cost) / emission factor)` is at most the price.\n",

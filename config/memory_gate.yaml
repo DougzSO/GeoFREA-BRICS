@@ -1,0 +1,13 @@
+# G32-PREP item 11: free physical memory required before a country stage starts, in GB. A new file on purpose: settings.yaml, parameters.yaml and
+# economics.yaml are hashed by the sensitivity run (C14) and are not touched.
+# The gate level is "central" unless a command asks for another one; low is the weakest gate, high the strictest.
+min_free_gb:
+  low: 1.0          # gate of the G32 session routine (free memory of at least 1.0 GB before a run)
+  central: 1.2      # gate measured in the S8b run (queue entry S8b)
+  high: 1.5         # strict level for a country that has not been measured
+# Per-country override, same shape as min_free_gb. Left empty until the RUS rasterization (plan item 1) is measured: IND is the only country with a
+# measurement (3,260 MiB commit, 2,041 MiB working set, minimum free 0.30 GB, L5), and a gate must not be set from a hypothesis (~1.9 GB for RUS).
+by_country: {}
+# Interval of the sampler that records the minimum free memory during a stage. Engineering choice of 2026-12-01, no external source; the gate does not depend on it.
+sample_seconds: 2.0
+source: "Queue entry S8b (measured gate 1.2 GB); L5 report (IND measurement); G32 plan P6 and item 11."

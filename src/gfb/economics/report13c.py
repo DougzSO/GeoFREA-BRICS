@@ -10,6 +10,7 @@ from gfb.core.config import load_settings
 from gfb.economics.anchors import anchor_budgets
 from gfb.economics.budget_grid import grid_index_for_pct
 from gfb.economics.propose import ISO
+from gfb.economics.report_variants import bra_variant_lines
 
 
 def _q(d, i=0, nd=1, scale=1.0):
@@ -41,8 +42,9 @@ def main(argv=None) -> int:
                      f"ratio modelled SRMC / bound: median {b['median_ratio_srmc_to_bound']:.2f} | IQR {b['p25']:.2f} to {b['p75']:.2f} | share of units with SRMC below the bound {100 * b['share_units_srmc_below_bound']:.0f}% | n/a |")
         else:
             L.append(f"| {iso} | {o['status']} | {o.get('detail', '')} | - | - | - | - | - | - |")
-    L += ["\nBRA: the observed CVU replaces the modeled SRMC of the matched units only in the retirement screen of Command 13b (summarized in the table above); the investment scenarios of Command 13c do not use it. IND: only a validation bound (L-36).\n",
-          "## Anchors of the budget axis (D-54d), USD billion per year of 2024 and % of the GDP\n", "| Country | GDP (USD bn) | (i) current investment | (ii) official plan | (iii) Paris-compatible (2 degrees) |", "|---|---|---|---|---|"]
+    L += ["\nBRA: the observed CVU replaces the modeled SRMC of the matched units only in the retirement screen of Command 13b (summarized in the table above); the investment scenarios of Command 13c do not use it. IND: only a validation bound (L-36).\n"]
+    L += bra_variant_lines(ret, f"{s.competitiveness.map_radius_km:g}", f"{s.competitiveness.map_capture_rate:.2f}")
+    L += ["## Anchors of the budget axis (D-54d), USD billion per year of 2024 and % of the GDP\n", "| Country | GDP (USD bn) | (i) current investment | (ii) official plan | (iii) Paris-compatible (2 degrees) |", "|---|---|---|---|---|"]
     for iso in ISO:
         a = anchors[iso]["anchors"]
 

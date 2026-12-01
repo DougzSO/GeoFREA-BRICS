@@ -63,9 +63,9 @@ primary-source entry yet and must not be cited in the manuscript until completed
 - **Terms note, release (2026-12-01):** the terms ask to use the most recent version and to check for updates. The
   round in force is 2026-12, checked 2026-12-01; the article states the release and the check date.
 - **Terms note, redistribution (2026-12-01):** the terms forbid redistribution, so no WDPA data or manifests go to
-  GitHub (config rule); the article reports aggregate figures only. Whether derived rasters (`stage_protected`) may be
-  published is open (hypothesis: they may count as redistribution); to be settled at the reader task or by asking
-  UNEP-WCMC.
+  GitHub (config rule); the article reports aggregate figures only. Derived rasters (`stage_protected`) are not
+  published (D-66 (e), owner decision of 2026-12-01). Whether publishing them would count as redistribution was not
+  asked of UNEP-WCMC.
 - **Source of both notes:** terms summary pasted by the owner, not the full legal terms, read 2026-12-01
   (https://www.unep-wcmc.org/en/wdpa-data-license).
 
@@ -486,7 +486,9 @@ primary-source entry yet and must not be cited in the manuscript until completed
   conservative extras of D-57 (the wording "every designated WDPA polygon" did not describe the code, which applies no
   status filter); **permissive** = only IUCN Ia, Ib and II; **restrictive** = every WDPA polygon of the country layer
   plus a 2 km buffer (range 0-2 km of MCKENNA et al., Table 2). The `protected` criterion and the six scores
-  (`protected.score.*`) leave the TOPSIS and the configuration.
+  (`protected.score.*`) leave the TOPSIS and the configuration. **Amended by D-66 (author, 2026-12-01):** the central
+  level follows the base of D-66; that amendment does not state whether the permissive and restrictive levels use the
+  same site filters.
 - **Rationale:** the sources read treat protected areas as exclusion (McKenna Table 2: about 20 studies, buffers 0-2 km; IUCN
   WCPA Technical Note 19). No source supports graded scores (OQ-02 closed by this decision).
 - **Source:** MCKENNA et al. (arXiv:2103.09781), Table 2; IUCN WCPA (2024), see `docs/PARAMETER_SOURCES.md`.
@@ -718,7 +720,7 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
 - **Statement:** variance-based global sensitivity (Saltelli sampling, Sobol indices S1 and ST, SALib) of the headline outputs, per country: technical potential (GW) and median LCOE of the available area per technology, and, at the reference scenario of D-55 (1% of the GDP for ten years, D-54), the share of the fossil generation displaced and MtCO2/yr avoided. (a) The factors are the parameters already in range in the configuration, varied over the same ranges and with the same triangular shape (D-43, D-46) as the Monte Carlo: the usable fractions of the land-cover classes as **one aggregate factor per technology** (every class at the same quantile of its own range), power density, slope limit, water buffer, minimum capacity factor (D-41), protection scenario (categorical with the probabilities of D-31), CAPEX, fixed O&M, WACC, lifetime, connection (spur line), POI, and, for the displacement outputs, the firming adder, the thermal efficiency (one quantile for all the classes), the fossil fleet capacity factor and the emission factor (one quantile for coal and gas). (b) Fuel prices and the scale of the perturbation of the AHP weights are **not sampled**: the fuel prices enter only the short-run marginal cost (competitiveness and break-even carbon price of Commands 13 and 13b), and the AHP weights only the suitability ranking P(top 25%) of Command 10; none enters the available area, the LCOE or the purchase order of D-54, so a sampled index would be zero by the definition of the function and would add nothing. (c) The model is the same code path as the pipeline, evaluated for batches of parameter sets from the tables by bin (Command 11), the joint tables (12a) and the coarse cells (13); no raster is reprocessed; the purchase pass reproduces `investment_<ISO>.json` exactly on the pipeline draws. For the displacement outputs the two technologies move together (group sensitivity: the factor of the same name is the same quantile in solar PV and wind), because they share the thermal units and the budget; the potential and LCOE outputs are per technology. (d) N is the base sample of the design (no second order, N x (k + 2) evaluations), doubled until the largest change of ST between N/2 and N is below 0.05; the first N/2 base points of the design are a valid design of N/2; S1 and ST with 95% bootstrap intervals; the sum of S1 is checked against 1 plus a tolerance (AUTHOR_ASSUMPTION, `settings.yaml`). (e) RNG by D-17: the seed of every design comes from the stream `sobol_<output>` of the country x technology; a numerical test of the independence of the streams (rank correlation across countries, technologies and analyses) and of the same-seed pattern of the code of source A (two calls of `default_rng(42).triangular` with different parameters are perfectly rank-correlated) is run before any statement about it. (f) Variance decomposition of the spatial LCOE (R4.3): total variance of the LCOE of the cells of the joint table (area weights at the central parameters) under the economic draws, into economic parameters, location, the resource alone (CF bin), the connection alone (distance bin) and the interaction.
 - **Source:** SOBOL, I. M. Global sensitivity indices for nonlinear mathematical models and their Monte Carlo estimates. Mathematics and Computers in Simulation, v. 55, p. 271-280, 2001; SALTELLI, A. et al. Variance based sensitivity analysis of model output. Design and estimator for the total sensitivity index. Computer Physics Communications, v. 181, p. 259-270, 2010; HERMAN, J.; USHER, W. SALib: an open-source Python library for sensitivity analysis. Journal of Open Source Software, v. 2, n. 9, 2017.
 
-## D-57 Protected areas: comparable core and conservative extras. APPROVED (author, 2026-11-30). Implementation pending: part (e) in code (`8fb84f4`, `7303205`), real run pending
+## D-57 Protected areas: comparable core and conservative extras. APPROVED (author, 2026-11-30). AMENDED by D-66 (author, 2026-12-01). Implementation pending: part (e) in code (`8fb84f4`, `7303205`), real run pending
 
 - **Statement:** the same rule applies to the five countries. (a) For reporting and for the gate of D-22, the protected
   layer is split in two parts: the **comparable core** (the sites counted by the Protected Planet coverage method, which
@@ -727,15 +729,19 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   biosphere reserves and similar). The split is **operational and conservative**. It is not a statement about the legal
   status of a category: the October 2026 release of Protected Planet lists the Eco-Sensitive Zones and Areas and the
   Recorded Forest Areas of India as national designations, with the status under review. The composition of the core of
-  India is **open** and is decided by the author after the official attribute table of the release is obtained. (b) The
-  base scenario **keeps the extras** in the exclusion (declared conservative choice). (c) The area of the extras is
+  India is **open** and is decided by the author after the official attribute table of the release is obtained
+  (decided on 2026-12-01: D-66 amendment, OQ-41). (b) The base scenario **keeps the extras** in the exclusion (declared
+  conservative choice). **Amended by D-66 (author, 2026-12-01):** proposed sites, eco-sensitive zones and areas and
+  biosphere-reserve points that are not OECMs leave the base, which also holds no OECM; see D-66 (g) to (l) for what
+  stays and for the variants. (c) The area of the extras is
   reported per country and category (km2 and share of the territory), with a sensitivity scenario without them. (d) The
   10% gate of D-22 becomes code with a test and applies to the **comparable core** against the official terrestrial
   coverage that Protected Planet publishes for the **same release** as the layer (author, 2026-11-30). The release,
   year and definition are recorded with the value. While no figure of the same release is available, the gate is
   recorded as **not evaluable**, which is not a pass. The World Bank value (ER.LND.PTLD.ZS) and national figures are
   listed for information and are not used by the gate. If the official figure counts a category that this decision
-  places among the extras, the author decides how to compare before the result is used. (e) China: the public data lack
+  places among the extras, the author decides how to compare before the result is used. (D-66 (h), 2026-12-01: the
+  gate compares protected areas only, with the figure including OECMs reported beside it.) (e) China: the public data lack
   the restricted sites (L-04); the upper bound of the effect and a sensitivity that applies the official coverage as a
   uniform reduction of the available area are reported, without changing the method. A candidate source is first reported
   as a sensitivity; it replaces the public layer only if its origin (authorship, publication and method) is confirmed,
@@ -852,8 +858,9 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   after seeing the result for South Africa. Release in force: December 2026; API snapshots and zips of 2026-12-01 (UTC;
   for the zips, inferred from the file modification time). Result: China, Russia and South Africa
   `PASSED_WITH_EXCEPTIONS`; Brazil and India `NOT PASSED`, accepted by the owner with limits unchanged. The API states no
-  release (inferred from the download day, OQ-45). The official terrestrial coverage values of the country pages are
-  pending. Data and manifests are not published on GitHub. Source: owner decisions; no external primary source.
+  release (inferred from the download day, OQ-45). The official coverage values of the country statistics were read on
+  2026-12-01 and state no release or date (D-66, amendment). Data and manifests are not published on GitHub. Source:
+  owner decisions; no external primary source.
 - **Rationale:** releases of different months are not comparable between countries.
 - **Source:** UNEP-WORLD CONSERVATION MONITORING CENTRE; INTERNATIONAL UNION FOR CONSERVATION OF NATURE. Protected
   Planet: the world database on protected and conserved areas. Release December 2026. Available at:
@@ -893,7 +900,7 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   treatment of D-66 is not implemented.
 - **Source:** owner decisions of 2026-12-01; no external primary source.
 
-## D-66 Downstream use of the protected-area sites. APPROVED (author, 2026-12-01). Implementation pending
+## D-66 Downstream use of the protected-area sites. APPROVED (author, 2026-12-01). AMENDED (author, 2026-12-01). Implementation pending
 
 - **Statement:** the pipeline reads the release of D-63 from the country zips, pinned by the SHA-256 recorded in the
   release marks (`manifests/wdpa_release_marks_2026-12.csv`, path relative to the data root). Reading from the zips
@@ -910,8 +917,57 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   replacing the single release of D-63.
 - **Limitation:** the circle of (a) stands for a site whose boundary is not given. The memory needed to read the India
   zip has not been measured.
-- **Source:** owner decisions of 2026-12-01; no external primary source. UNEP-WORLD CONSERVATION MONITORING CENTRE,
-  coverage method: [pending] (page not read for this decision).
+- **Source:** owner decisions of 2026-12-01; no external primary source. UNEP-WORLD CONSERVATION MONITORING CENTRE.
+  Calculating protected area and OECM coverage. Protected Planet, 2024. Page dated 25 October 2024. Available at:
+  https://www.protectedplanet.net/en/resources/calculating-protected-area-coverage. Accessed: 1 dec. 2026 (read for
+  the amendment below, not for the original statement).
+- **Amendment (author, 2026-12-01).** The statement above is kept as approved and is read with this amendment, which
+  applies to the five countries. [page] marks what the coverage-method page says; [choice] marks a choice of this study.
+  - (g) **Status.** Proposed and Not Reported sites leave the base exclusion in every country [page: both are excluded
+    from coverage; choice: the same filter on the base]. The base counts Designated, Established and Inscribed sites
+    [choice: the page names no counted status]; release 2026-12 holds no status other than these and Proposed. This
+    **reverses** (b) and the earlier answer to OQ-44, by which Proposed sites stayed in the base exclusion as extras,
+    and amends D-57 (b). A variant includes the Proposed sites [choice].
+  - (h) **Protected areas and OECMs.** The base mask holds protected areas only [choice]; protected areas with OECMs is
+    a variant [choice]. The gate of D-22, as amended by D-57 (d), compares protected areas only with the official
+    terrestrial protected-area cover, and the figure with OECMs is reported beside it [page: the two are calculated
+    separately and a combined figure is also given; choice: gate on protected areas only].
+  - (i) **UNESCO-MAB.** A biosphere-reserve point that is not an OECM is outside the base [page: biosphere reserves not
+    reported as OECMs are excluded from coverage]; a variant adds its circle [choice]. A biosphere-reserve polygon
+    recorded as an OECM follows the OECM rule of (h): outside the base, inside the variant with OECMs [choice; page:
+    biosphere reserves reported as OECMs are included in coverage]. Biosphere-reserve polygons that are protected areas
+    are not changed by this amendment: they stay in the base as extras under D-57 (b) [choice; page: excluded].
+  - (j) **Points.** A point with `REP_AREA` > 0 enters as a geodesic circle of that area, except as stated in (i)
+    [page: points are buffered with the reported area; choice: geodesic circle]. A point without area is excluded and
+    counted [page: excluded]. OECM points follow (h). There is no area ceiling [choice; the page states none].
+  - (k) **Point areas of Brazil.** Points with a suspect reported area stay protected areas with the published area.
+    Nothing is downloaded and the national register of conservation units (CNUC) is not consulted [choice]. The
+    indications that hectares were recorded as km2 are neither confirmed nor corrected (L-48). A sensitivity variant
+    without the circles of the points of Brazil is reported only and is never the base [choice].
+  - (l) **India.** The base holds the protected areas that are not Proposed, without the eco-sensitive zones and areas
+    [choice; the page names neither eco-sensitive nor forest-law categories]; leaving out the eco-sensitive zones and
+    areas also amends D-57 (b). Forest-law categories stay in the base; a variant removes them [choice]. The
+    designations "Protected" and "Protected Area" count as other national protected areas [choice] (L-51). The groups
+    of designations are in OQ-41.
+  - (m) **Variants.** With Proposed sites (g); with OECMs (h); with the circles of the biosphere-reserve points (i);
+    without the circles of the points of Brazil (k); India without the forest-law categories (l). None is the base.
+    D-57 (c) otherwise stands; this amendment defines no variant that adds the eco-sensitive zones and areas back.
+  - (n) **Order of decisions (disclosure).** The amendment was fixed on 2026-12-01 after the official coverage values
+    below and sums of the reported point areas had been read. It is not an independent test against those values (L-52).
+- **Official coverage values (read on 2026-12-01 at 14:25).** Country statistics of the Protected Planet API, percent of
+  the land and of the marine area covered by protected areas:
+
+  | Country | Land (%) | Marine (%) |
+  |---|---|---|
+  | BRA | 41.23 | 27.89 |
+  | CHN | 15.58 | 4.82 |
+  | IND | 19.81 (20.85 with OECMs) | 0.15 (0.59 with OECMs) |
+  | RUS | 11.46 | 2.21 |
+  | ZAF | 9.79 | 15.43 |
+
+  The API statistics state no release or date. Whether they count as figures of the release of D-63, as the gate of
+  D-57 (d) requires, is not decided here. Site counts disagree between the sources for South Africa and Russia (L-50).
+  Source: UNEP-WORLD CONSERVATION MONITORING CENTRE. Protected Planet API: country statistics. Accessed: 1 dec. 2026.
 
 ## Observed thermal costs (Command 13c, item 1)
 

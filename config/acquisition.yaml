@@ -81,6 +81,22 @@ wdpa:
     # Source: owner decision of 2026-11-30 (D2c-1); "Coastal" and "Marine" are left out.
     land_realms: [Terrestrial]
 
+  # register and verify with --low-memory: how the data are read and the limits of the run. It changes no
+  # check, tolerance or result; the union of the report-only area figures is not computed.
+  low_memory:
+    use: central
+    work_subdir: interim/wdpa_lowmem     # under the data root: temporary files, one directory per run
+    stream_chunk_bytes: 1048576          # block of the streamed copy and of the incremental JSON reader
+    progress_every: 2000                 # API sites between two progress lines
+    # Features read at a time from one shapefile. Source: engineering choice of 2026-12-01, no external primary
+    # source; the results do not depend on it. --batch-features replaces it.
+    batch_features: {low: 100, central: 500, high: 2000}
+    # Limits. Source: owner decision of 2026-12-01; one value decided, so the three levels are equal.
+    min_free_gb: {low: 0.8, central: 0.8, high: 0.8}         # free physical memory needed to open any data
+    max_commit_gb: {low: 1.0, central: 1.0, high: 1.0}       # commit of the process; --max-commit-gb replaces it
+    # Read from the zip, when present, for an informative count. Never a check.
+    informative_column: DESIG_ENG
+
   ensure:
     use: central
     versions_subdir: wdpa_api            # under raw_subdir: one directory per promoted version

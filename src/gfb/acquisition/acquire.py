@@ -17,11 +17,16 @@ The token is read only from the variable named in ``config/acquisition.yaml``, t
 environment or else from the ``.env`` file of the repository root. It travels only in the
 ``Authorization: Bearer`` header, and is never printed, written or placed in an error message.
 Data and manifests are written outside the repository. Manifest paths are relative to the data root.
+
+``register`` and ``verify`` accept ``--low-memory`` (module ``lowmem``): the same checks, with the zip
+streamed to temporary files, the layers read in batches and the sites kept on disk. The union of the
+report-only area figures is then not computed, and the report states the mode and the memory peaks.
 """
 
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 import gzip
 import hashlib
@@ -40,6 +45,7 @@ import urllib.parse
 import urllib.request
 import zipfile
 import zlib
+from array import array
 from collections import Counter
 from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime
@@ -68,6 +74,7 @@ RELEASE_DECLARED = "declared by the owner; confirm on the site page"
 RELEASE_BY_OWNER = "declared by owner (source: {})"      # fetch --release-month
 PARTIAL_DIR, STATE_FILE, STATE_VERSION = "_partial", "state.json", 1
 RETRYABLE = {429, 500, 502, 503, 504}
+UNION_NOT_COMPUTED = "report-only figure not computed"
 
 
 class AcquisitionError(Exception):
@@ -420,13 +427,21 @@ def load_download(path: Path) -> dict:
 def download_problems(row: dict, doc: dict, api: dict) -> list[str]:
     """Why a downloaded country is not complete (empty when it is). A site without a key is an error."""
     sites = doc["sites"]
-    required = [*api["fields"], "geometry"]
-    lacking = sum(any(k not in s for k in required) for s in sites)
+    lacking = sum(lacks_key(s, api) for s in sites)
+    unique = 0 if lacking else len({s["site_id"] for s in sites})
+    return count_problems(row, doc["total_count"], len(sites), unique, lacking)
+
+
+def lacks_key(site: dict, api: dict) -> bool:
+    return any(k not in site for k in [*api["fields"], "geometry"])
+
+
+def count_problems(row: dict, total: int, in_file: int, unique: int, lacking: int) -> list[str]:
+    """``download_problems`` from the counts of one downloaded file."""
     if lacking:
         raise AcquisitionError(f"{row['country']}: download incomplete, {lacking} sites lack a required key")
-    total = doc["total_count"]
     counts = {
-        "sites in the file": len(sites), "unique site ids": len({s["site_id"] for s in sites}),
+        "sites in the file": in_file, "unique site ids": unique,
         "total_announced in the manifest": row["total_announced"],
         "total_obtained in the manifest": row["total_obtained"],
     }
@@ -687,13 +702,16 @@ def release_tag(release: str) -> str:
     return MONTHS[int(m.group(2)) - 1] + m.group(1)
 
 
-def read_layer(shp: Path, zc: dict, may_lack: tuple = ()) -> tuple[list[dict], list[str]]:
-    """The records and column names of one shapefile. A column of ``may_lack`` that is absent reads as None."""
+def read_layer(shp: Path, zc: dict, may_lack: tuple = (), **window) -> tuple[list[dict], list[str]]:
+    """The records and column names of one shapefile. A column of ``may_lack`` that is absent reads as None.
+
+    ``window`` (``skip_features``, ``max_features``) reads one batch of the features.
+    """
     import shapely
     from pyogrio.raw import read
     from pyproj import CRS
 
-    meta, _, wkb, data = read(shp)
+    meta, _, wkb, data = read(shp, **window)
     if not meta["crs"] or not CRS.from_user_input(meta["crs"]).equals(
             CRS.from_user_input(zc["crs"]), ignore_axis_order=True):
         raise AcquisitionError(f"{shp.name}: CRS is {meta['crs']}, expected {zc['crs']}")
@@ -720,16 +738,42 @@ def parse_geometry(parser: Callable, source, geometry_type: str) -> tuple[object
         return None, GeometryError(geometry_type, f"{type(exc).__name__}: {exc}").info
 
 
-def read_site_zip(path: Path, cfg: dict, iso3: str, release: str) -> dict:
-    """Validate the nested zip and read every layer. A missing or unexpected part is an error."""
+class InMemory:
+    """Where ``read_site_zip`` puts the extracted files and the features: all features in ``records``."""
+
+    def __init__(self):
+        self.records: list[dict] = []
+
+    def workdir(self):
+        return tempfile.TemporaryDirectory(prefix="gfb_wdpa_")
+
+    def open_inner(self, outer: zipfile.ZipFile, name: str, tmp: str) -> zipfile.ZipFile:
+        return zipfile.ZipFile(io.BytesIO(outer.read(name)))
+
+    def extract(self, inner: zipfile.ZipFile, member: str, folder: Path) -> None:
+        (folder / member).write_bytes(inner.read(member))
+
+    def layer(self, shp: Path, zc: dict, may_lack: tuple, layer: str) -> tuple[int, list[str]]:
+        """The number of features and the column names of one shapefile."""
+        got, cols = read_layer(shp, zc, may_lack)
+        self.records += [{**r, "layer": layer} for r in got]
+        return len(got), cols
+
+
+def read_site_zip(path: Path, cfg: dict, iso3: str, release: str, store=None) -> dict:
+    """Validate the nested zip and read every layer. A missing or unexpected part is an error.
+
+    ``store`` extracts the files and keeps the features; by default in memory (``InMemory``).
+    """
+    store = InMemory() if store is None else store
     zc = cfg["zip"]
     tag = release_tag(release)
     try:
         outer = zipfile.ZipFile(path)
     except (OSError, zipfile.BadZipFile) as exc:
         raise AcquisitionError(f"{path.name}: not a readable zip ({type(exc).__name__})") from None
-    listing, records, fields, parts = [], [], None, []
-    with outer, tempfile.TemporaryDirectory(prefix="gfb_wdpa_") as tmp:
+    listing, fields, parts = [], None, []
+    with outer, store.workdir() as tmp:
         names = outer.namelist()
         if len(names) != len(set(names)):
             raise AcquisitionError("the zip repeats a member name")
@@ -747,75 +791,139 @@ def read_site_zip(path: Path, cfg: dict, iso3: str, release: str) -> dict:
             if budget < 0:
                 raise AcquisitionError("uncompressed size exceeds the limit")
             try:
-                inner = zipfile.ZipFile(io.BytesIO(outer.read(name)))
+                inner = store.open_inner(outer, name, tmp)
                 sizes = {i.filename: i.file_size for i in inner.infolist()}
             except (zipfile.BadZipFile, OSError) as exc:
                 raise AcquisitionError(f"{name}: not a readable zip ({type(exc).__name__})") from None
-            listing += [{"name": f"{name}!/{m}", "bytes": n} for m, n in sizes.items()]
-            layers = {zc["layer_name"].format(release=tag, iso3=iso3, layer=k): k
-                      for k in zc["required_layers"] + zc["optional_layers"]}
-            unknown = sorted(m for m in sizes if m.lower().endswith((".shp", ".zip")) and m[:-4] not in layers)
-            if unknown:
-                raise AcquisitionError(f"{name}: unexpected members {unknown}")
-            for base, layer in layers.items():
-                present = [s for s in zc["sidecars"] if f"{base}.{s}" in sizes]
-                if not present and layer in zc["optional_layers"]:
-                    continue
-                lacking = sorted(set(zc["sidecars"]) - set(present))
-                if lacking:
-                    raise AcquisitionError(f"{name}: layer {layer} lacks {lacking}")
-                folder = Path(tmp) / f"{part}"
-                folder.mkdir(exist_ok=True)
-                for s in zc["sidecars"] + zc["optional_sidecars"]:
-                    member = f"{base}.{s}"
-                    if member in sizes:
-                        budget -= sizes[member]
-                        if budget < 0:
-                            raise AcquisitionError("uncompressed size exceeds the limit")
-                        try:
-                            (folder / member).write_bytes(inner.read(member))
-                        except (zipfile.BadZipFile, OSError) as exc:
-                            raise AcquisitionError(f"{name}: {member} unreadable ({type(exc).__name__})") from None
-                may_lack = tuple(zc["absent_in_points"]) if layer == "points" else ()
-                got, cols = read_layer(folder / f"{base}.shp", zc, may_lack)
-                # the polygon layer of the first part is read first and gives the reference columns
-                if fields is not None and cols != [c for c in fields if c in cols or c not in may_lack]:
-                    raise AcquisitionError(f"{name}: layer {layer} has other columns than the previous layer")
-                fields = fields or cols
-                records += [{**r, "layer": layer} for r in got]
-                parts.append({"part": part, "layer": layer, "features": len(got)})
-    if not records:
+            with contextlib.closing(inner):
+                listing += [{"name": f"{name}!/{m}", "bytes": n} for m, n in sizes.items()]
+                layers = {zc["layer_name"].format(release=tag, iso3=iso3, layer=k): k
+                          for k in zc["required_layers"] + zc["optional_layers"]}
+                unknown = sorted(m for m in sizes if m.lower().endswith((".shp", ".zip")) and m[:-4] not in layers)
+                if unknown:
+                    raise AcquisitionError(f"{name}: unexpected members {unknown}")
+                for base, layer in layers.items():
+                    present = [s for s in zc["sidecars"] if f"{base}.{s}" in sizes]
+                    if not present and layer in zc["optional_layers"]:
+                        continue
+                    lacking = sorted(set(zc["sidecars"]) - set(present))
+                    if lacking:
+                        raise AcquisitionError(f"{name}: layer {layer} lacks {lacking}")
+                    folder = Path(tmp) / f"{part}"
+                    folder.mkdir(exist_ok=True)
+                    for s in zc["sidecars"] + zc["optional_sidecars"]:
+                        member = f"{base}.{s}"
+                        if member in sizes:
+                            budget -= sizes[member]
+                            if budget < 0:
+                                raise AcquisitionError("uncompressed size exceeds the limit")
+                            try:
+                                store.extract(inner, member, folder)
+                            except (zipfile.BadZipFile, OSError) as exc:
+                                raise AcquisitionError(
+                                    f"{name}: {member} unreadable ({type(exc).__name__})") from None
+                    may_lack = tuple(zc["absent_in_points"]) if layer == "points" else ()
+                    features, cols = store.layer(folder / f"{base}.shp", zc, may_lack, layer)
+                    # the polygon layer of the first part is read first and gives the reference columns
+                    if fields is not None and cols != [c for c in fields if c in cols or c not in may_lack]:
+                        raise AcquisitionError(f"{name}: layer {layer} has other columns than the previous layer")
+                    fields = fields or cols
+                    parts.append({"part": part, "layer": layer, "features": features})
+    if not any(p["features"] for p in parts):
         raise AcquisitionError("the zip has no features")
-    return {"listing": listing, "parts": parts, "fields": fields, "records": records}
+    return {"listing": listing, "parts": parts, "fields": fields, "records": store.records}
+
+
+class ZipSummary:
+    """Counts of the features of a zip, fed in the order of reading, in one batch or in many."""
+
+    def __init__(self):
+        self.vertices = array("q")
+        self.ids: set = set()
+        self.empty = self.unreadable = 0
+        self.largest: dict = {}
+        self.counts = {k: Counter() for k in ("geometry_types", "site_type", "legal_status", "parent_iso3")}
+
+    def add(self, records: list[dict]) -> None:
+        import shapely
+
+        for r in records:
+            g = r["geometry"]
+            empty = g is None or g.is_empty
+            n = 0 if empty else int(shapely.get_num_coordinates(g))
+            self.vertices.append(n)
+            self.ids.add(r["site_id"])
+            self.empty += empty
+            self.unreadable += bool(r.get("geometry_error"))
+            if not self.largest or n > self.largest["vertices"]:     # the first of the largest ones
+                self.largest = {"site_id": r["site_id"], "vertices": n, "layer": r["layer"]}
+            self.counts["geometry_types"]["none" if empty else g.geom_type] += 1
+            for key in ("site_type", "legal_status", "parent_iso3"):
+                self.counts[key][str(r[key])] += 1
+
+    def result(self) -> dict:
+        return {
+            "features": len(self.vertices),
+            "unique_site_id": len(self.ids),
+            "features_without_geometry": self.empty - self.unreadable,
+            "features_with_geometry_error": self.unreadable,
+            "vertices_total": sum(self.vertices),
+            "vertices_median": statistics.median(self.vertices),
+            "largest_geometry": self.largest,
+            **{k: dict(v) for k, v in self.counts.items()},
+        }
 
 
 def zip_summary(content: dict) -> dict:
-    import shapely
+    summary = ZipSummary()
+    summary.add(content["records"])
+    return summary.result()
 
-    records = content["records"]
-    geometries = [r["geometry"] for r in records]
-    empty = [g is None or g.is_empty for g in geometries]
-    unreadable = sum(bool(r.get("geometry_error")) for r in records)
-    vertices = [0 if e else int(shapely.get_num_coordinates(g)) for g, e in zip(geometries, empty, strict=True)]
-    biggest = max(range(len(records)), key=vertices.__getitem__)
-    return {
-        "features": len(records),
-        "unique_site_id": len({r["site_id"] for r in records}),
-        "features_without_geometry": sum(empty) - unreadable,
-        "features_with_geometry_error": unreadable,
-        "vertices_total": sum(vertices),
-        "vertices_median": statistics.median(vertices),
-        "largest_geometry": {"site_id": records[biggest]["site_id"], "vertices": vertices[biggest],
-                             "layer": records[biggest]["layer"]},
-        "geometry_types": dict(Counter("none" if e else g.geom_type for g, e in zip(geometries, empty, strict=True))),
-        "site_type": dict(Counter(str(r["site_type"]) for r in records)),
-        "legal_status": dict(Counter(str(r["legal_status"]) for r in records)),
-        "parent_iso3": dict(Counter(str(r["parent_iso3"]) for r in records)),
-    }
+
+class Normal:
+    """How ``register`` and ``verify`` hold the data. This one keeps everything in memory.
+
+    ``lowmem.LowMemory`` replaces the methods; the checks stay in ``register``, ``verify`` and ``compare``.
+    """
+
+    keep_geometry = True      # False: no geometry is kept after its site and no union is computed
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *failure) -> None:
+        pass
+
+    def checkpoint(self) -> None:
+        pass
+
+    def zip_content(self, path: Path, cfg: dict, iso3: str, release: str) -> tuple[dict, dict]:
+        """The content of the zip and its summary."""
+        content = read_site_zip(path, cfg, iso3, release)
+        return content, zip_summary(content)
+
+    def api_side(self, path: Path, row: dict, cfg: dict) -> tuple[dict, int, list[str]]:
+        """The sites of the API file, the announced total and the problems of the download."""
+        doc = load_download(path)
+        problems = download_problems(row, doc, cfg["api"])
+        return by_site(api_records(doc["sites"])), doc["total_count"], problems
+
+    def zip_side(self, path: Path, cfg: dict, iso3: str, release: str) -> dict:
+        return by_site(read_site_zip(path, cfg, iso3, release)["records"])
+
+    def report_fields(self, *sides) -> dict:
+        """Fields added to a report; ``verify`` gives the two sides of the comparison."""
+        return {}
 
 
 def register(cfg: dict, zip_path: Path, iso3: str, release: str, root: Path, manifest_dir: Path,
-             downloaded_on: str | None = None) -> dict:
+             downloaded_on: str | None = None, mode: Normal | None = None) -> dict:
+    with mode or Normal() as held:
+        return _register(cfg, zip_path, iso3, release, root, manifest_dir, downloaded_on, held)
+
+
+def _register(cfg: dict, zip_path: Path, iso3: str, release: str, root: Path, manifest_dir: Path,
+              downloaded_on: str | None, mode: Normal) -> dict:
     zip_path, root = zip_path.resolve(), root.resolve()
     if not zip_path.is_file():
         raise AcquisitionError(f"zip not found: {zip_path.name}")
@@ -838,8 +946,7 @@ def register(cfg: dict, zip_path: Path, iso3: str, release: str, root: Path, man
         raise AcquisitionError(f"{iso3} is already registered with another file or release")
     check_same_date(rows, iso3, release, accessed[:10])
 
-    content = read_site_zip(zip_path, cfg, iso3, release)
-    summary = zip_summary(content)
+    content, summary = mode.zip_content(zip_path, cfg, iso3, release)
     rel = zip_path.relative_to(root).as_posix()
     row = {
         "country": iso3, "url": cfg["country_page"].format(iso3=iso3), "release_month": release,
@@ -850,9 +957,10 @@ def register(cfg: dict, zip_path: Path, iso3: str, release: str, root: Path, man
     }
     report = {"manifest_row": old[0] if old else row, "release_in_file_names": release_tag(release),
               "parts": content["parts"], "fields": content["fields"], "summary": summary,
-              "content": content["listing"]}
-    net.atomic_write_bytes(manifest_dir / f"wdpa_zip_{iso3}_{release}.json",
-                           json.dumps(report, indent=1, ensure_ascii=False).encode("utf-8"))
+              "content": content["listing"], **mode.report_fields()}
+    blob = json.dumps(report, indent=1, ensure_ascii=False).encode("utf-8")
+    mode.checkpoint()     # the last point where a run can stop without writing anything
+    net.atomic_write_bytes(manifest_dir / f"wdpa_zip_{iso3}_{release}.json", blob)
     if old:
         _say(f"{iso3}: already registered with the same hash; no new manifest row")
     else:
@@ -1066,20 +1174,25 @@ def area_pair(api: float, site: float) -> dict:
     return {"area_km2_api": api, "area_km2_zip": site, "rel": api / site - 1 if site else None}
 
 
-def scope_figures(ids: list[int], measured: dict, groups: dict[str, set], to_equal_area) -> dict:
+def scope_figures(ids: list[int], measured: dict, groups: dict[str, set], to_equal_area,
+                  union_figure: bool = True) -> dict:
     """Total area difference and weight of the sites outside tolerance over ``ids``. Report only, no limit.
 
     ``sum`` adds the sites, so an overlap between sites counts more than once (the basis of the area
-    lock); ``union`` dissolves them first. Weights are shares of the summed area.
+    lock); ``union`` dissolves them first. Weights are shares of the summed area. Without
+    ``union_figure`` the union is declared as not computed.
     """
     total = {side: sum(measured[side][i]["area_km2"] for i in ids) for side in ("api", "zip")}
     out = {"sites": len(ids), "limit": None, "sum": area_pair(total["api"], total["zip"])}
-    try:
-        union = {side: polygon_area([p for i in ids for p in measured[side][i]["polygons"]], to_equal_area)[0]
-                 for side in ("api", "zip")}
-        out["union"] = area_pair(union["api"], union["zip"])
-    except GeometryError as exc:
-        out["union"] = {"error": exc.info["message"]}
+    if not union_figure:
+        out["union"] = {"not_computed": UNION_NOT_COMPUTED}
+    else:
+        try:
+            union = {side: polygon_area([p for i in ids for p in measured[side][i]["polygons"]], to_equal_area)[0]
+                     for side in ("api", "zip")}
+            out["union"] = area_pair(union["api"], union["zip"])
+        except GeometryError as exc:
+            out["union"] = {"error": exc.info["message"]}
     out["outside_tolerance"] = {}
     for name, group in groups.items():
         inside = [i for i in ids if i in group]
@@ -1089,8 +1202,9 @@ def scope_figures(ids: list[int], measured: dict, groups: dict[str, set], to_equ
     return out
 
 
-def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dict,
-            problems: list[str] | None = None) -> dict:
+def compare(api: Mapping[int, dict], site: Mapping[int, dict], total_api: int, vc: dict,
+            problems: list[str] | None = None, *, keep_geometry: bool = True,
+            checkpoint: Callable = lambda: None) -> dict:
     """The API against the site zip, with the tolerance level named in ``vc['use']``.
 
     Hard locks: complete download, total geometric area and no untreated geometry error (a geometry
@@ -1104,6 +1218,10 @@ def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dic
     outside tolerance (``point_one_side``). Points on both sides are never tested, so they are left
     out of the denominator of the outlier fraction. Any other matched site without ``gis_area`` is an
     error.
+
+    Without ``keep_geometry`` only the figures of a site are kept after it (``polygons`` becomes
+    whether it had any) and the union of the report-only area figures is not computed. ``checkpoint``
+    is called once per site.
     """
     from pyproj import Geod, Transformer
     from shapely.errors import ShapelyError
@@ -1131,15 +1249,19 @@ def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dic
         if n % 200 == 0 or n == len(everyone):
             eta = (time.monotonic() - start) / n * (len(everyone) - n)
             _say(f"  site {n}/{len(everyone)}, about {eta:.0f}s left")
+        checkpoint()
+        current = {}      # the measures of this site, with their geometry
         for side, sites in sides.items():
             if i in sites:
-                m = measured[side][i] = measure(sites[i], to_equal_area)
+                m = current[side] = measure(sites[i], to_equal_area)
+                measured[side][i] = m if keep_geometry else {
+                    **m, "polygons": bool(m["polygons"]), "types": tuple(sys.intern(t) for t in m["types"])}
                 if m["error"]:
                     errors.append({"site_id": i, "side": side, **m["error"]})
         if i not in matched:
             continue
         a, z = api[i], site[i]
-        ma, mz = measured["api"][i], measured["zip"][i]
+        ma, mz = current["api"], current["zip"]
         point_sides = [side for side, m in (("api", ma), ("zip", mz)) if is_point_site(m)]
         if len(point_sides) == 2:
             both_points.append(i)
@@ -1267,8 +1389,8 @@ def compare(api: dict[int, dict], site: dict[int, dict], total_api: int, vc: dic
         "note": "report only, no limit; matched sites without geometry error; land by the realm of the zip",
         "land_realms": land_realms,
         "matched_by_realm": dict(Counter("; ".join(sorted(site[i]["realm"])) or "not stated" for i in compared)),
-        "all_realms": scope_figures(compared, measured, groups, to_equal_area),
-        "land": scope_figures(land, measured, groups, to_equal_area)
+        "all_realms": scope_figures(compared, measured, groups, to_equal_area, keep_geometry),
+        "land": scope_figures(land, measured, groups, to_equal_area, keep_geometry)
         if any(site[i]["realm"] for i in compared) else {"not_available": "the zip states no realm"},
     }
     return {
@@ -1335,24 +1457,31 @@ def percent(value: float | None, sign: str = "+") -> str:
     return "not available" if value is None else f"{value:{sign}.2%}"
 
 
-def verify(cfg: dict, iso3: str, root: Path, manifest_dir: Path, report_dir: Path | None = None) -> dict:
+def verify(cfg: dict, iso3: str, root: Path, manifest_dir: Path, report_dir: Path | None = None,
+           mode: Normal | None = None) -> dict:
     """Compare the recorded API download of one country with its recorded zip. No network, no token."""
+    with mode or Normal() as held:
+        return _verify(cfg, iso3, root, manifest_dir, report_dir, held)
+
+
+def _verify(cfg: dict, iso3: str, root: Path, manifest_dir: Path, report_dir: Path | None, mode: Normal) -> dict:
     api_row = only_row(read_manifest(manifest_dir / API_MANIFEST), iso3, API_MANIFEST)
     zip_row = only_row(read_manifest(manifest_dir / ZIP_MANIFEST), iso3, ZIP_MANIFEST)
     vc = cfg["verify"]
     max_gap = vc["max_gap_days"][vc["use"]]
     gap = check_window(api_row, zip_row, iso3, max_gap)
-    doc = load_download(verified_file(root, api_row))
-    problems = download_problems(api_row, doc, cfg["api"])
-    content = read_site_zip(verified_file(root, zip_row), cfg, iso3, zip_row["release_month"])
-    result = compare(by_site(api_records(doc["sites"])), by_site(content["records"]),
-                     doc["total_count"], vc, problems)
+    api, total, problems = mode.api_side(verified_file(root, api_row), api_row, cfg)
+    site = mode.zip_side(verified_file(root, zip_row), cfg, iso3, zip_row["release_month"])
+    result = compare(api, site, total, vc, problems, keep_geometry=mode.keep_geometry, checkpoint=mode.checkpoint)
     result = {"country": iso3, "release_month": zip_row["release_month"],
               "download_day_utc": zip_row["accessed_utc"][:10],
               "api_download_day_utc": api_row["accessed_utc"][:10], "gap_days": gap, "max_gap_days": max_gap,
-              "api_sha256": api_row["sha256"], "zip_sha256": zip_row["sha256"], **result}
+              "api_sha256": api_row["sha256"], "zip_sha256": zip_row["sha256"], **result,
+              **mode.report_fields(api, site)}
     report = (report_dir or manifest_dir) / f"wdpa_verify_{iso3}_{zip_row['release_month']}.json"
-    net.atomic_write_bytes(report, json.dumps(result, indent=1).encode("utf-8"))
+    blob = json.dumps(result, indent=1).encode("utf-8")
+    mode.checkpoint()     # the last point where a run can stop without writing anything
+    net.atomic_write_bytes(report, blob)
     print_verify(result)
     _say(f"  report: {report}")
     _say(f"{iso3}: {result['result']}")
@@ -1390,8 +1519,9 @@ def print_verify(result: dict) -> None:
             _say(f"  {scope} (no limit): not available, {f['not_available']}")
             continue
         outside = f["outside_tolerance"]
+        union = f["union"].get("not_computed") or percent(f["union"].get("rel"))
         _say(f"  {scope} (no limit): {f['sites']} sites, total area API against zip {percent(f['sum']['rel'])} (sum), "
-             f"{percent(f['union'].get('rel'))} (union)")
+             f"{union} (union)")
         for name in ("any", "vertex"):
             w = outside[name]
             _say(f"    outside tolerance ({name}): {w['sites']} sites, weight {percent(w['weight_zip'], '')} zip, "
@@ -1669,12 +1799,17 @@ def main(argv=None, env: Mapping[str, str] | None = None) -> int:
                    help="accept requests on another UTC day of the same month; recorded in date_basis")
     p.add_argument("--release-month", help="YYYY-MM declared by the owner; default: month of the download day")
     p.add_argument("--release-source", help="where the declared month comes from; goes with --release-month")
-    p = sub.add_parser("register", parents=[common])
+    memory = argparse.ArgumentParser(add_help=False)
+    memory.add_argument("--low-memory", action="store_true",
+                        help="stream to temporary files under the data root; the union figure is not computed")
+    memory.add_argument("--batch-features", type=int, help="with --low-memory: features read at a time")
+    memory.add_argument("--max-commit-gb", type=float, help="with --low-memory: commit limit of the process")
+    p = sub.add_parser("register", parents=[common, memory])
     p.add_argument("--zip", required=True)
     p.add_argument("--country", required=True)
     p.add_argument("--release", required=True, help="release month YYYY-MM, as declared by the owner")
     p.add_argument("--downloaded-on", help="YYYY-MM-DD; default: file modification time (UTC)")
-    p = sub.add_parser("verify", parents=[common])
+    p = sub.add_parser("verify", parents=[common, memory])
     p.add_argument("--country", required=True)
     p.add_argument("--report-dir", help="default: the manifest directory")
     p = sub.add_parser("ensure", parents=[common], help="keep the API data of all countries complete and recent")
@@ -1696,22 +1831,36 @@ def main(argv=None, env: Mapping[str, str] | None = None) -> int:
         report_dir = Path(a.report_dir) if getattr(a, "report_dir", None) else None
         if any(p.resolve().is_relative_to(REPO) for p in (root, manifest_dir, report_dir) if p):
             raise AcquisitionError("data, manifests and reports must be outside the repository")
+        mode = None
+        if getattr(a, "low_memory", False):
+            from gfb.acquisition.lowmem import LowMemory
+
+            mode = LowMemory(cfg, root, a.command, a.country, batch_features=a.batch_features,
+                             max_commit_gb=a.max_commit_gb)
+        elif getattr(a, "batch_features", None) is not None or getattr(a, "max_commit_gb", None) is not None:
+            raise AcquisitionError("--batch-features and --max-commit-gb go with --low-memory")
         if a.command == "fetch":
             fetch(cfg, wanted, root, manifest_dir, os.environ if env is None else env, env_file=ENV_FILE,
                   resume=a.resume, allow_day_change=a.allow_day_change, release_month=a.release_month,
                   release_source=a.release_source)
         elif a.command == "register":
-            register(cfg, Path(a.zip), a.country, a.release, root, manifest_dir, a.downloaded_on)
+            register(cfg, Path(a.zip), a.country, a.release, root, manifest_dir, a.downloaded_on, mode)
         elif a.command == "ensure":
             ensure(cfg, root, manifest_dir, os.environ if env is None else env, freeze=a.freeze, offline=a.offline,
                    env_file=ENV_FILE)
         else:
-            return 0 if verify(cfg, a.country, root, manifest_dir, report_dir)["passed"] else 1
+            return 0 if verify(cfg, a.country, root, manifest_dir, report_dir, mode)["passed"] else 1
     except AcquisitionError as exc:
         print(f"ERROR: {exc}", file=sys.stderr, flush=True)
+        return 2
+    except MemoryError:
+        print("ERROR: out of memory; no report was written", file=sys.stderr, flush=True)
         return 2
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    # run the imported module, not this __main__ copy: ``lowmem`` raises the exceptions of the former
+    from gfb.acquisition.acquire import main as run
+
+    sys.exit(run())

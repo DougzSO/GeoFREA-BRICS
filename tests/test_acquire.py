@@ -2,6 +2,7 @@
 import gzip
 import io
 import json
+import sys
 import traceback
 import urllib.error
 import urllib.parse
@@ -15,6 +16,7 @@ from shapely.errors import GEOSException
 from shapely.geometry import GeometryCollection, LineString, Point, box, mapping
 
 from gfb.acquisition import acquire as aq
+from gfb.acquisition import lowmem as lm
 
 TOKEN = "SYNTHETIC-credential-0123456789"
 VAR = "PROTECTED_PLANET_API_KEY"
@@ -1463,3 +1465,242 @@ def test_command_line_passes_the_checkpoint_flags(blocks, tmp_path, monkeypatch)
     assert aq.main([*args, "--resume"], env={VAR: TOKEN}) == 2
     assert aq.main([*args, "--resume", "--allow-day-change"], env={VAR: TOKEN}) == 0
     assert rows(tmp_path)[0]["release_basis"] == "declared by owner (source: site page)"
+
+
+# ---- low-memory mode (G15-D3) ------------------------------------------------------------
+
+
+def probe(free=4.0, commit=0.2):
+    """Fake memory counters, in GB, so that no test depends on the machine."""
+    return lambda: {"free": int(free * lm.GIB), "peak_working_set": int(commit * lm.GIB),
+                    "peak_commit": int(commit * lm.GIB)}
+
+
+def low(cfg, root, command, batch=3, **kwargs):
+    kwargs.setdefault("probe", probe())
+    return lm.LowMemory(cfg, root, command, "ZAF", batch_features=batch, **kwargs)
+
+
+def mixed_case(cfg, root):
+    """Polygons, parcels over two layers, points, every kind of exception and a bad geometry."""
+    area = aq_area(square(1))
+    points = {**{i: ZIP_POINTS[i] for i in range(201, 211)}, 7: Point(27.05, -29.95), 221: Point(61, -30)}
+    shapes = {**MANY, 220: square(1), 121: square(121)}
+    realms = {i: "Marine" if i > 90 else "Terrestrial" for i in [*shapes, *points]}
+    zip_path = make_zip(root / "in", shapes, gis_area=area, points=points, realms=realms)
+    api = [site(i, gis_area=str(area), realm={"name": realms[i]}) for i in MANY]
+    other_gis_area(5)(api)
+    api[2] = site(3, geometry=None, gis_area=str(area))
+    api[5] = site(6, geojson={"geometry": {"type": "Polygon", "coordinates": [[[25, -30], [25.1, -30]]]}},
+                  gis_area=str(area))
+    api[8] = site(9, geometry=square(9, 0.12), gis_area=str(area), name="Área nº 9", designation=None)
+    api[9] = site(10, geometry=GeometryCollection([square(10), LineString([(31, -30), (32, -29)])]),
+                  gis_area=str(area))
+    api += [api_point(i) for i in range(201, 211)]
+    api += [site(220, geometry=Point(40.22, -30), gis_area=None), api_point(221), site(500, geometry=square(1))]
+    fetch(cfg, root, open_fn=server(api))
+    return zip_path
+
+
+def without_allowed_differences(result):
+    """The report without the union figures and the block of the mode."""
+    out = json.loads(json.dumps(result))
+    out.pop("execution", None)
+    for scope in ("all_realms", "land"):
+        out["area_figures"][scope].pop("union", None)
+    return out
+
+
+@pytest.mark.parametrize("batch", [1, 3, 500])
+def test_low_memory_register_and_verify_equal_the_normal_mode(cfg, tmp_path, capsys, batch):
+    cfg["low_memory"]["stream_chunk_bytes"] = 64
+    path = mixed_case(cfg, tmp_path)
+    manifests, other = tmp_path / "manifests", tmp_path / "other"
+    normal = aq.register(cfg, path, "ZAF", "2026-11", tmp_path, manifests, "2026-11-30")
+    held = aq.register(cfg, path, "ZAF", "2026-11", tmp_path, other, "2026-11-30",
+                       low(cfg, tmp_path, "register", batch))
+    execution = held.pop("execution")
+    assert held == normal and (manifests / aq.ZIP_MANIFEST).read_bytes() == (other / aq.ZIP_MANIFEST).read_bytes()
+    assert execution["mode"] == "low_memory" and execution["batch_features"] == batch
+    assert execution["informative"]["not_available"] == "column absent"
+
+    expected = aq.verify(cfg, "ZAF", tmp_path, manifests, tmp_path / "a")
+    capsys.readouterr()
+    got = aq.verify(cfg, "ZAF", tmp_path, manifests, tmp_path / "b", low(cfg, tmp_path, "verify", batch))
+    out = capsys.readouterr().out
+    assert without_allowed_differences(got) == without_allowed_differences(expected)
+    for scope in ("all_realms", "land"):
+        assert got["area_figures"][scope]["union"] == {"not_computed": "report-only figure not computed"}
+        assert "rel" in expected["area_figures"][scope]["union"]
+    assert "report-only figure not computed (union)" in out and "low-memory peaks" in out
+    saved = json.loads((tmp_path / "b" / "wdpa_verify_ZAF_2026-11.json").read_text(encoding="utf-8"))
+    assert saved == json.loads(json.dumps(got)) and saved["execution"]["peak_commit_mb"] > 0
+    # the case holds what it claims to hold
+    assert expected["exceptions"]["only_api"] == [500] and 121 in expected["exceptions"]["only_zip"]
+    reasons = expected["exceptions"]["count_by_reason"]
+    assert all(reasons[k] for k in ("gis_area", "area", "vertex", "point_one_side"))
+    assert expected["unverified"]["site_ids"] == [6]
+    assert expected["area_not_applicable"]["matched_points_on_both_sides"]
+    assert expected["report_only"]["api_without_geometry"] == [3]
+    assert expected["report_only"]["non_polygon_parts"]["api"]["lines"] == 1
+    assert not (tmp_path / "interim" / "wdpa_lowmem").exists()     # temporary files removed after success
+
+
+def test_the_sites_on_disk_equal_the_grouping_in_memory(cfg, tmp_path):
+    """Parcels of one site, in several batches: same sums, values, realms, errors and geometry order."""
+    base = {"name": "a", "designation": "d", "legal_status": "s", "iucn_category": "c", "site_type": "PA"}
+    records = [
+        {**base, "site_id": 1, "gis_area": 0.1, "geometry": square(1), "geometry_error": None, "realm": "Marine"},
+        {**base, "site_id": 2, "gis_area": None, "geometry": Point(1, 2), "geometry_error": None, "realm": None},
+        {**base, "site_id": 1, "gis_area": 0.2, "geometry": None, "geometry_error": {"message": "x"},
+         "realm": "Terrestrial"},
+        {**base, "site_id": 1, "name": "b", "gis_area": 0.3, "geometry": Point(3, 4, 5), "geometry_error": None,
+         "realm": "Marine"},
+    ]
+    with low(cfg, tmp_path, "verify") as run:
+        store = run.store("zip")
+        for r in records:
+            store.add([r])
+        expected = aq.by_site(records)
+        assert list(store) == list(expected) and len(store) == 2 and 1 in store and 3 not in store
+        for i, want in expected.items():
+            got = store[i]
+            assert {**got, "geometries": list(got["geometries"])} == want
+            assert bool(got["geometries"]) == bool(want["geometries"])
+        with pytest.raises(KeyError):
+            store[3]
+
+
+def test_low_memory_counts_the_informative_column_without_a_check(cfg, tmp_path):
+    cfg["low_memory"]["informative_column"] = "DESIG"     # present in the synthetic layers
+    area = aq_area(square(1))
+    path = make_zip(tmp_path / "in", SHAPES, gis_area=area, points={7: Point(25, -25)})
+    report = aq.register(cfg, path, "ZAF", "2026-11", tmp_path, tmp_path / "manifests", "2026-11-30",
+                         low(cfg, tmp_path, "register"))
+    assert report["execution"]["informative"]["features_with_value"] == 5
+    assert report["execution"]["informative"]["features_differing_from_designation"] == 0
+    api = [site(1, designation={"name": "Other"}, gis_area=str(area))]
+    api += [site(i, gis_area=str(area)) for i in (2, 3, 4)]
+    api.append(site(7, geometry=Point(25, -25), gis_area=None))
+    fetch(cfg, tmp_path, open_fn=server(api))
+    result = aq.verify(cfg, "ZAF", tmp_path, tmp_path / "manifests", mode=low(cfg, tmp_path, "verify"))
+    informative = result["execution"]["informative"]
+    assert (informative["matched_sites"], informative["api_designation_not_among_zip_values"]) == (5, 1)
+    assert [c["name"] for c in result["checks"]] == [
+        "download_complete", "total_geometric_area_rel", "untreated_geometry_errors", "ids_one_side_fraction",
+        "outlier_sites_fraction"]
+
+
+def test_low_memory_aborts_before_opening_data_without_free_memory(cfg, tmp_path, monkeypatch):
+    path = make_zip(tmp_path / "in", SHAPES)
+
+    def opened(*args, **kwargs):
+        raise AssertionError("data was opened")
+
+    monkeypatch.setattr(aq.net, "sha256_file", opened)
+    monkeypatch.setattr(aq, "read_site_zip", opened)
+    with pytest.raises(aq.AcquisitionError, match=r"free memory is 0.70 GB, below the 0.8 GB"):
+        aq.register(cfg, path, "ZAF", "2026-11", tmp_path, tmp_path / "manifests", "2026-11-30",
+                    low(cfg, tmp_path, "register", probe=probe(free=0.7)))
+    assert not (tmp_path / "manifests").exists() and not (tmp_path / "interim").exists()
+
+
+def rising(after, high=1.5):
+    """Counters whose peak commit passes the limit after ``after`` readings."""
+    calls = []
+
+    def read():
+        calls.append(1)
+        return probe(commit=high if len(calls) > after else 0.2)()
+    return read
+
+
+@pytest.mark.parametrize("command", ["register", "verify"])
+@pytest.mark.parametrize("moment", ["early", "before the report"])
+def test_low_memory_stops_at_the_commit_limit_without_a_report_and_keeps_the_files(cfg, tmp_path, command, moment):
+    area = aq_area(square(1))
+    path = make_zip(tmp_path / "in", SHAPES, gis_area=area)
+    fetch(cfg, tmp_path, open_fn=server([site(i, gis_area=str(area)) for i in SHAPES]))
+    if command == "verify":
+        register(cfg, tmp_path, path)
+
+    def run(manifests, mode):
+        if command == "verify":
+            return aq.verify(cfg, "ZAF", tmp_path, tmp_path / "manifests", tmp_path / manifests, mode)
+        return aq.register(cfg, path, "ZAF", "2026-11", tmp_path, tmp_path / manifests, "2026-11-30", mode)
+
+    readings = []
+    run("counted", low(cfg, tmp_path, command, 1, probe=lambda: readings.append(1) or probe()()))
+    # the last reading is that of the exit, and the one before it that of the check before the write
+    after = 2 if moment == "early" else len(readings) - 2
+    mode = low(cfg, tmp_path, command, 1, probe=rising(after))
+    with pytest.raises(aq.AcquisitionError, match="above the limit of 1.0 GB; no report was written"):
+        run("stopped", mode)
+    assert not (tmp_path / "stopped").exists()
+    assert mode.folder.is_dir() and any(mode.folder.iterdir())
+
+
+def test_low_memory_keeps_the_temporary_files_when_the_zip_is_refused(cfg, tmp_path):
+    path = make_zip(tmp_path / "in", SHAPES, drop=".dbf")
+    mode = low(cfg, tmp_path, "register")
+    with pytest.raises(aq.AcquisitionError, match="lacks \\['dbf'\\]"):
+        aq.register(cfg, path, "ZAF", "2026-11", tmp_path, tmp_path / "manifests", "2026-11-30", mode)
+    assert any(mode.folder.iterdir()) and not (tmp_path / "manifests").exists()
+
+
+@pytest.mark.parametrize("chunk", [1, 7, 4096])
+def test_the_incremental_reader_equals_the_whole_document(tmp_path, chunk):
+    doc = {"accessed_utc": NOW, "headers": {"Warning": ['299 "x"']}, "sites": [
+        {"site_id": i, "name": 'Ñ, "sites": [ ] }', "gis_area": 1.5e-7, "n": None, "t": True,
+         "geometry": {"type": "Point", "coordinates": [i + 0.125, -30]}} for i in range(5)],
+        "total_count": 12345678, "url": "https://host/", "without_geometry": 0}
+    for k, value in enumerate((doc, {**doc, "sites": []})):
+        path = tmp_path / f"{k}.json.gz"
+        path.write_bytes(gzip.compress(json.dumps(value, ensure_ascii=False, indent=k or None).encode()))
+        header = {}
+        sites = list(lm.stream_download(path, header, chunk))
+        assert sites == value["sites"]
+        assert {**header, "sites": sites} == aq.load_download(path)
+
+
+@pytest.mark.parametrize("text", ['{"sites": [{"site_id": 1}', '{"sites": []} x', '{"total_count": 1}', "[]"])
+def test_the_incremental_reader_refuses_a_broken_document(tmp_path, text):
+    path = tmp_path / "bad.json.gz"
+    path.write_bytes(gzip.compress(text.encode()))
+    with pytest.raises(aq.AcquisitionError, match="download"):
+        list(lm.stream_download(path, {}, 4))
+
+
+def test_low_memory_from_the_command_line(cfg, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(lm, "memory_probe", probe())
+    monkeypatch.setattr(aq, "load_config", lambda: cfg)
+    area = aq_area(square(1))
+    path = make_zip(tmp_path / "in", SHAPES, gis_area=area)
+    fetch(cfg, tmp_path, open_fn=server([site(i, gis_area=str(area)) for i in SHAPES]))
+    data = ["--data-root", str(tmp_path)]
+    register_args = ["register", "--zip", str(path), "--country", "ZAF", "--release", "2026-11",
+                     "--downloaded-on", "2026-11-30", *data]
+    assert aq.main([*register_args, "--low-memory", "--batch-features", "2"], env={}) == 0
+    verify_args = ["verify", "--country", "ZAF", *data]
+    assert aq.main([*verify_args, "--low-memory", "--max-commit-gb", "0.5"], env={}) == 0
+    saved = json.loads((tmp_path / "manifests" / "wdpa_verify_ZAF_2026-11.json").read_text(encoding="utf-8"))
+    assert saved["result"] == aq.PASSED and saved["execution"]["max_commit_gb"] == 0.5
+    capsys.readouterr()
+    assert aq.main([*register_args, "--batch-features", "2"], env={}) == 2
+    assert aq.main([*verify_args, "--low-memory", "--max-commit-gb", "0.1"], env={}) == 2
+    err = capsys.readouterr().err
+    assert "go with --low-memory" in err and "above the limit of 0.1 GB" in err
+
+
+def test_the_memory_limits_come_from_the_configuration():
+    configured = aq.load_config()["low_memory"]
+    assert configured["min_free_gb"]["central"] == 0.8 and configured["max_commit_gb"]["central"] == 1.0
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="the counters of Windows")
+def test_the_memory_counters_are_read():
+    seen = lm.memory_probe()
+    assert seen["peak_working_set"] > 0 and seen["peak_commit"] > 0 and seen["free"] > 0
+    for _ in range(3000):     # one reading per site: it must not keep memory (it kept 15 KB, 44 MB here)
+        last = lm.memory_probe()
+    assert last["peak_commit"] - seen["peak_commit"] < 10 * lm.MIB

@@ -1,0 +1,49 @@
+gem_unit_id,gem_plant,gem_unit,deck_num,aneel_ceg,grade,decision,cause
+G100000107066,Itaqui power station,--,176,UTE.CM.MA.029700-3.1,A,accept_with_caveat,Distance 8.4 km. The name Itaqui also names a rice-husk record.
+G100000105359,Jorge Lacerda power station,Unit 5,25,UTE.CM.SC.027093-8.1,B,reject,No GEM name or alias equals the assigned ANEEL record 'Jorge Lacerda III'. Assignment of the unit to deck block 25 is inferred from the ANEEL capacity and year.
+G100000105360,Jorge Lacerda power station,Unit 6,25,UTE.CM.SC.027093-8.1,B,reject,No GEM name or alias equals the assigned ANEEL record 'Jorge Lacerda III'. Assignment of the unit to deck block 25 is inferred from the ANEEL capacity and year.
+G100000105361,Jorge Lacerda power station,Unit 7,24,UTE.CM.SC.027094-6.1,B,reject,No GEM name or alias equals the assigned ANEEL record 'Jorge Lacerda IV'. Assignment of the unit to deck block 24 is inferred from the ANEEL capacity and year.
+G100000107746,Pampa Sul power station,Unit 1,107,UTE.CM.RS.032282-2.1,A,accept,
+G100000108097,Porto do Pecém power station,"Plant I Unit 1, timepoint 1",167,UTE.CM.CE.029720-8.1,A,accept_with_caveat,Distance 8.1 km. ANEEL record Porto do Pecém I covers both units (720 MW). The name Porto do Pecém also names a gas record.
+G100000108098,Porto do Pecém power station,"Plant I Unit 2, timepoint 1",167,UTE.CM.CE.029720-8.1,A,accept_with_caveat,Distance 8.1 km. ANEEL record Porto do Pecém I covers both units (720 MW). The name Porto do Pecém also names a gas record.
+G100000108099,Porto do Pecém power station,Plant II Unit 1,163,UTE.CM.CE.030098-5.1,A,accept,
+G100000108133,Presidente Médici Candiota power station,Presidente Médici-C power station Unit 5,156,UTE.CM.RS.029767-4.1,A,accept_with_caveat,ANEEL name: Candiota III. Distance 2.6 km.
+G100000406831,Araucária power station,1-1,48,UTE.GN.PR.027733-9.1,A,accept,
+G100000406830,Aureliano Chaves power station,1-1,63,UTE.GN.MG.001096-0.1,A,accept,
+G100000406829,Baixada Fluminense power station,1-1,211,UTE.GN.RJ.030769-6.1,A,accept,
+G100000406822,Celpav IV power station,1-1,,UTE.GN.SP.002904-1.1,N,none,"No deck plant assigned: ANEEL lists the record (Jacareí I, former Celpav IV) as fired by forest residues, 108 MW, against 139 MW of gas in GEM; the GEM record needs review."
+G100000406821,Celso Furtado power station,1-1,43,UTE.GN.BA.027263-9.1,A,accept_with_caveat,"ANEEL name: Termobahia (former Celso Furtado). Capacity: GEM 186 MW, ANEEL 173 MW (+8%)."
+G100000406818,Cuiabá power station,1-1,12,UTE.GN.MT.027003-2.1,A,accept_with_caveat,ANEEL name: Cuiabá (former Mário Covas). Distance 12.1 km.
+G100000406817,Euzébio Rocha power station,1-1,97,UTE.GN.SP.028014-3.1,A,accept,
+G100000406809,GNA I power station,1-1,137,UTE.GN.RJ.032955-0.2,A,accept_with_caveat,ANEEL name: GNA I (former Novo Tempo GNA II). Distance 2.8 km.
+G100000406808,GNA II power station,1-1,238,UTE.GN.RJ.038173-0.1,A,accept,
+G100000406805,Governador Leonel Brizola power station,1-1,47,UTE.GN.RJ.027888-2.1,A,accept_with_caveat,"ANEEL name: Termorio (former Governador Leonel Brizola). Commissioning year: GEM 2006, ANEEL 2004."
+G100000406804,Governador Leonel Brizola power station,2-1,47,UTE.GN.RJ.027888-2.1,A,accept_with_caveat,"ANEEL name: Termorio (former Governador Leonel Brizola). Commissioning year: GEM 2006, ANEEL 2004."
+G100000406803,Governador Leonel Brizola power station,3-1,47,UTE.GN.RJ.027888-2.1,A,accept_with_caveat,"ANEEL name: Termorio (former Governador Leonel Brizola). Commissioning year: GEM 2006, ANEEL 2004."
+G100000406798,Jaguatirica II power station,1-1,326,UTE.GN.RR.044619-0.1,A,accept_with_caveat,"Capacity: GEM 141 MW, ANEEL 126.3 MW (+12%). The name Azulão also names another gas record."
+G100000412207,Jaraqui power station,1-1,204,UTE.GN.AM.029272-9.1,B,accept_with_caveat,"Capacity: GEM 156.6 MW, ANEEL 75.5 MW (+107%). Neighboring Manaus plants have the same deck cost."
+G100000406796,Jesus Soares Pereira power station,1-1,83,UTE.GN.RN.028225-1.1,B,accept_with_caveat,"ANEEL name: Vale do Açú (former Jesus Soares Pereira). Capacity: GEM 323 MW, ANEEL 110 MW (+194%)."
+G100000406795,Jesus Soares Pereira power station,2-1,83,UTE.GN.RN.028225-1.1,B,accept_with_caveat,"ANEEL name: Vale do Açú (former Jesus Soares Pereira). Capacity: GEM 323 MW, ANEEL 110 MW (+194%)."
+G100000412204,Karkey 013 power station,1-1,245,UTE.GN.RJ.055914-8.1,A,accept,
+G100000412203,Karkey 019 power station,1-1,246,UTE.GN.RJ.055917-2.1,A,accept,
+G100000406789,Luiz Carlos Prestes power station,1-1,68,UTE.GN.MS.027975-7.1,B,accept_with_caveat,"ANEEL name: Três Lagoas (former Luiz Carlos Prestes). Capacity: GEM 386 MW, ANEEL 252 MW (+53%). Commissioning year: GEM 2012, ANEEL 2004."
+G100000412202,Luiz Oscar Rodrigues de Melo power station,1-1,15,UTE.GN.ES.030054-3.1,A,accept_with_caveat,"ANEEL name: Luiz Oscar Rodrigues de Melo (former Linhares). Capacity: deck 204 MW, ANEEL 240 MW (-15%)."
+G100000406788,Marlim Azul power station,1-1,236,UTE.GN.RJ.032211-3.1,A,accept,
+G100000406787,Mauá 3 power station,1-1,140,UTE.GN.AM.031888-4.1,A,accept,
+G100000406784,Norte Fluminense power station,1-1,60,UTE.GN.RJ.001544-0.1,A,accept,
+G100000406816,Nova Piratininga power station,1-1,110,UTE.GN.SP.028191-3.1,A,accept_with_caveat,"ANEEL name: Nova Piratininga (former Fernando Gasparian). Commissioning year: GEM 2006, ANEEL 2004."
+G100000406773,Parnaiba power station,I-V,36 + 21 + 239,UTE.GN.MA.030202-3.1 + UTE.GN.MA.030203-1.1 + UTE.GN.MA.040562-0.1,B,accept_with_caveat,"Composite of Maranhão IV, Maranhão V and Parnaíba V: deck 1041 MW, ANEEL 1040.5 MW, GEM 1061 MW. Distance 2435.0 and 1715.5 km for Maranhão IV and V, whose ANEEL coordinates appear inconsistent (not verified). One ANEEL component is process heat of natural gas, counted as natural gas."
+G100000406774,Parnaiba power station,II,212,UTE.GN.MA.030800-5.1,A,accept,
+G100000406776,Parnaiba power station,III-VI,46,UTE.GN.MA.030196-5.1,B,accept_with_caveat,"Distance 5.0 km. Commissioning year: GEM 2025, ANEEL 2013; same capacity (270 MW)."
+G100000409851,Piratininga power station,1-1,,,N,none,No deck plant assigned: ANEEL and the deck list only Nova Piratininga near this point; possible duplicate record in GEM (not verified).
+G100000412191,Porsud I power station,1-1,249,UTE.GN.RJ.055706-4.1,A,accept,
+G100000406772,Porto de Sergipe power station,I,224,UTE.GN.SE.032228-8.1,A,accept,
+G100001092086,REPLAN power station,1-1,,UTE.PE.SP.002200-4.1,N,none,"No deck plant assigned: refinery gas plant, not in the deck."
+G100000406761,Santa Cruz power station (Brazil),1-1,86 + 786,UTE.GN.RJ.027243-4.1,C,accept_with_caveat,"Composite of deck plants 86 and 786: 500 MW, equal to the ANEEL record (author's decision); deck plant 4, oil fired, is not used. Commissioning year: GEM 2023, ANEEL 1967. The name Santa Cruz also names hydropower records."
+G100000406756,Sepé Tiarajú power station,1-1,64,UTE.GN.RS.028038-0.1,B,reject,"Fuel disagrees: the deck lists diesel, GEM lists gas."
+G100000412185,Tambaqui power station,1-1,209,UTE.PE.AM.029276-1.1,B,reject,"Fuel disagrees: ANEEL lists fuel oil, GEM lists gas."
+G100000406750,Termo Norte power station,II,,UTE.GN.RO.028033-0.1,N,none,No deck plant assigned: the ANEEL record Termo Norte II is not in the deck.
+G100000406762,Termocamaçari power station,1-1,,UTE.GN.BA.000602-5.1,N,none,"No deck plant assigned: ANEEL record Camaçari; the deck lists only Camaçari Muricy II, another plant."
+G100000406749,Termoceará power station,1-1,358,UTE.GN.CE.028358-4.1,B,reject,"Fuel disagrees: the deck lists oil (190 MW), GEM lists gas (220 MW)."
+G100000406747,Termopernambuco power station,1-1,96,UTE.GN.PE.028031-3.1,A,accept,
+G100000406744,Uruguaiana power station,1-1,35,UTE.GN.RS.002913-0.1,A,accept,

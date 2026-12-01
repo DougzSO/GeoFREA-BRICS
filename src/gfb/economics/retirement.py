@@ -33,7 +33,7 @@ from gfb.criteria.run import TECHS
 from gfb.economics import competitiveness as K
 from gfb.economics import joint as J
 from gfb.economics import lcoe as E
-from gfb.economics.observed import observed_srmc
+from gfb.economics.observed import observed_srmc, read_bra_config
 from gfb.economics.propose import FUELS
 from gfb.economics.wdi import gdp_latest
 from gfb.potential import mc as MC
@@ -422,9 +422,21 @@ def country_tech(settings, params, ep, iso: str, tech: str, rng: RunRng, gdp, lo
     bench = K.draw_benchmarks(rng.stream(iso, tech, f"competitiveness_{dist}"), dist, K.benchmark_ranges(ep, iso), n)
     ret = draw_retirement(rng.stream(iso, tech, f"retirement_{dist}"), dist, retirement_ranges(ep, iso, tech), n)
     units = K.fossil_units(settings, iso)
-    obs, check, status = observed_srmc(settings, iso, units)
-    res = screen(settings, params, ep, iso, tech, tab, ranges, d11, ec, bench, ret, d11["rho"], units, K.fleet_cf(settings, iso), gdp[iso], obs, check, log)
-    res["observed"] = status
+    cfs = K.fleet_cf(settings, iso)
+
+    def run(variant: str | None) -> dict[str, object]:                                     # every variant reuses the draws above (paired by index)
+        obs, check, status = observed_srmc(settings, iso, units, variant)
+        out = screen(settings, params, ep, iso, tech, tab, ranges, d11, ec, bench, ret, d11["rho"], units, cfs, gdp[iso], obs, check, log)
+        out["observed"] = status
+        return out
+
+    res = run(None)
+    if iso == "BRA":                                                                        # D-60, D-61: the base stays on top, the other variants beside it
+        res["observed_variants"] = {}
+        for name in read_bra_config()["variants"]:
+            if name != res["observed"]["variant"]:
+                log(f"  {iso} {tech} retirement: variant {name}")
+                res["observed_variants"][name] = run(name)
     res["benchmark_ranges_retirement"] = {k: list(v) for k, v in retirement_ranges(ep, iso, tech).items()}
     return res
 

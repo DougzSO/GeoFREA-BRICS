@@ -1,5 +1,6 @@
 """Command 13b: going-forward cost, carbon price, replacement cost, cheapest-first allocation, observed-cost matching."""
 
+import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -96,13 +97,6 @@ def test_observed_matching_by_name_and_distance():
     assert np.isnan(O.match(far, units, 0.6, 25.0, 6371.0)[0])
 
 
-def test_observed_reader_requires_columns(tmp_path):
-    f = tmp_path / "x.csv"
-    f.write_text("plant,other\nA,1\n", encoding="utf-8")
-    with pytest.raises(ValueError):
-        O.read_observed(f)
-
-
 CLAST = """ NUM  NOME CLASSE  TIPO COMB.  CUSTO   CUSTO   CUSTO   CUSTO   CUSTO 
  XXXX XXXXXXXXXXXX XXXXXXXXXX XXXX.XX XXXX.XX XXXX.XX XXXX.XX XXXX.XX
     1 ANGRA 1      Nuclear      31.17   31.17   31.17   31.17   31.17
@@ -190,8 +184,10 @@ def _file_settings(root):
     return SimpleNamespace(retirement=rt, data_dir=lambda name: root / name, competitiveness=SimpleNamespace(constants=SimpleNamespace(earth_radius_km=6371.0)))
 
 
-def test_brazil_without_deck_and_generic_file_raises(tmp_path):
-    with pytest.raises(ValueError, match=r"author/deck\.zip \(CCEE NEWAVE deck.*author/ccee_cvu_BRA\.csv"):
+def test_brazil_without_the_deck_raises_even_with_a_generic_file(tmp_path):
+    (tmp_path / "author").mkdir()
+    (tmp_path / "author" / "ccee_cvu_BRA.csv").write_text("plant,cvu_usd_mwh\nPorto do Itaqui,60\n", encoding="utf-8")
+    with pytest.raises(ValueError, match=r"author/deck\.zip \(CCEE NEWAVE deck"):
         O.observed_srmc(_file_settings(tmp_path), "BRA", _korba_units())
 
 
@@ -203,11 +199,7 @@ def test_india_without_the_msedcl_file_raises(tmp_path):
 def test_plant_absent_from_an_existing_file_has_no_observed_value(tmp_path, monkeypatch):
     monkeypatch.setattr(O, "fx_year", lambda s, iso, year: 1.0)
     (tmp_path / "author").mkdir()
-    (tmp_path / "author" / "ccee_cvu_BRA.csv").write_text("plant,cvu_usd_mwh\nPorto do Itaqui,60\n", encoding="utf-8")
     (tmp_path / "author" / "msedcl.csv").write_text("plant,actual_mu,actual_cr\nKorba,100,50\n", encoding="utf-8")
-    units = pd.DataFrame({"plant_name": ["Porto do Itaqui", "Candiota III"], "unit_name": ["1", "1"], "latitude": [-2.5, -31.5], "longitude": [-44.4, -53.7], "capacity_mw": [360.0, 350.0]})
-    obs, _, status = O.observed_srmc(_file_settings(tmp_path), "BRA", units)
-    assert obs[0] == 60.0 and np.isnan(obs[1]) and status["units_matched"] == 1
     units = _korba_units().assign(plant_name=["Chandrapur Thermal Power Station", NTPC])
     _, bound, status = O.observed_srmc(_file_settings(tmp_path), "IND", units)
     assert np.isnan(bound[0]) and bound[1] == pytest.approx(5000.0) and status["units_matched"] == 1
@@ -219,3 +211,177 @@ def test_prefix_match_respects_word_boundaries():
     obs = pd.DataFrame({"plant": ["Chandrapur"], "cvu_usd_mwh": [57.0]})
     v = O.match(obs, units, 0.8, 25.0, 6371.0)
     assert v[0] == 57.0 and np.isnan(v[1])
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# Brazil: reviewed unit table (D-60) and cost month (D-61), synthetic deck
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+
+BRA_CLAST = """ NUM  NOME CLASSE  TIPO COMB.  CUSTO   CUSTO   CUSTO   CUSTO   CUSTO
+ XXXX XXXXXXXXXXXX XXXXXXXXXX XXXX.XX XXXX.XX XXXX.XX XXXX.XX XXXX.XX
+    1 ALFA         Carvao      100.00  100.00  100.00  100.00  100.00
+    2 BETA UM      Gas         200.00  200.00  200.00  200.00  200.00
+    3 BETA DOIS    Gas         400.00  400.00  400.00  400.00  400.00
+    4 GAMA         Gas         300.00  300.00  300.00  300.00  300.00
+    5 DELTA        Gas           0.00    0.00    0.00    0.00    0.00
+    6 EPSILON      Gas         500.00  500.00  500.00  500.00  500.00
+ NUM     CUSTO
+ XXXX   XXXX.XX  XX XXXX  XX XXXX
+    1    150.00  11 2026  12 2026  ALFA
+"""
+BRA_TERM = """NUM NOME          POT  FCMX    TEIF   IP
+ XXX XXXXXXXXXXXX  XXXX. XXX.  XXX.XX XXX.XX
+   1 ALFA           100. 100.    0.00   0.00
+   2 BETA UM        300. 100.    0.00   0.00
+   3 BETA DOIS      100. 100.    0.00   0.00
+   4 GAMA           100. 100.    0.00   0.00
+   5 DELTA          100. 100.    0.00   0.00
+   6 EPSILON        100. 100.    0.00   0.00
+"""
+# unit id, deck numbers, grade, decision
+BRA_ROWS = [("U1", "1", "A", "accept"), ("U2", "2 + 3", "B", "accept_with_caveat"), ("U3", "4", "C", "accept"), ("U4", "6", "A", "reject"), ("U5", "", "N", "none")]
+BRA_YAML = """crosswalk: table.csv
+base_variant: base
+variants:
+  base: {grades: [A, B, C], cost: deck_month}
+  first_year: {grades: [A, B, C], cost: first_study_year}
+  grade_a: {grades: [A], cost: deck_month}
+  grades_ab: {grades: [A, B], cost: deck_month}
+  no_observed: {grades: [], cost: deck_month}
+"""
+
+
+def _bra_units(ids=("U1", "U2", "U3", "U4", "U5")):
+    n = len(ids)
+    # U4 carries the exact deck name of a deck plant: a name match must not assign it a cost
+    return pd.DataFrame({"gem_unit_id": list(ids), "plant_name": ["EPSILON"] * n, "unit_name": ["1"] * n, "latitude": [-10.0] * n, "longitude": [-50.0] * n, "capacity_mw": [100.0] * n})
+
+
+def _bra_setup(tmp_path, monkeypatch, rows=BRA_ROWS, config=BRA_YAML):
+    (tmp_path / "author").mkdir(exist_ok=True)
+    with zipfile.ZipFile(tmp_path / "author" / "deck.zip", "w") as z:
+        z.writestr("CLAST.DAT", BRA_CLAST.encode("latin-1"))
+        z.writestr("TERM.DAT", BRA_TERM.encode("latin-1"))
+    lines = ["gem_unit_id,gem_plant,gem_unit,deck_num,aneel_ceg,grade,decision,cause"]
+    lines += [f"{u},Plant {u},1,{d},CEG,{g},{dec},{'' if dec == 'accept' else 'cause'}" for u, d, g, dec in rows]
+    (tmp_path / "table.csv").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (tmp_path / "bra.yaml").write_text(config, encoding="utf-8")
+    monkeypatch.setattr(O, "BRA_CONFIG", tmp_path / "bra.yaml")
+    monkeypatch.setattr(O, "fx_year", lambda s, iso, year: 1.0)
+    settings = _file_settings(tmp_path)
+    settings.retirement.ccee_deck_month, settings.retirement.ccee_deck_year = 11, 2026
+    return settings
+
+
+def test_clast_parser_keeps_the_first_study_year_cost_beside_the_deck_month_cost():
+    d = O.parse_clast(BRA_CLAST, BRA_TERM, 11, 2026).set_index("num")
+    assert d.loc[1, "cvu_lcu"] == 150.0 and d.loc[1, "cvu_first_lcu"] == 100.0
+    assert d.loc[4, "cvu_lcu"] == d.loc[4, "cvu_first_lcu"] == 300.0
+
+
+def test_brazil_takes_the_costs_of_the_reviewed_table_only(tmp_path, monkeypatch):
+    settings = _bra_setup(tmp_path, monkeypatch)
+    obs, bound, status = O.observed_srmc(settings, "BRA", _bra_units())
+    assert bound is None and obs[0] == 150.0 and obs[2] == 300.0
+    assert np.isnan(obs[3]) and np.isnan(obs[4])                          # rejected and without cost: modelled, whatever the names say
+    assert status["status"] == "matched" and status["variant"] == "base" and status["units_matched"] == 3 and status["units_without_deck_cost"] == []
+
+
+def test_brazil_composite_row_is_the_capacity_weighted_mean(tmp_path, monkeypatch):
+    obs, _, _ = O.observed_srmc(_bra_setup(tmp_path, monkeypatch), "BRA", _bra_units())
+    assert obs[1] == pytest.approx((300.0 * 200.0 + 100.0 * 400.0) / 400.0)
+
+
+def test_brazil_values_follow_the_order_of_the_units(tmp_path, monkeypatch):
+    obs, _, _ = O.observed_srmc(_bra_setup(tmp_path, monkeypatch), "BRA", _bra_units(("U3", "U5", "U1", "U4", "U2")))
+    assert obs[0] == 300.0 and obs[2] == 150.0 and np.isnan(obs[1]) and np.isnan(obs[3])
+
+
+@pytest.mark.parametrize("variant, expected", [("base", [150.0, 250.0, 300.0]), ("first_year", [100.0, 250.0, 300.0]), ("grade_a", [150.0, None, None]),
+                                               ("grades_ab", [150.0, 250.0, None]), ("no_observed", [None, None, None])])
+def test_brazil_variants(tmp_path, monkeypatch, variant, expected):
+    obs, _, status = O.observed_srmc(_bra_setup(tmp_path, monkeypatch), "BRA", _bra_units(), variant)
+    for got, want in zip(obs[:3], expected, strict=True):
+        assert np.isnan(got) if want is None else got == pytest.approx(want)
+    assert np.isnan(obs[3:]).all()                                        # never zero: a unit without observed cost is NaN, the screen then uses the modelled cost
+    assert status["variant"] == variant and status["units_matched"] == sum(x is not None for x in expected)
+
+
+def test_brazil_unknown_variant_raises(tmp_path, monkeypatch):
+    with pytest.raises(ValueError, match="unknown variant"):
+        O.observed_srmc(_bra_setup(tmp_path, monkeypatch), "BRA", _bra_units(), "other")
+
+
+def test_variant_outside_brazil_raises(tmp_path):
+    with pytest.raises(ValueError, match="only BRA"):
+        O.observed_srmc(_file_settings(tmp_path), "IND", _korba_units(), "base")
+
+
+@pytest.mark.parametrize("ids", [("U1", "U2", "U3", "U4", "U5", "U6"), ("U1", "U2", "U3", "U4")])
+def test_brazil_units_and_table_must_be_the_same_set(tmp_path, monkeypatch, ids):
+    settings = _bra_setup(tmp_path, monkeypatch)
+    with pytest.raises(ValueError, match="U6" if len(ids) == 6 else "U5"):
+        O.observed_srmc(settings, "BRA", _bra_units(ids))
+
+
+@pytest.mark.parametrize("decision", ["accept", "reject"])
+def test_brazil_unknown_deck_number_raises(tmp_path, monkeypatch, decision):
+    rows = [("U1", "99", "A", decision), *BRA_ROWS[1:]]
+    with pytest.raises(ValueError, match="99"):
+        O.observed_srmc(_bra_setup(tmp_path, monkeypatch, rows), "BRA", _bra_units())
+
+
+@pytest.mark.parametrize("deck_num", ["5", "4 + 5"])
+def test_brazil_accepted_unit_without_a_positive_deck_cost_is_not_zero(tmp_path, monkeypatch, deck_num):
+    rows = [("U1", deck_num, "A", "accept"), *BRA_ROWS[1:]]
+    obs, _, status = O.observed_srmc(_bra_setup(tmp_path, monkeypatch, rows), "BRA", _bra_units())
+    assert np.isnan(obs[0]) and status["units_without_deck_cost"] == ["U1"] and status["units_matched"] == 2
+
+
+@pytest.mark.parametrize("rows", [
+    [BRA_ROWS[0], *BRA_ROWS],                                             # duplicated unit
+    [("U1", "1", "A", "maybe"), *BRA_ROWS[1:]],                           # unknown decision
+    [("U1", "1", "Z", "accept"), *BRA_ROWS[1:]],                          # unknown grade
+    [("U1", "", "A", "accept"), *BRA_ROWS[1:]],                           # accepted without a deck plant
+    [("U1", "1", "N", "accept"), *BRA_ROWS[1:]],                          # accepted without a grade A, B or C
+    [("U1", "x", "A", "accept"), *BRA_ROWS[1:]],                          # deck number that is not a number
+])
+def test_brazil_invalid_table_raises(tmp_path, monkeypatch, rows):
+    with pytest.raises(ValueError):
+        O.observed_srmc(_bra_setup(tmp_path, monkeypatch, rows), "BRA", _bra_units())
+
+
+@pytest.mark.parametrize("config", [BRA_YAML.replace("base_variant: base", "base_variant: none"), BRA_YAML.replace("[A],", "[N],"), BRA_YAML.replace("first_study_year", "last_year"),
+                                    BRA_YAML.replace("table.csv", "absent.csv")])
+def test_brazil_invalid_config_raises(tmp_path, monkeypatch, config):
+    with pytest.raises(ValueError):
+        O.observed_srmc(_bra_setup(tmp_path, monkeypatch, config=config), "BRA", _bra_units())
+
+
+def test_repository_brazil_table_and_variants():
+    config = O.read_bra_config()
+    assert config["base_variant"] == "base" and set(config["variants"]) == {"base", "first_year", "grade_a", "grades_ab", "no_observed"}
+    table = O.read_crosswalk(config["crosswalk"])
+    assert list(table.columns) == list(O.CROSSWALK_COLUMNS) and not [c for c in table.columns if "cost" in c or "cvu" in c or "usd" in c]
+    accepted = table[table["decision"].isin(O.ACCEPTED)]
+    assert len(table) == 48 and accepted["grade"].value_counts().to_dict() == {"A": 30, "B": 6, "C": 1}
+    assert (table["decision"] == "reject").sum() == 6 and (table["decision"] == "none").sum() == 5
+
+
+@pytest.mark.parametrize("iso, others", [("BRA", {"first_year", "grade_a", "grades_ab", "no_observed"}), ("IND", None)])
+def test_country_tech_keeps_the_base_on_top_and_stores_the_brazilian_variants(monkeypatch, iso, others):
+    settings = SimpleNamespace(potential=SimpleNamespace(mc=SimpleNamespace(n_draws=2, protected_scenario_probabilities=None)), economics=SimpleNamespace(n_draws=2, distribution="d"))
+    for module, name in ((R.T, "load_tables"), (R.T, "table_path"), (R.MC, "param_ranges"), (R.E, "draw_economics"), (R.E, "economic_ranges"), (R.K, "draw_benchmarks"),
+                         (R.K, "benchmark_ranges"), (R.K, "fossil_units"), (R.K, "fleet_cf"), (R, "draw_retirement"), (R, "retirement_ranges")):
+        monkeypatch.setattr(module, name, lambda *a: {})
+    monkeypatch.setattr(R.MC, "draw_parameters", lambda *a: {"rho": None})
+    monkeypatch.setattr(R, "observed_srmc", lambda s, c, u, variant=None: (variant or "base", None, {"variant": variant or "base"}))
+    monkeypatch.setattr(R, "screen", lambda *a: {"obs_seen": a[-3]})
+    rng = SimpleNamespace(stream=lambda *a: None)
+    res = R.country_tech(settings, None, None, iso, "solar_pv", rng, {iso: (2025, 1.0)})
+    assert res["obs_seen"] == "base" and res["observed"] == {"variant": "base"}
+    if others is None:
+        assert "observed_variants" not in res
+    else:
+        assert set(res["observed_variants"]) == others
+        assert all(v["obs_seen"] == k and v["observed"] == {"variant": k} for k, v in res["observed_variants"].items())

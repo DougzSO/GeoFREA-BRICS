@@ -792,7 +792,7 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   around settlements, airports and military areas (L-45) are declared as limitations; the method does not change.
 - **Source:** none required (method).
 
-## D-60 Identification of Brazilian thermal units for observed costs. APPROVED (author, 2026-11-30). Implementation pending
+## D-60 Identification of Brazilian thermal units for observed costs. APPROVED (author, 2026-11-30). Implemented (`config/bra_unit_crosswalk.csv`, `config/bra_observed.yaml`); no official run yet
 
 - **Statement:** an observed variable cost is assigned to a GEM unit only through a reviewed table (GEM unit identifier,
   deck plant numbers, ANEEL code, decision and cause). Acceptance depends on the quality of the identification,
@@ -819,7 +819,7 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   CÂMARA DE COMERCIALIZAÇÃO DE ENERGIA ELÉTRICA. NEWAVE deck of the November 2026 monthly operation program (CLAST.DAT,
   TERM.DAT). File supplied by the author. [URL and access date pending]. Thresholds: author's assumption.
 
-## D-61 Month of the observed Brazilian cost. APPROVED (author, 2026-11-30). Implementation partial: report sentence corrected (`d3f05af`), month variants pending
+## D-61 Month of the observed Brazilian cost. APPROVED (author, 2026-11-30). Implemented: report sentence corrected (`d3f05af`), month variants in `config/bra_observed.yaml`; no official run yet
 
 - **Statement:** the base case uses the unit variable cost of the first study year with the modifications covering the
   month of the deck (November 2026), converted as in "Observed thermal costs". The cost of the first study year without

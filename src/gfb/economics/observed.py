@@ -1,25 +1,29 @@
 """Commands 13b and 13c: observed thermal costs supplied by the author, matched to the GEM units.
 
 * **BRA** (substitutes the modelled SRMC): the NEWAVE deck of the CCEE (``retirement.ccee_zip``, member ``CLAST.DAT``): unit variable cost (CVU, R$/MWh) by thermal plant, first
-  study year, with the modifications of ``CLAST.DAT`` that cover the month of the deck applied; the plant capacity comes from ``TERM.DAT``. R$ are converted to USD with the
-  World Bank official exchange rate of ``fx_price_year`` and brought to the base year with the US CPI (``retirement`` block of ``config/settings.yaml``; the deck of
-  November 2026 is read at the price level of the latest annual exchange rate, declared).
+  study year, with the modifications of ``CLAST.DAT`` that cover the month of the deck applied (the cost without them is kept beside it, D-61); the plant capacity comes from
+  ``TERM.DAT``. R$ are converted to USD with the World Bank official exchange rate of ``fx_price_year`` and brought to the base year with the US CPI (``retirement`` block of
+  ``config/settings.yaml``; the deck of November 2026 is read at the price level of the latest annual exchange rate, declared).
 * **IND** (validation only): the monthly power purchase of MSEDCL (``retirement.msedcl_file``, the author's PDF transcribed to CSV; columns ``station``, ``plant``, ``fuel``,
   ``myt_mu``, ``actual_mu``, ``myt_cr``, ``actual_cr``). The file gives energy and **total** cost (fixed plus variable) by station, not the variable cost: the implied average cost
   ``actual Rs crore x 10 / actual MU`` (Rs/kWh) is an **upper bound** of the variable cost, so it validates the modelled SRMC only as a bound (n, ratio, share below the bound).
-* Generic files ``<observed_dir>/ccee_cvu_BRA.*`` (columns ``plant``, ``cvu_usd_mwh``, optional ``lat``, ``lon``) are still read when the deck is absent.
 
-A missing input file is an error of :func:`observed_srmc` (BRA: neither the deck nor a generic file; IND: no MSEDCL file). A plant that an existing file does not list takes no observed
-value (NaN, never zero).
+A missing input file is an error of :func:`observed_srmc` (BRA: deck, variant file or unit table; IND: no MSEDCL file). A plant without an observed cost takes no observed value (NaN,
+never zero). The status is written to the output and to the report (no silent fallback).
 
-A plant is matched to the GEM unit of the same country whose plant name has the highest similarity (at least ``observed_match_min_ratio``; the 12-character names of NEWAVE are
-compared with the prefix of the GEM name), with the capacity of the plant within ``observed_capacity_tolerance`` of the GEM plant when both are known and, with coordinates,
-within ``observed_match_max_km``. The status is written to the output and to the report (no silent fallback). An observed name that fits more than one GEM plant is assigned by the
-owner rule of ``config/observed_owners.yaml`` (D-64, India).
+**BRA (D-60):** a unit takes a deck cost only through the reviewed table named in ``config/bra_observed.yaml`` (GEM unit identifier, deck plant numbers, ANEEL code, grade, decision
+and cause); there is no name matching. The table must list exactly the screened units and every deck number must exist in the deck. A row with several deck plants takes the mean of
+their costs weighted by the deck capacity. An accepted unit with a deck plant without a positive cost (or, in a composite, without a positive capacity) takes no observed value and is
+listed in the status. The variants of the file choose the accepted grades and the cost month (D-61).
+
+**IND:** a plant is matched to the GEM unit of the same country whose plant name has the highest similarity (at least ``observed_match_min_ratio``; names of 11-12 characters are
+compared with the prefix of the GEM name) and, with coordinates, within ``observed_match_max_km``. An observed name that fits more than one GEM plant is assigned by the owner rule
+of ``config/observed_owners.yaml`` (D-64).
 """
 
 from __future__ import annotations
 
+import hashlib
 import re
 import unicodedata
 import zipfile
@@ -34,9 +38,15 @@ import yaml
 
 from gfb.economics.wdi import fx_year
 
-FILES = {"BRA": "ccee_cvu_BRA", "IND": "merit_IND"}
 NUM = re.compile(r"\d+\.\d+")
 OWNERS = Path(__file__).resolve().parents[3] / "config" / "observed_owners.yaml"
+BRA_CONFIG = Path(__file__).resolve().parents[3] / "config" / "bra_observed.yaml"
+CROSSWALK_COLUMNS = ("gem_unit_id", "gem_plant", "gem_unit", "deck_num", "aneel_ceg", "grade", "decision", "cause")
+ACCEPTED = ("accept", "accept_with_caveat")
+DECISIONS = (*ACCEPTED, "reject", "none")
+ACCEPTED_GRADES = ("A", "B", "C")
+GRADES = (*ACCEPTED_GRADES, "N")                                           # N: no deck plant assigned in the review
+COST_COLUMNS = {"deck_month": "cvu_lcu", "first_study_year": "cvu_first_lcu"}
 
 
 def _norm(s: object) -> str:
@@ -105,16 +115,6 @@ def match(observed: pd.DataFrame, units: pd.DataFrame, min_ratio: float, max_km:
     return out
 
 
-def read_observed(path) -> pd.DataFrame:
-    df = pd.read_excel(path) if str(path).lower().endswith(("xlsx", "xls")) else pd.read_csv(path)
-    df.columns = [str(c).strip().lower() for c in df.columns]
-    miss = {"plant", "cvu_usd_mwh"} - set(df.columns)
-    if miss:
-        raise ValueError(f"{path}: missing columns {sorted(miss)}")
-    df["cvu_usd_mwh"] = pd.to_numeric(df["cvu_usd_mwh"], errors="coerce")
-    return df
-
-
 def to_usd_base(value_lcu: pd.Series | np.ndarray, settings, iso: str) -> np.ndarray:
     """Local currency at the price level of ``fx_price_year`` to USD of the base year: exchange rate of that year and the US CPI ratio."""
     rt = settings.retirement
@@ -127,7 +127,8 @@ def to_usd_base(value_lcu: pd.Series | np.ndarray, settings, iso: str) -> np.nda
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 
 def parse_clast(text: str, term: str, deck_month: int, deck_year: int) -> pd.DataFrame:
-    """CVU (R$/MWh) of the first study year by thermal plant from ``CLAST.DAT`` text, with the modifications covering the deck month; capacity (MW) from ``TERM.DAT`` text."""
+    """CVU (R$/MWh) of the first study year by thermal plant from ``CLAST.DAT`` text: ``cvu_lcu`` with the modifications covering the deck month, ``cvu_first_lcu`` without them;
+    capacity (MW) from ``TERM.DAT`` text."""
     rows: Dict[int, dict] = {}
     mods = []
     section = 1
@@ -141,7 +142,7 @@ def parse_clast(text: str, term: str, deck_month: int, deck_year: int) -> pd.Dat
                 continue
             costs = NUM.findall(m.group(4))
             if costs:
-                rows[int(m.group(1))] = {"num": int(m.group(1)), "plant": m.group(2).strip(), "fuel": m.group(3).strip(), "cvu_lcu": float(costs[0])}
+                rows[int(m.group(1))] = {"num": int(m.group(1)), "plant": m.group(2).strip(), "fuel": m.group(3).strip(), "cvu_lcu": float(costs[0]), "cvu_first_lcu": float(costs[0])}
         else:
             m = re.match(r"^\s*(\d+)\s+(\d+\.\d+)\s+(\d+)\s+(\d{4})\s*(?:(\d+)\s+(\d{4}))?", line)
             if m and "XXXX" not in line:
@@ -173,7 +174,84 @@ def read_ccee(settings) -> pd.DataFrame | None:
         term = z.read(names["TERM.DAT"]).decode("latin-1")
     df = parse_clast(clast, term, rt.ccee_deck_month, rt.ccee_deck_year)
     df["cvu_usd_mwh"] = to_usd_base(df["cvu_lcu"], settings, "BRA")
-    return df[df["cvu_lcu"] > 0].reset_index(drop=True)
+    df["cvu_first_usd_mwh"] = to_usd_base(df["cvu_first_lcu"], settings, "BRA")
+    return df
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# BRA: reviewed unit table (D-60) and variants (D-61)
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+
+def read_bra_config(path: Path | None = None) -> dict[str, object]:
+    """``config/bra_observed.yaml``, with the table path resolved against its folder; a missing file or an invalid variant is an error."""
+    path = BRA_CONFIG if path is None else path
+    if not path.is_file():
+        raise ValueError(f"variant file not found: {path.name}")
+    c = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    miss = {"crosswalk", "base_variant", "variants"} - set(c)
+    if miss:
+        raise ValueError(f"{path.name}: missing keys {sorted(miss)}")
+    if c["base_variant"] not in c["variants"]:
+        raise ValueError(f"{path.name}: base_variant {c['base_variant']!r} is not a variant")
+    for name, v in c["variants"].items():
+        if set(v) != {"grades", "cost"} or not set(v["grades"]) <= set(ACCEPTED_GRADES) or v["cost"] not in COST_COLUMNS:
+            raise ValueError(f"{path.name}: variant {name!r} needs grades among {list(ACCEPTED_GRADES)} and cost among {list(COST_COLUMNS)}")
+    return c | {"crosswalk": path.parent / c["crosswalk"]}
+
+
+def _deck_numbers(text: str) -> list[int]:
+    """Deck plant numbers of a table cell; a composite joins them with ``+``; an empty cell has none."""
+    return [int(x) for x in text.split("+")] if text.strip() else []
+
+
+def read_crosswalk(path: Path) -> pd.DataFrame:
+    """Reviewed unit table of Brazil (text columns); a missing file or column, a repeated unit or an inconsistent row is an error."""
+    if not path.is_file():
+        raise ValueError(f"unit table not found: {path.name}")
+    d = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8")
+    miss = set(CROSSWALK_COLUMNS) - set(d.columns)
+    if miss:
+        raise ValueError(f"{path.name}: missing columns {sorted(miss)}")
+    if (d["gem_unit_id"] == "").any() or d["gem_unit_id"].duplicated().any():
+        raise ValueError(f"{path.name}: empty or repeated gem_unit_id")
+    for _, r in d.iterrows():
+        accepted = r["decision"] in ACCEPTED
+        if r["decision"] not in DECISIONS or r["grade"] not in GRADES or (accepted and (r["grade"] not in ACCEPTED_GRADES or not r["deck_num"].strip())):
+            raise ValueError(f"{path.name}: {r['gem_unit_id']}: inconsistent decision, grade or deck number")
+        try:
+            _deck_numbers(r["deck_num"])
+        except ValueError as e:
+            raise ValueError(f"{path.name}: {r['gem_unit_id']}: deck number {r['deck_num']!r} is not a list of integers") from e
+    return d
+
+
+def crosswalk_cost(deck: pd.DataFrame, table: pd.DataFrame, units: pd.DataFrame, grades, cost: str) -> tuple[np.ndarray, list]:
+    """(cost in USD/MWh per unit of ``units``, accepted units without a usable deck cost). NaN for a unit that is not accepted with one of ``grades``; a composite takes the mean
+    weighted by the deck capacity."""
+    ids = units["gem_unit_id"].astype(str)
+    missing, extra = sorted(set(ids) - set(table["gem_unit_id"])), sorted(set(table["gem_unit_id"]) - set(ids))
+    if missing or extra or ids.duplicated().any():
+        raise ValueError(f"unit table and screened units differ: not in the table {missing}, not screened {extra}, repeated {sorted(ids[ids.duplicated()])}")
+    d = deck.set_index("num")
+    unknown = sorted({n for text in table["deck_num"] for n in _deck_numbers(text)} - set(d.index))
+    if unknown:
+        raise ValueError(f"unit table: deck plant numbers not in the deck: {unknown}")
+    lcu = COST_COLUMNS[cost]
+    usd = lcu.replace("_lcu", "_usd_mwh")
+    rows = table.set_index("gem_unit_id")
+    out = np.full(len(units), np.nan)
+    no_cost = []
+    for i, uid in enumerate(ids):
+        r = rows.loc[uid]
+        if r["decision"] not in ACCEPTED or r["grade"] not in grades:
+            continue
+        nums = _deck_numbers(r["deck_num"])
+        value, cap = d.loc[nums, usd].to_numpy(float), d.loc[nums, "cap_mw"].to_numpy(float)
+        if not (d.loc[nums, lcu].to_numpy(float) > 0).all() or (len(nums) > 1 and not (cap > 0).all()):
+            no_cost.append(uid)
+            continue
+        out[i] = value[0] if len(nums) == 1 else float((cap * value).sum() / cap.sum())
+    return out, no_cost
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -192,26 +270,32 @@ def read_msedcl(settings) -> pd.DataFrame | None:
     return g.rename(columns={"plant": "plant"})
 
 
-def observed_srmc(settings, iso: str, units: pd.DataFrame) -> Tuple[np.ndarray | None, np.ndarray | None, Dict[str, object]]:
-    """(observed variable cost per unit that replaces the modelled SRMC or None, upper bound per unit used only for validation or None, status)."""
+def observed_srmc(settings, iso: str, units: pd.DataFrame, variant: str | None = None) -> Tuple[np.ndarray | None, np.ndarray | None, Dict[str, object]]:
+    """(observed variable cost per unit that replaces the modelled SRMC or None, upper bound per unit used only for validation or None, status). ``variant`` (BRA only) names a
+    variant of ``config/bra_observed.yaml``; None is its base variant."""
     rt = settings.retirement
     earth = settings.competitiveness.constants.earth_radius_km
+    if variant is not None and iso != "BRA":
+        raise ValueError(f"{iso}: only BRA has observed-cost variants")
     if iso == "BRA":
+        config = read_bra_config()
+        name = config["base_variant"] if variant is None else variant
+        if name not in config["variants"]:
+            raise ValueError(f"unknown variant {name!r} of BRA")
+        v = config["variants"][name]
+        table = read_crosswalk(config["crosswalk"])
         df = read_ccee(settings)
-        source = "CCEE NEWAVE deck, CLAST.DAT"
         if df is None:
-            d = settings.data_dir("raw_new").parent / rt.observed_dir
-            found = [d / f"{FILES[iso]}{e}" for e in (".csv", ".xlsx", ".xls") if (d / f"{FILES[iso]}{e}").is_file()]
-            if not found:
-                raise ValueError(f"observed cost file of BRA not found (paths relative to the data root): expected {rt.ccee_zip} (CCEE NEWAVE deck, member CLAST.DAT) "
-                                 f"or {rt.observed_dir}/{FILES[iso]}.csv|xlsx|xls (columns plant, cvu_usd_mwh)")
-            df, source = read_observed(found[0]), found[0].name
-        vec = match(df, units, rt.observed_match_min_ratio, rt.observed_match_max_km, earth, rt.observed_capacity_tolerance)
+            raise ValueError(f"observed cost file of BRA not found (path relative to the data root): expected {rt.ccee_zip} (CCEE NEWAVE deck, member CLAST.DAT)")
+        vec, no_cost = crosswalk_cost(df, table, units, v["grades"], v["cost"])
         n = int(np.isfinite(vec).sum())
         cap = units["capacity_mw"].to_numpy(float)
-        return vec, None, {"status": "matched", "kind": "observed variable cost (substitutes the modelled SRMC)", "source": source, "plants_in_file": int(len(df)), "units_matched": n,
-                           "units_total": int(len(units)), "match_rate_units": n / max(1, len(units)), "capacity_matched_share": float(cap[np.isfinite(vec)].sum() / cap.sum()),
-                           "usd_per_mwh_base_year": rt.base_year, "fx_lcu_per_usd": fx_year(settings, iso, rt.fx_price_year), "fx_year": rt.fx_price_year}
+        return vec, None, {"status": "matched", "kind": "observed variable cost (substitutes the modelled SRMC)", "source": "CCEE NEWAVE deck, CLAST.DAT",
+                           "plants_in_file": int((df["cvu_lcu"] > 0).sum()), "units_matched": n, "units_total": int(len(units)), "match_rate_units": n / max(1, len(units)),
+                           "capacity_matched_share": float(cap[np.isfinite(vec)].sum() / cap.sum()), "usd_per_mwh_base_year": rt.base_year,
+                           "fx_lcu_per_usd": fx_year(settings, iso, rt.fx_price_year), "fx_year": rt.fx_price_year, "variant": name, "variant_grades": list(v["grades"]),
+                           "variant_cost": v["cost"], "unit_table": config["crosswalk"].name, "unit_table_sha256": hashlib.sha256(config["crosswalk"].read_bytes()).hexdigest(),
+                           "units_by_decision": {k: int(x) for k, x in table["decision"].value_counts().items()}, "units_without_deck_cost": no_cost}
     if iso == "IND":
         g = read_msedcl(settings)
         if g is None:

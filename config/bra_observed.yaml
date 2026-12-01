@@ -1,0 +1,9 @@
+# D-60 and D-61: observed variable costs of the Brazilian thermal units. Kept outside settings.yaml, which the sensitivity run hashes.
+crosswalk: bra_unit_crosswalk.csv       # reviewed unit table, path relative to this folder; no cost columns
+base_variant: base
+variants:                               # grades of the accepted rows that take an observed cost; every other unit keeps the modelled cost
+  base:        {grades: [A, B, C], cost: deck_month}
+  first_year:  {grades: [A, B, C], cost: first_study_year}     # D-61 sensitivity
+  grade_a:     {grades: [A],       cost: deck_month}
+  grades_ab:   {grades: [A, B],    cost: deck_month}
+  no_observed: {grades: [],        cost: deck_month}           # N: no observed cost for any unit

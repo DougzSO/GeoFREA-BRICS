@@ -1076,3 +1076,26 @@ Hudson (2015) is supplied.
 - Parameters: `{low, central, high, unit, source_abnt, notes}`; single-valued parameters are
   rejected at validation (implemented in Command 5).
 - Headline results: median and P5-P95.
+
+## D-67 Organization of the G32 full run: sessions, data root, line endings, memory gate. APPROVED (author, 2026-12-01)
+
+- **Statement:** (a) `src/gfb/figures/tables.py` keeps its line endings; no code change is made for them, and the manifest of the
+  scientific freeze (C16) is computed from a clean checkout of the frozen commit. (b) The G32 full run is split into sessions S0 to S5
+  as written in the G32 plan (section 8); the order of the queue is G32-S0 to S5, then a reconciliation of the numbers (G32b), then the
+  presentation items that read only the outputs, then the C15 items, then the pre-freeze items. Between G32 and the freeze, only
+  documents, figures and extractions from the outputs may change; a change of pipeline code obliges a repeat of G32 (classification of
+  the plan, section 9). (c) The run uses a new data root, created as a new folder inside the GFB data directory and filled only with
+  copies (never moved, never overwritten), each file checked by SHA-256 and listed in a manifest with relative paths. The harmonization
+  (C7) is not rerun; the inputs of each country are copied by the session that reads them, and the derived outputs of the previous round
+  are never copied, so that every derived raster and table is rebuilt in the new root. (d) For the S0 pilot the owner authorized a
+  free-memory gate between 0.8 GB and 1.45 GB, in place of the 1.2 GB of the plan.
+- **Rationale:** one frozen commit and one new root keep the historical outputs untouched and make the round comparable with them;
+  copying only inputs keeps the new outputs independent of the old ones. The free memory of the machine (5.9 GB in total, with the
+  editor open) varies between 0.5 GB and 2.2 GB within minutes, so the gate of the pilot had to be relaxed to measure the peak of a country.
+- **Line endings observed in S0:** 29 tracked files have CRLF in the working tree and LF in a clean checkout (the repository attribute
+  is `eol=lf`); the difference is of line endings only in all of them. One is hashed by the sensitivity run (`config/economics.yaml`).
+  The run metadata of S0 records both hash sets, and the check of the hashes at the end of the sensitivity run compares the hashes of the
+  tree the run executes from. `src/gfb/figures/tables.py` is committed with CRLF, so its two hashes coincide.
+- **Choice of the assistant, reversible:** the layout of the new root (S0 holds the five WDPA zips, the release marks and the five
+  harmonization reports; nothing else) and the decision not to rerun C7 follow the most conservative reading of (c).
+- **Source:** owner decisions of 2026-12-01; no external primary source.

@@ -26,6 +26,7 @@ import pandas as pd
 import rasterio
 from rasterio.windows import Window
 
+from gfb.core import restrictive as restrictive_skip
 from gfb.core.config import assert_stage_ready, load_parameters, load_settings
 from gfb.core.memgate import Gate
 from gfb.core.rng import RunRng, write_rng_manifest
@@ -209,6 +210,13 @@ def stage_release_check(settings: Settings) -> list:
     return wdpa.check_single_release(wdpa.load_config(), settings.paths.data_root)
 
 
+def restrictive_buffer_needed(ctx, force: bool, buf: Path, buf_record: dict) -> bool:
+    """The buffer raster is built for the restrictive scenario, except for a country the owner skipped (L-57)."""
+    if ctx.protected != "restrictive" or restrictive_skip.is_skipped(ctx.iso):
+        return False
+    return force or not _built_from(buf, buf_record)
+
+
 def stage_protected(ctx: Ctx, params, force: bool) -> dict[str, int]:
     """Group shares (central and permissive scenarios) and, for the restrictive scenario, the share within the
     buffer of any designated polygon (D-31).
@@ -224,7 +232,9 @@ def stage_protected(ctx: Ctx, params, force: bool) -> dict[str, int]:
     source = wdpa.release_source(cfg, ctx.settings.paths.data_root, ctx.iso)
     record, buf_record = _wdpa_records(ctx, cfg, source, variant, buf_km)
     need_groups = force or not (_built_from(out, record) and cnt_path.is_file())
-    need_buf = ctx.protected == "restrictive" and (force or not _built_from(buf, buf_record))
+    need_buf = restrictive_buffer_needed(ctx, force, buf, buf_record)
+    if ctx.protected == "restrictive" and restrictive_skip.is_skipped(ctx.iso):
+        _say(f"   {ctx.iso} restrictive scenario: {restrictive_skip.NOT_COMPUTED}")
     if not need_groups and not need_buf:
         return json.loads(cnt_path.read_text(encoding="utf-8"))
     _say(f"-- {ctx.iso} protected areas by IUCN group (release {source.release}, fine factor {FINE_FACTOR})")
@@ -514,6 +524,9 @@ def render_maps(ctx: Ctx, fig_dir: Path) -> None:
 def run_country(settings: Settings, params, iso: str, force: bool, maps: bool, rng: RunRng,
                 protected: str = "central", water: str = "central", tag: str = "", gate: Gate | None = None) -> dict[str, object]:
     t0 = time.time()
+    if protected == "restrictive" and restrictive_skip.is_skipped(iso):
+        _say(f"== {iso}: criteria with protected restrictive: {restrictive_skip.NOT_COMPUTED}")
+        return {"country": iso, "scenario": {"protected": protected}, "restrictive": restrictive_skip.NOT_COMPUTED}
     ctx = Ctx(settings, iso, protected, water, tag)
     qc = settings.data_dir("outputs") / "qc"
     qc.mkdir(parents=True, exist_ok=True)

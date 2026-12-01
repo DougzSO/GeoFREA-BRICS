@@ -94,8 +94,14 @@ def ceiling_eval(tab, cum, ranges) -> dict[str, float]:
 
 
 def summarize(x: np.ndarray, pcts: list[float]) -> dict[str, float]:
-    q = np.percentile(x, pcts)
-    return {f"p{int(p):02d}": float(v) for p, v in zip(pcts, q, strict=True)} | {"mean": float(x.mean())}
+    """Percentiles and mean of the defined draws. A draw is undefined (NaN) only for the restrictive scenario of a skipped
+    country (L-57); the count of defined draws is reported, and with none the values are None, never a number."""
+    ok = x[np.isfinite(x)]
+    meta = {"n_valid": int(ok.size), "n_draws": int(x.size)}
+    if ok.size == 0:
+        return {f"p{int(p):02d}": None for p in pcts} | {"mean": None} | meta
+    q = np.percentile(ok, pcts)
+    return {f"p{int(p):02d}": float(v) for p, v in zip(pcts, q, strict=True)} | {"mean": float(ok.mean())} | meta
 
 
 def read_ember(settings) -> dict[tuple[str, str], tuple[int, float]]:

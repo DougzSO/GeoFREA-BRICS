@@ -24,6 +24,7 @@ import numpy as np
 import rasterio
 from rasterio.windows import Window
 
+from gfb.core import restrictive as restrictive_skip
 from gfb.core.config import load_parameters, load_settings
 from gfb.core.memgate import Gate
 from gfb.criteria import core as C
@@ -56,11 +57,16 @@ def build_tables(ctx: Ctx, params, tech: str, settings, log=_say) -> Path:
     ncls = len(LC.CLASS_CODES)
     wkm = [water_buffer_km(params, lv) for lv in LEVELS]
     buf_km = float(params["protected.sensitivity_buffer_km"].high)
-    require_wdpa_rasters(ctx, params, buffer=True)          # a stale or unregistered raster must not pass (G32-PREP)
+    skip_buf = restrictive_skip.is_skipped(ctx.iso)         # L-57: no buffer raster; the restrictive slice stays undefined (NaN)
+    require_wdpa_rasters(ctx, params, buffer=not skip_buf)  # a stale or unregistered raster must not pass (G32-PREP)
+    if skip_buf:
+        log(f"   {ctx.iso} restrictive scenario: {restrictive_skip.NOT_COMPUTED}")
     names = {"mask": "country_mask.tif", "flags": "scope_masks.tif", "pvout": "pvout_kwh_kwp_day.tif", "wspd": "wind_speed_100m.tif",
              "cf1": "wind_cf_iec1.tif", "cf2": "wind_cf_iec2.tif", "cf3": "wind_cf_iec3.tif", "lc": "land_cover_fractions.tif",
              "terr": f"terrain_{tech}.tif", "fsc": f"fslope_{tech}.tif", "grp": "wdpa_fractions.tif", "buf": f"wdpa_buffer_{buf_km:g}km.tif",
              "fsg": f"fslope_grid_{tech}.tif"}
+    if skip_buf:
+        del names["buf"]
     for i, km in enumerate(wkm):
         names[f"w{i}"] = f"water_exclusion_lakes_{km:g}km.tif"
     srcs = {k: rasterio.open(ctx.path(f)) for k, f in names.items()}
@@ -87,7 +93,7 @@ def build_tables(ctx: Ctx, params, tech: str, settings, log=_say) -> Path:
             grp = rd("grp")
             gdict = {g: grp[i] for i, g in enumerate(vectors.WDPA_GROUPS)}
             fp = [np.nan_to_num(C.protected_share(gdict, "permissive"), nan=0.0)[ok], np.nan_to_num(C.protected_share(gdict, "central"), nan=0.0)[ok],
-                  np.nan_to_num(rd("buf", 1), nan=0.0)[ok]]
+                  np.full(n, np.nan) if skip_buf else np.nan_to_num(rd("buf", 1), nan=0.0)[ok]]
             fw = [np.nan_to_num(rd(f"w{i}", 1), nan=0.0)[ok] for i in range(3)]
             q = rd("fsg")[:, ok]                                            # (K, n) uint8
             fs = np.where(q == NODATA, 0.0, q / SCALE).T.astype(np.float64)   # (n, K)

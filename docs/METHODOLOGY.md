@@ -864,11 +864,16 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   area is not excluded: unless it carries a geometry error, it stops the verification. No point site was present on one
   side only, and no matched site was a point on one side only, in the 2026-12 round. This rule is about the verification
   only; whether point sites are kept or dropped in downstream use (reader, filters) is not decided here.
+- **Rationale:** Point sites have no polygon area, so the area comparisons do not apply to them; the id comparison still
+  detects a missing record, and excluding them from the area sums and from the outlier-sites denominator keeps them from
+  diluting the fractions.
 - **Order of decisions (disclosure):** the acceptance criterion of the comparison (Q1, D2c, 2026-11-30) was fixed after
   seeing the result for South Africa, which is therefore not an independent test of it. The point-site rule was fixed on
   2026-12-01 after seeing the attribute tables of Brazil, China and Russia and the identifier sets of Brazil, China,
   Russia and South Africa, before any comparison of those countries was run; it is not an independent test for them
   either. South Africa has no points layer and its figures do not depend on the rule.
+- **Limitation:** Point sites are not checked geometrically, and the pipeline uses polygons only; their downstream
+  treatment is open (OQ-44).
 - **Source:** owner decisions of 2026-12-01; no external primary source.
 
 ## Observed thermal costs (Command 13c, item 1)

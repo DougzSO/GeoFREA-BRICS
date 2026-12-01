@@ -332,7 +332,7 @@ primary-source entry yet and must not be cited in the manuscript until completed
   (OQ-02). The official download (DL-06) is not made.
 - **Gate (Command 6b/7):** compare the dissolved area with the terrestrial protected coverage
   published by Protected Planet for India. If they differ by more than 10%, stop and report; the
-  return to DL-06 then stays OPEN. Closes OQ-11 unless the gate fails.
+  return to DL-06 then stays OPEN. Closes OQ-11 unless the gate fails. (D-66 (o), 2026-12-01: the gate is indicative.)
 - **Caveat:** geometry is simplified (median 5 vertices) and only `IUCN_CAT`, `wdpa_id` and `name`
   are available; the Brazilian extract of the same kind agrees with the full copy within 1% in area.
 - **Source:** Protected Planet (UNEP-WCMC and IUCN) [ABNT pending].
@@ -488,7 +488,8 @@ primary-source entry yet and must not be cited in the manuscript until completed
   plus a 2 km buffer (range 0-2 km of MCKENNA et al., Table 2). The `protected` criterion and the six scores
   (`protected.score.*`) leave the TOPSIS and the configuration. **Amended by D-66 (author, 2026-12-01):** the central
   level follows the base of D-66; that amendment does not state whether the permissive and restrictive levels use the
-  same site filters.
+  same site filters. The filters of the permissive and restrictive levels will be defined in step S7 (author,
+  2026-12-01).
 - **Rationale:** the sources read treat protected areas as exclusion (McKenna Table 2: about 20 studies, buffers 0-2 km; IUCN
   WCPA Technical Note 19). No source supports graded scores (OQ-02 closed by this decision).
 - **Source:** MCKENNA et al. (arXiv:2103.09781), Table 2; IUCN WCPA (2024), see `docs/PARAMETER_SOURCES.md`.
@@ -732,8 +733,8 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   India is **open** and is decided by the author after the official attribute table of the release is obtained
   (decided on 2026-12-01: D-66 amendment, OQ-41). (b) The base scenario **keeps the extras** in the exclusion (declared
   conservative choice). **Amended by D-66 (author, 2026-12-01):** proposed sites, eco-sensitive zones and areas and
-  biosphere-reserve points that are not OECMs leave the base, which also holds no OECM; see D-66 (g) to (l) for what
-  stays and for the variants. (c) The area of the extras is
+  biosphere reserves that are not OECMs, as points or polygons, leave the base, which also holds no OECM; see D-66 (g)
+  to (q) for what stays and for the variants. (c) The area of the extras is
   reported per country and category (km2 and share of the territory), with a sensitivity scenario without them. (d) The
   10% gate of D-22 becomes code with a test and applies to the **comparable core** against the official terrestrial
   coverage that Protected Planet publishes for the **same release** as the layer (author, 2026-11-30). The release,
@@ -741,7 +742,9 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   recorded as **not evaluable**, which is not a pass. The World Bank value (ER.LND.PTLD.ZS) and national figures are
   listed for information and are not used by the gate. If the official figure counts a category that this decision
   places among the extras, the author decides how to compare before the result is used. (D-66 (h), 2026-12-01: the
-  gate compares protected areas only, with the figure including OECMs reported beside it.) (e) China: the public data lack
+  gate compares protected areas only, with the figure including OECMs reported beside it.) (D-66 (o), 2026-12-01: the
+  gate is indicative; the difference against the official values read on 2026-12-01, labelled "release not declared",
+  is computed and reported, and it neither fails nor blocks.) (e) China: the public data lack
   the restricted sites (L-04); the upper bound of the effect and a sensitivity that applies the official coverage as a
   uniform reduction of the available area are reported, without changing the method. A candidate source is first reported
   as a sensitivity; it replaces the public layer only if its origin (authorship, publication and method) is confirmed,
@@ -849,7 +852,9 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   replaces, for protected areas, the files of different releases reused under D-19 and the India extract of D-22. Where no
   official figure of that release is shown, the gate of D-22 as amended by D-57 is recorded as **not evaluable**, which
   is not a pass. If the single release cannot be obtained, the comparison between countries is declared not evaluable and
-  the author decides before the final run.
+  the author decides before the final run. **Amended by D-66 (o) (author, 2026-12-01):** the gate is indicative; the
+  difference against the official values read on 2026-12-01 is reported with the label "release not declared" and
+  neither fails nor blocks.
 - **Acquisition (owner, 2026-11-30 and 2026-12-01):** API snapshots and country zips of one release month, downloaded on
   the same UTC day (`max_gap_days` 0) and compared by `python -m gfb.acquisition.acquire verify`. Hard conditions:
   complete download; total geometric area of the matched sites within 0.5% (low 0.1%, high 1%); no geometry left
@@ -931,12 +936,13 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   - (h) **Protected areas and OECMs.** The base mask holds protected areas only [choice]; protected areas with OECMs is
     a variant [choice]. The gate of D-22, as amended by D-57 (d), compares protected areas only with the official
     terrestrial protected-area cover, and the figure with OECMs is reported beside it [page: the two are calculated
-    separately and a combined figure is also given; choice: gate on protected areas only].
+    separately and a combined figure is also given; choice: gate on protected areas only]. The gate is indicative (o).
   - (i) **UNESCO-MAB.** A biosphere-reserve point that is not an OECM is outside the base [page: biosphere reserves not
     reported as OECMs are excluded from coverage]; a variant adds its circle [choice]. A biosphere-reserve polygon
     recorded as an OECM follows the OECM rule of (h): outside the base, inside the variant with OECMs [choice; page:
     biosphere reserves reported as OECMs are included in coverage]. Biosphere-reserve polygons that are protected areas
-    are not changed by this amendment: they stay in the base as extras under D-57 (b) [choice; page: excluded].
+    are not changed by this amendment: they stay in the base as extras under D-57 (b) [choice; page: excluded]
+    (replaced on the same day by (p)).
   - (j) **Points.** A point with `REP_AREA` > 0 enters as a geodesic circle of that area, except as stated in (i)
     [page: points are buffered with the reported area; choice: geodesic circle]. A point without area is excluded and
     counted [page: excluded]. OECM points follow (h). There is no area ceiling [choice; the page states none].
@@ -952,6 +958,7 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   - (m) **Variants.** With Proposed sites (g); with OECMs (h); with the circles of the biosphere-reserve points (i);
     without the circles of the points of Brazil (k); India without the forest-law categories (l). None is the base.
     D-57 (c) otherwise stands; this amendment defines no variant that adds the eco-sensitive zones and areas back.
+    (The list of variants is replaced on the same day by (q).)
   - (n) **Order of decisions (disclosure).** The amendment was fixed on 2026-12-01 after the official coverage values
     below and sums of the reported point areas had been read. It is not an independent test against those values (L-52).
 - **Official coverage values (read on 2026-12-01 at 14:25).** Country statistics of the Protected Planet API, percent of
@@ -965,9 +972,21 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   | RUS | 11.46 | 2.21 |
   | ZAF | 9.79 | 15.43 |
 
-  The API statistics state no release or date. Whether they count as figures of the release of D-63, as the gate of
-  D-57 (d) requires, is not decided here. Site counts disagree between the sources for South Africa and Russia (L-50).
-  Source: UNEP-WORLD CONSERVATION MONITORING CENTRE. Protected Planet API: country statistics. Accessed: 1 dec. 2026.
+  The API statistics state no release or date; their use in the gate is set by (o). Site counts disagree between the
+  sources for South Africa and Russia (L-50). Source: UNEP-WORLD CONSERVATION MONITORING CENTRE. Protected Planet API:
+  country statistics. Accessed: 1 dec. 2026.
+- **Second amendment (author, 2026-12-01).** It applies to the five countries and, where it differs from the text above,
+  it prevails.
+  - (o) **Gate.** The gate of D-22, as amended by D-57 (d) and D-63, is indicative [choice]. The difference against the
+    official values of the table above, read on 2026-12-01 and labelled "release not declared", is computed and
+    reported; it neither fails nor blocks.
+  - (p) **UNESCO-MAB, any geometry.** A biosphere reserve that is not an OECM is outside the base, whether it is a point
+    or a polygon [page: biosphere reserves not reported as OECMs are excluded from coverage; choice: the same rule on
+    the base]. This replaces the last sentence of (i) and amends D-57 (b). The reader (step L5) counts and reports how
+    many polygons this affects.
+  - (q) **Variants**, reported only and never the base: with the Proposed sites; India with the eco-sensitive zones and
+    areas; protected areas with OECMs; without the circles of the points of Brazil; with the circles of the
+    biosphere-reserve points that are not OECMs; India without the forest-law categories. This list replaces that of (m).
 
 ## Observed thermal costs (Command 13c, item 1)
 

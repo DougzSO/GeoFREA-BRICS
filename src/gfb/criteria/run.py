@@ -19,7 +19,6 @@ import json
 import sys
 import time
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 import pandas as pd
@@ -60,11 +59,11 @@ def _say(msg: str) -> None:
     print(msg, flush=True)
 
 
-def pv(params: Dict[str, Parameter], name: str) -> float:
+def pv(params: dict[str, Parameter], name: str) -> float:
     return float(params[name].central)
 
 
-def lc_usable(params: Dict[str, Parameter], tech: str) -> Dict[int, float]:
+def lc_usable(params: dict[str, Parameter], tech: str) -> dict[int, float]:
     """Usable fraction of each WorldCover class for ``tech`` (D-30, D-32), central values."""
     return {c: pv(params, f"landcover.usable.{tech}.c{c}") for c in LC.CLASS_CODES}
 
@@ -94,13 +93,13 @@ class Ctx:
     def crit_dir(self) -> Path:
         return self.dir / f"criteria{self.scenario}"
 
-    def read_window(self, name: str, r0: int, r1: int, band: Optional[int] = None) -> np.ndarray:
+    def read_window(self, name: str, r0: int, r1: int, band: int | None = None) -> np.ndarray:
         with rasterio.open(self.path(name)) as ds:
             win = Window(0, r0, ds.width, r1 - r0)
             return ds.read(band, window=win) if band else ds.read(window=win)
 
 
-def _write_like(path: Path, grid: G.Grid, arr: np.ndarray, desc: Optional[List[str]] = None, nodata=np.nan) -> None:
+def _write_like(path: Path, grid: G.Grid, arr: np.ndarray, desc: list[str] | None = None, nodata=np.nan) -> None:
     G.write_raster(path, arr, grid, nodata=nodata, descriptions=desc)
 
 
@@ -109,7 +108,7 @@ def _write_like(path: Path, grid: G.Grid, arr: np.ndarray, desc: Optional[List[s
 # ---------------------------------------------------------------------------------------------------------------
 
 
-def _limits(params) -> Dict[str, float]:
+def _limits(params) -> dict[str, float]:
     return {t: pv(params, f"terrain.slope_exclusion_limit_deg.{t}") for t in TECHS}
 
 
@@ -119,7 +118,7 @@ def stage_terrain(ctx: Ctx, params, force: bool) -> None:
         return
     s = ctx.settings
     _say(f"-- {ctx.iso} native terrain (D-35) from the Horn slope at the DEM resolution")
-    pairs: List[Tuple[Path, Path]] = [(R.registered_files(s, "dem_copernicus", ctx.iso, include_new=False)[0], ctx.path("_slope_from_dem.tif"))]
+    pairs: list[tuple[Path, Path]] = [(R.registered_files(s, "dem_copernicus", ctx.iso, include_new=False)[0], ctx.path("_slope_from_dem.tif"))]
     if ctx.iso == "IND":
         tiles = R.registered_files(s, "dem_copernicus_glo30", ctx.iso)
         for gi, group in enumerate(H._tile_groups(tiles)):
@@ -127,7 +126,7 @@ def stage_terrain(ctx: Ctx, params, force: bool) -> None:
             if not blk.is_file() or force:
                 _write_block_dem(group, blk)
             pairs.append((blk, ctx.path(f"_slope_from_dem_group{gi}.tif")))
-    native: Dict[str, List[Path]] = {}
+    native: dict[str, list[Path]] = {}
     for k, (_dem, slope) in enumerate(pairs):
         for name, pth in CT.native_products(slope, ctx.dir, f"p{k}", _limits(params), _say).items():
             native.setdefault(name, []).append(pth)
@@ -139,7 +138,7 @@ def stage_terrain(ctx: Ctx, params, force: bool) -> None:
             pth.unlink(missing_ok=True)
 
 
-def _write_block_dem(group: List[Path], out: Path, block: int = 18) -> None:
+def _write_block_dem(group: list[Path], out: Path, block: int = 18) -> None:
     bounds = []
     for t in group:
         with rasterio.open(t) as ds:
@@ -173,7 +172,7 @@ def _built_from(raster: Path, record: dict) -> bool:
     return raster.is_file() and saved.is_file() and json.loads(saved.read_text(encoding="utf-8")) == record
 
 
-def stage_protected(ctx: Ctx, params, force: bool) -> Dict[str, int]:
+def stage_protected(ctx: Ctx, params, force: bool) -> dict[str, int]:
     """Group shares (central and permissive scenarios) and, for the restrictive scenario, the share within the
     buffer of any designated polygon (D-31).
 
@@ -266,7 +265,7 @@ def stage_distances(ctx: Ctx, force: bool) -> None:
 OUT_RAW = ("resource_raw", "terrain", "grid_raw", "road_raw", "f_avail")
 
 
-def criteria_pass(ctx: Ctx, params, log=_say) -> Dict[str, object]:
+def criteria_pass(ctx: Ctx, params, log=_say) -> dict[str, object]:
     grid = ctx.grid
     H_, W_ = grid.shape
     rows = max(32, int(3_000_000 / W_))
@@ -282,7 +281,7 @@ def criteria_pass(ctx: Ctx, params, log=_say) -> Dict[str, object]:
              "fs_solar_pv": f"fslope_solar_pv{ctx.tag}.tif", "fs_wind_onshore": f"fslope_wind_onshore{ctx.tag}.tif", "lc": "land_cover_fractions.tif",
              "prot": prot_file, "water": f"water_exclusion_lakes_{wkm:g}km.tif", "droad": "dist_road_km.tif", "dgrid": "dist_grid_km.tif"}
     srcs = {n: rasterio.open(ctx.path(f)) for n, f in names.items()}
-    outs: Dict[Tuple[str, str], rasterio.DatasetReader] = {}
+    outs: dict[tuple[str, str], rasterio.DatasetReader] = {}
     prof = dict(driver="GTiff", height=H_, width=W_, count=1, crs="EPSG:4326", transform=grid.transform, compress="deflate",
                 tiled=True, blockxsize=256, blockysize=256, BIGTIFF="IF_SAFER")
     for t in TECHS:
@@ -363,10 +362,10 @@ def criteria_pass(ctx: Ctx, params, log=_say) -> Dict[str, object]:
     return acc
 
 
-def normalize_and_write(ctx: Ctx, acc, log=_say) -> Dict[str, Dict[str, Tuple[float, float]]]:
+def normalize_and_write(ctx: Ctx, acc, log=_say) -> dict[str, dict[str, tuple[float, float]]]:
     """P5-P95 rescale (D-15, D-16, D-34) of the resource and the two distance criteria, weighted by the available area
     (A x f_avail) inside the domain; writes the normalized rasters and returns the limits. The terrain criterion is already a score in [0, 1] (D-35)."""
-    limits: Dict[str, Dict[str, Tuple[float, float]]] = {}
+    limits: dict[str, dict[str, tuple[float, float]]] = {}
     for t in TECHS:
         a = acc[t]
         w = a["area"]
@@ -395,8 +394,8 @@ def normalize_and_write(ctx: Ctx, acc, log=_say) -> Dict[str, Dict[str, Tuple[fl
     return limits
 
 
-def correlation(ctx: Ctx, acc, qc_dir: Path, rng: RunRng) -> Dict[str, object]:
-    out: Dict[str, object] = {}
+def correlation(ctx: Ctx, acc, qc_dir: Path, rng: RunRng) -> dict[str, object]:
+    out: dict[str, object] = {}
     for t in TECHS:
         a = acc[t]
         n_dom = a["lat"].size
@@ -481,7 +480,7 @@ def render_maps(ctx: Ctx, fig_dir: Path) -> None:
 
 
 def run_country(settings: Settings, params, iso: str, force: bool, maps: bool, rng: RunRng,
-                protected: str = "central", water: str = "central", tag: str = "") -> Dict[str, object]:
+                protected: str = "central", water: str = "central", tag: str = "") -> dict[str, object]:
     t0 = time.time()
     ctx = Ctx(settings, iso, protected, water, tag)
     qc = settings.data_dir("outputs") / "qc"
@@ -493,7 +492,7 @@ def run_country(settings: Settings, params, iso: str, force: bool, maps: bool, r
     stage_distances(ctx, force)
     _say(f"-- {iso} criteria pass")
     acc = criteria_pass(ctx, params)
-    report: Dict[str, object] = {"country": iso, "draft": True, "scenario": {"protected": protected, "water_buffer": water,
+    report: dict[str, object] = {"country": iso, "draft": True, "scenario": {"protected": protected, "water_buffer": water,
                                  "water_buffer_km": water_buffer_km(params, water)}, "wdpa_polygons_by_group": counts, "techs": {}}
     gate_fail = []
     for t in TECHS:
@@ -529,7 +528,7 @@ def run_country(settings: Settings, params, iso: str, force: bool, maps: bool, r
     return report
 
 
-def _write_md(qc: Path, r: Dict[str, object], scenario: str = "") -> None:
+def _write_md(qc: Path, r: dict[str, object], scenario: str = "") -> None:
     iso = r["country"]
     sc = r["scenario"]
     lines = [f"# Criteria and available area: {iso} (Commands 8 and 8c, DRAFT)", "",
@@ -635,7 +634,7 @@ def main(argv=None) -> int:
     _say(f"DRAFT run: {len(open_names)} OPEN parameters in use (provisional central values); {len(assum)} AUTHOR_ASSUMPTION")
     rng = RunRng(s.rng.root_seed)
     isos = [x for x in a.countries.split(",") if x] or [c.iso3 for c in s.countries]
-    pairs: List[dict] = []
+    pairs: list[dict] = []
     for iso in isos:
         r = run_country(s, params, iso, a.force, not a.no_maps, rng, a.protected, a.water_buffer, a.tag)
         for _, x in r["correlation"].items():

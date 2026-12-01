@@ -18,7 +18,6 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from typing import Dict, List
 
 import numpy as np
 import yaml
@@ -44,7 +43,7 @@ def weighted_share_at_or_below(values: np.ndarray, weights: np.ndarray, limit: f
     return float(weights[values <= limit].sum() / weights.sum())
 
 
-def lcoe_cells(joint: Dict[str, np.ndarray], capex: float, spur_per_kw_km: float, poi: float, fom: float, rate: float, years: float) -> Dict[str, np.ndarray]:
+def lcoe_cells(joint: dict[str, np.ndarray], capex: float, spur_per_kw_km: float, poi: float, fom: float, rate: float, years: float) -> dict[str, np.ndarray]:
     """LCOE (USD/MWh) of every cell of the joint table with area > 0, with the area weights."""
     step_cf, step_d = float(joint["cf_bin_step"]), float(joint["dist_step_km"])
     area = joint["area"]
@@ -62,7 +61,7 @@ def srmc_usd_mwh(price_per_mmbtu: float, efficiency: float, vom: float, kj_per_m
     return price_per_mmbtu * heat_rate_mmbtu_mwh + vom
 
 
-def fleet_srmc(gem, iso: str, fuel: str, prop: Dict[str, object], which: str, conv: Dict[str, float]) -> Dict[str, float]:
+def fleet_srmc(gem, iso: str, fuel: str, prop: dict[str, object], which: str, conv: dict[str, float]) -> dict[str, float]:
     """Capacity-weighted median SRMC of the operating fleet; ``which`` is low, central or high (every input at that end of its range)."""
     d = gem[(gem["iso3"] == iso) & (gem["status"] == "operating")]
     if fuel == "coal":
@@ -94,9 +93,9 @@ def main(argv=None) -> int:
     conv = prop["economics.conversions"]
     scen = prop["economics.value_adjustment"]["capture_rate_scenarios"]
     sp, poi_all = prop["economics.connection"]["spur_usd_per_mw_km"], prop["economics.connection"]["poi_usd_per_kw"]
-    res: Dict[str, object] = {"capture_rate_scenarios": scen, "countries": {}}
-    rows_l: List[str] = []
-    rows_s: List[str] = []
+    res: dict[str, object] = {"capture_rate_scenarios": scen, "countries": {}}
+    rows_l: list[str] = []
+    rows_s: list[str] = []
     for iso in ISO:
         res["countries"][iso] = {}
         bench = {k: prop["economics.fossil_lcoe_usd_mwh"][f"{iso}.{f}"] for k, f in (("coal", "coal"), ("gas", "gas"))}

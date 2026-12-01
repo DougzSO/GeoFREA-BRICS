@@ -15,7 +15,6 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
-from typing import Dict, List
 
 import numpy as np
 import yaml
@@ -36,7 +35,7 @@ def lcoe_usd_mwh(capex_kw: float, fom_kw_yr: float, rate: float, years: float, c
     return (capex_kw * crf(rate, years) + fom_kw_yr) / (cf * 8.76)
 
 
-def cf_quantiles(tab, cum, ranges, qs: List[float]) -> Dict[str, float]:
+def cf_quantiles(tab, cum, ranges, qs: list[float]) -> dict[str, float]:
     """CF below which the share ``q`` of the available area (central parameters, CF at or above the central minimum CF) lies."""
     step = float(tab["cf_bin_step"])
     nb = tab["area"].shape[-1]
@@ -64,8 +63,8 @@ def main(argv=None) -> int:
     params, _ = load_parameters(root / "config" / "parameters.yaml")
     prop = yaml.safe_load((root / "config" / "economics_proposed.yaml").read_text(encoding="utf-8"))["proposed"]
     src = yaml.safe_load((root / "config" / "economics_sources.yaml").read_text(encoding="utf-8"))
-    res: Dict[str, object] = {"economic_life_years": {t: prop["economics.economic_life_years"][t]["central"] for t in TECHS}, "countries": {}}
-    rows: List[str] = []
+    res: dict[str, object] = {"economic_life_years": {t: prop["economics.economic_life_years"][t]["central"] for t in TECHS}, "countries": {}}
+    rows: list[str] = []
     for iso in ISO:
         res["countries"][iso] = {}
         for t in TECHS:

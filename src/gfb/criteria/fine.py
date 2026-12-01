@@ -8,7 +8,7 @@ cell. Only one strip exists at fine resolution at any moment, so Russia (about 7
 from __future__ import annotations
 
 import math
-from typing import Callable, List, Optional, Sequence, Tuple
+from collections.abc import Callable, Sequence
 
 import numpy as np
 from rasterio.features import rasterize
@@ -22,7 +22,7 @@ from gfb.harmonize.grid import Grid
 KM_PER_DEG = 111.195  # mean length of one degree of latitude (km); only used for the width of a setback
 
 
-def to_grid_longitudes(geoms: Sequence[BaseGeometry], convention: str) -> List[BaseGeometry]:
+def to_grid_longitudes(geoms: Sequence[BaseGeometry], convention: str) -> list[BaseGeometry]:
     """Shift coordinates with negative longitude by +360 for the 0-360 grid (Russia). Geometries are assumed
     to be split at +/-180 (WDPA and GADM are), so no part straddles longitude 0 of the shifted frame."""
     if convention != "0..360":
@@ -52,12 +52,12 @@ def _block_counts(fine: np.ndarray, factor: int, value: int) -> np.ndarray:
 
 
 def polygon_class_fractions(
-    items: Sequence[Tuple[BaseGeometry, int]],
+    items: Sequence[tuple[BaseGeometry, int]],
     codes: Sequence[int],
     grid: Grid,
     factor: int = 10,
     strip_rows: int = 100,
-    log: Optional[Callable[[str], None]] = None,
+    log: Callable[[str], None] | None = None,
 ) -> np.ndarray:
     """Share of each coarse cell covered by each class of ``items`` = ``[(polygon, code)]``.
 
@@ -101,12 +101,12 @@ def _ellipse(ry: float, rx: float) -> np.ndarray:
 
 
 def buffered_fraction(
-    layers: Sequence[Tuple[Sequence[BaseGeometry], bool]],
+    layers: Sequence[tuple[Sequence[BaseGeometry], bool]],
     grid: Grid,
     buffer_km: float,
     factor: int = 10,
     strip_rows: int = 100,
-    log: Optional[Callable[[str], None]] = None,
+    log: Callable[[str], None] | None = None,
     label: str = "buffer",
 ) -> np.ndarray:
     """Share of each coarse cell within ``buffer_km`` of any geometry of ``layers`` = ``[(geometries, all_touched)]``
@@ -170,7 +170,7 @@ def line_buffer_fraction(
     buffer_km: float,
     factor: int = 10,
     strip_rows: int = 100,
-    log: Optional[Callable[[str], None]] = None,
+    log: Callable[[str], None] | None = None,
 ) -> np.ndarray:
     """Share of each coarse cell within ``buffer_km`` of any of ``lines`` (Command 8 riparian setback)."""
     return buffered_fraction([(lines, True)], grid, buffer_km, factor, strip_rows, log, "setback")

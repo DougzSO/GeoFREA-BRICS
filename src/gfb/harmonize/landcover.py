@@ -12,8 +12,8 @@ same way for every country. Cells straddling two tiles accumulate the pixel coun
 from __future__ import annotations
 
 import math
+from collections.abc import Callable, Sequence
 from pathlib import Path
-from typing import Callable, Dict, Optional, Sequence, Tuple
 
 import numpy as np
 import rasterio
@@ -24,14 +24,14 @@ from rasterio.warp import reproject
 from gfb.harmonize.grid import Grid
 
 # ESA WorldCover 2020 v100 legend. 0 is "no data" in the tiles.
-CLASS_CODES: Tuple[int, ...] = (10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100)
-CLASS_NAMES: Dict[int, str] = {
+CLASS_CODES: tuple[int, ...] = (10, 20, 30, 40, 50, 60, 70, 80, 90, 95, 100)
+CLASS_NAMES: dict[int, str] = {
     10: "tree_cover", 20: "shrubland", 30: "grassland", 40: "cropland", 50: "built_up", 60: "bare_sparse",
     70: "snow_ice", 80: "permanent_water", 90: "herbaceous_wetland", 95: "mangroves", 100: "moss_lichen",
 }
 
 
-def _aligned_factor(res_src: float, res_grid: float, tol: float = 1e-6) -> Optional[int]:
+def _aligned_factor(res_src: float, res_grid: float, tol: float = 1e-6) -> int | None:
     f = res_grid / res_src
     k = int(round(f))
     return k if k >= 1 and abs(f - k) < tol else None
@@ -126,8 +126,8 @@ def add_tile_counts(tile: Path, grid: Grid, counts: np.ndarray, valid: np.ndarra
 
 
 def class_fractions(
-    tiles: Sequence[Tuple[Path, float]], grid: Grid, log: Optional[Callable[[str], None]] = None
-) -> Tuple[np.ndarray, np.ndarray]:
+    tiles: Sequence[tuple[Path, float]], grid: Grid, log: Callable[[str], None] | None = None
+) -> tuple[np.ndarray, np.ndarray]:
     """Class shares and valid share for each cell.
 
     ``tiles`` is ``[(path, longitude_shift)]``. Returns ``(fractions, valid_share)``: ``fractions`` has

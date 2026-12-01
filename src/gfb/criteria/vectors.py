@@ -8,9 +8,8 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from pathlib import Path
-from typing import Iterator, List, Sequence, Tuple
 
 import numpy as np
 import pyogrio
@@ -28,8 +27,8 @@ from gfb.io import wdpa
 
 # Protected-area groups, ordered from the least to the most restrictive (the later group wins where polygons
 # overlap, see fine.polygon_class_fractions). D-18: Ia, Ib and II are the hard group.
-WDPA_GROUPS: Tuple[str, ...] = ("not_applicable", "not_reported", "iucn_vi", "iucn_v", "iucn_iv", "iucn_iii", "hard")
-WDPA_CODES: Tuple[int, ...] = tuple(range(1, len(WDPA_GROUPS) + 1))
+WDPA_GROUPS: tuple[str, ...] = ("not_applicable", "not_reported", "iucn_vi", "iucn_v", "iucn_iv", "iucn_iii", "hard")
+WDPA_CODES: tuple[int, ...] = tuple(range(1, len(WDPA_GROUPS) + 1))
 _CAT_TO_GROUP = {
     "ia": "hard", "ib": "hard", "ii": "hard", "iii": "iucn_iii", "iv": "iucn_iv", "v": "iucn_v", "vi": "iucn_vi",
     "not reported": "not_reported", "not assigned": "not_reported", "not applicable": "not_applicable",
@@ -230,7 +229,7 @@ def coverage_by_variant(iso: str, source: wdpa.Source, boundary: Iterable, conve
             "resolution_deg": res, "base": base, "permissive_pct": base["hard_pct"], "variants": variants, "gate": gate}
 
 
-def _bbox_list(settings: Settings, iso: str) -> List[Tuple[float, float, float, float]]:
+def _bbox_list(settings: Settings, iso: str) -> list[tuple[float, float, float, float]]:
     """Boxes (in -180..180) used to filter global sources; Russia crosses 180, so it gets two boxes."""
     geom = L.country_boundary(settings, iso).geometry.union_all()
     minx, miny, maxx, maxy = geom.bounds
@@ -244,26 +243,26 @@ def _read_global(path, boxes, convention: str, keep_types: Sequence[str]):
     for b in boxes:
         df = pyogrio.read_dataframe(path, bbox=b, columns=[])
         frames.append(df)
-    geoms: List = []
+    geoms: list = []
     for df in frames:
         geoms += [g for g in df.geometry.values if g is not None and not g.is_empty and g.geom_type in keep_types]
     return to_grid_longitudes(geoms, convention)
 
 
-def load_lakes(settings: Settings, iso: str, convention: str) -> List:
+def load_lakes(settings: Settings, iso: str, convention: str) -> list:
     """HydroLAKES polygons (lakes and reservoirs) intersecting the country box."""
     path = [p for p in R.registered_files(settings, "hydrolakes", "GLOBAL") if p.suffix.lower() == ".shp"][0]
     geoms = _read_global(path, _bbox_list(settings, iso), convention, ("Polygon", "MultiPolygon"))
     return [v for v in (polygonal(g) for g in geoms) if v is not None]
 
 
-def load_rivers(settings: Settings, iso: str, convention: str) -> List:
+def load_rivers(settings: Settings, iso: str, convention: str) -> list:
     """HydroRIVERS lines intersecting the country box."""
     path = [p for p in R.registered_files(settings, "hydrorivers", "GLOBAL") if p.suffix.lower() == ".shp"][0]
     return _read_global(path, _bbox_list(settings, iso), convention, ("LineString", "MultiLineString"))
 
 
-def _overlaps_any(geoms: np.ndarray, boxes: Sequence[Tuple[float, float, float, float]]) -> np.ndarray:
+def _overlaps_any(geoms: np.ndarray, boxes: Sequence[tuple[float, float, float, float]]) -> np.ndarray:
     b = shapely.bounds(geoms)  # (n, 4): minx, miny, maxx, maxy
     keep = np.zeros(len(geoms), dtype=bool)
     for x0, y0, x1, y1 in boxes:
@@ -271,7 +270,7 @@ def _overlaps_any(geoms: np.ndarray, boxes: Sequence[Tuple[float, float, float, 
     return keep
 
 
-def iter_road_chunks(settings: Settings, iso: str, convention: str, chunk: int = 250_000) -> Iterator[List]:
+def iter_road_chunks(settings: Settings, iso: str, convention: str, chunk: int = 250_000) -> Iterator[list]:
     """GRIP4 road lines of the country's regions in chunks of ``chunk`` features (D-05).
 
     The shapefiles are read by consecutive feature ids (constant time per chunk) and filtered by the country
@@ -294,7 +293,7 @@ def iter_road_chunks(settings: Settings, iso: str, convention: str, chunk: int =
                 yield to_grid_longitudes(geoms, convention)
 
 
-def iter_grid_chunks(settings: Settings, iso: str, convention: str, chunk: int = 250_000) -> Iterator[List]:
+def iter_grid_chunks(settings: Settings, iso: str, convention: str, chunk: int = 250_000) -> Iterator[list]:
     """OSM transmission lines (registered file of the country)."""
     path = R.registered_files(settings, "osm_transmission_grid", iso)[0]
     start = 0

@@ -15,7 +15,6 @@ import argparse
 import sys
 import time
 from pathlib import Path
-from typing import List
 
 import numpy as np
 import rasterio
@@ -39,7 +38,7 @@ def limits_grid(low: float, high: float, step: float) -> np.ndarray:
     return np.array(pts, dtype=np.float64)
 
 
-def native_slope_files(ctx: Ctx) -> List[Path]:
+def native_slope_files(ctx: Ctx) -> list[Path]:
     """Slope rasters in the order of Command 8 (the first source wins in overlaps)."""
     files = [ctx.path("_slope_from_dem.tif")]
     k = 0

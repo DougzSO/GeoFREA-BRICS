@@ -24,7 +24,8 @@ band of rows is exact.
 from __future__ import annotations
 
 import math
-from typing import Iterable, Literal, Optional, Sequence, Tuple
+from collections.abc import Iterable, Sequence
+from typing import Literal
 
 import numpy as np
 import shapely
@@ -90,7 +91,7 @@ def pixel_area_array(transform: Affine, height: int, width: int) -> np.ndarray:
 _GEOD = Geod(ellps="WGS84")
 
 
-def _ring_area_m2(coords: Iterable[Tuple[float, float]]) -> float:
+def _ring_area_m2(coords: Iterable[tuple[float, float]]) -> float:
     xs, ys = zip(*coords, strict=True)
     return abs(_GEOD.polygon_area_perimeter(xs, ys)[0])
 
@@ -150,7 +151,7 @@ def geometry_grid_area_km2(
     resolution_deg: float,
     lon_convention: LonConvention = "-180..180",
     chunk_rows: int = 1000,
-) -> Tuple[float, int]:
+) -> tuple[float, int]:
     """Sum of A(phi) over the cells of a ``resolution_deg`` grid whose centers fall inside ``geom``.
 
     Rasterization is done in strips of ``chunk_rows`` rows to bound memory. Returns
@@ -191,7 +192,7 @@ def geometry_grid_area_km2(
 # --------------------------------------------------------------------------------------
 
 
-def _clean(values: np.ndarray, weights: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+def _clean(values: np.ndarray, weights: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     v = np.asarray(values, dtype=np.float64).ravel()
     w = np.asarray(weights, dtype=np.float64).ravel()
     if v.shape != w.shape:
@@ -258,8 +259,8 @@ def weighted_histogram(
     values: np.ndarray,
     weights: np.ndarray,
     bins: int | Sequence[float],
-    value_range: Optional[Tuple[float, float]] = None,
-) -> Tuple[np.ndarray, np.ndarray]:
+    value_range: tuple[float, float] | None = None,
+) -> tuple[np.ndarray, np.ndarray]:
     """Histogram where each value contributes its weight (km2). Returns ``(counts, edges)``."""
     v, w = _clean(values, weights)
     return np.histogram(v, bins=bins, range=value_range, weights=w)

@@ -10,7 +10,6 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from typing import Dict, List
 
 import matplotlib.pyplot as plt
 import numpy as np
@@ -32,8 +31,8 @@ class Ctx:
         self.root = Path(__file__).resolve().parents[3]
         self.qc = settings.data_dir("outputs") / "qc"
         self.names = {c.iso3: c.name for c in settings.countries}
-        self._geo: Dict[str, GeoInfo] = {}
-        self._cache: Dict[str, object] = {}
+        self._geo: dict[str, GeoInfo] = {}
+        self._cache: dict[str, object] = {}
 
     def geo(self, iso, padding: float = 0.02):
         key = f"{iso}_{padding:.3f}"
@@ -79,7 +78,7 @@ def col_title(fig, ax, text: str, size: float) -> None:
     fig.text(pos.x0 + pos.width / 2, pos.y1 + 0.004, text, ha="center", va="bottom", fontsize=size)
 
 
-def _groups(isos: List[str]):
+def _groups(isos: list[str]):
     """The full figure plus one figure per country (single-column width)."""
     yield "all", isos
     for iso in isos:
@@ -698,7 +697,7 @@ def fig5(ctx: Ctx) -> None:
 
 
 
-def _anchor_pct(ctx: Ctx, iso: str) -> Dict[str, float]:
+def _anchor_pct(ctx: Ctx, iso: str) -> dict[str, float]:
     a = ctx.js("investment", iso)["anchors"]
     return {k: v["pct_gdp"] for k, v in a.items() if v.get("value") is not None and v.get("pct_gdp") is not None}
 

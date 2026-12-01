@@ -11,8 +11,6 @@ harmonized layers. Reported areas use A(phi) and are given in km2 and as a share
 
 from __future__ import annotations
 
-from typing import Dict, List
-
 import numpy as np
 
 from gfb.core.schemas import Settings
@@ -57,7 +55,7 @@ def eligible_domain(inside: np.ndarray, flags: np.ndarray, technology: str) -> n
     return inside & ((flags & TECH_BITS[technology]) == 0)
 
 
-def mask_report(iso3: str, flags: np.ndarray, inside: np.ndarray, area: np.ndarray) -> List[Dict[str, object]]:
+def mask_report(iso3: str, flags: np.ndarray, inside: np.ndarray, area: np.ndarray) -> list[dict[str, object]]:
     """One row per mask flag active in the country: masked area (km2) and share of the national area."""
     total = float(area[inside].sum(dtype=np.float64))
     rows = []

@@ -9,7 +9,7 @@ decay distances.
 
 from __future__ import annotations
 
-from typing import Callable, Iterable, Optional
+from collections.abc import Callable, Iterable
 
 import numpy as np
 from rasterio.features import rasterize
@@ -36,7 +36,7 @@ def _xyz(lat_deg: np.ndarray, lon_deg: np.ndarray) -> np.ndarray:
 
 
 def distance_to_presence_km(presence: np.ndarray, grid: Grid, targets: np.ndarray, cap_km: float,
-                            log: Optional[Callable[[str], None]] = None) -> np.ndarray:
+                            log: Callable[[str], None] | None = None) -> np.ndarray:
     """Distance (km, float32, capped at ``cap_km``) from every cell in ``targets`` to the nearest cell of
     ``presence``; NaN outside ``targets``."""
     out = np.full(presence.shape, np.nan, dtype=np.float32)

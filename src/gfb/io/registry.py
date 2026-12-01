@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import hashlib
 from pathlib import Path
-from typing import List, Optional
 
 import pandas as pd
 
@@ -31,17 +30,17 @@ def _sha256(path: Path) -> str:
 def registered_files(
     settings: Settings,
     layer: str,
-    country: Optional[str] = None,
+    country: str | None = None,
     verify_hash: bool = False,
     include_new: bool = True,
-) -> List[Path]:
+) -> list[Path]:
     """Paths of the usable files of ``layer`` (optionally for one ISO3 code or ``GLOBAL``).
 
     Reused files come from ``manifests/local_reuse.csv`` (status starting with ``reuso local``, integrity
     not empty or error), then files from ``manifests/raw_new_manifest.csv``. The size is always
     checked against the registry and the sha256 when ``verify_hash`` is true.
     """
-    out: List[Path] = []
+    out: list[Path] = []
     mdir = settings.data_dir("manifests")
     reuse = mdir / "local_reuse.csv"
     if not reuse.is_file():

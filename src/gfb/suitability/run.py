@@ -15,8 +15,8 @@ import argparse
 import json
 import sys
 import time
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Dict, Sequence, Tuple
 
 import numpy as np
 import rasterio
@@ -37,7 +37,7 @@ def _say(msg: str) -> None:
     print(msg, flush=True)
 
 
-def load_weights(root: Path, tech: str) -> Tuple[np.ndarray, float, dict]:
+def load_weights(root: Path, tech: str) -> tuple[np.ndarray, float, dict]:
     d = yaml.safe_load((root / "config" / "ahp" / f"{tech}.yaml").read_text(encoding="utf-8"))
     if list(d["criteria"]) != list(CRITERIA):
         raise ValueError(f"{tech}: AHP criteria order {d['criteria']} differs from {list(CRITERIA)}")
@@ -51,8 +51,8 @@ def _strips(h: int, w: int):
         yield r0, min(h, r0 + rows)
 
 
-def suitability_country(ctx: Ctx, root: Path, shares: Sequence[float], log=_say) -> Dict[str, object]:
-    out: Dict[str, object] = {"country": ctx.iso, "techs": {}}
+def suitability_country(ctx: Ctx, root: Path, shares: Sequence[float], log=_say) -> dict[str, object]:
+    out: dict[str, object] = {"country": ctx.iso, "techs": {}}
     H_, W_ = ctx.grid.shape
     for t in TECHS:
         t0 = time.time()

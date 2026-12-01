@@ -17,7 +17,6 @@ import json
 import sys
 import time
 from pathlib import Path
-from typing import Dict, List
 
 import numpy as np
 import rasterio
@@ -41,7 +40,7 @@ def _say(msg: str) -> None:
     print(msg, flush=True)
 
 
-def economic_ranges(eparams, tech: str, iso: str) -> Dict[str, tuple]:
+def economic_ranges(eparams, tech: str, iso: str) -> dict[str, tuple]:
     def r(name):
         p = eparams[name]
         return float(p.low), float(p.central), float(p.high)
@@ -49,11 +48,11 @@ def economic_ranges(eparams, tech: str, iso: str) -> Dict[str, tuple]:
             "life": r(f"economics.life_years.{tech}"), "spur": r("economics.spur_usd_per_mw_km"), "poi": r(f"economics.poi_usd_per_kw.{tech}")}
 
 
-def draw_economics(gen: np.random.Generator, dist: str, ranges: Dict[str, tuple], n: int) -> Dict[str, np.ndarray]:
+def draw_economics(gen: np.random.Generator, dist: str, ranges: dict[str, tuple], n: int) -> dict[str, np.ndarray]:
     return {k: MC._draw(gen, dist, *ranges[k], n) for k in ECON_KEYS}
 
 
-def central_economics(ranges: Dict[str, tuple]) -> Dict[str, np.ndarray]:
+def central_economics(ranges: dict[str, tuple]) -> dict[str, np.ndarray]:
     return {k: np.array([ranges[k][1]]) for k in ECON_KEYS}
 
 
@@ -62,7 +61,7 @@ def crf(rate: np.ndarray, years: np.ndarray) -> np.ndarray:
     return rate * g / (g - 1.0)
 
 
-def cells_of(joint: Dict[str, np.ndarray]) -> Dict[str, np.ndarray]:
+def cells_of(joint: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
     area = joint["area"]
     nb, nd = area.shape
     cf = (np.arange(nb) + 0.5) * float(joint["cf_bin_step"])
@@ -72,7 +71,7 @@ def cells_of(joint: Dict[str, np.ndarray]) -> Dict[str, np.ndarray]:
     return {"cf": CF[m], "dist": D[m], "w": area[m]}
 
 
-def lcoe_matrix(e: Dict[str, np.ndarray], cf: np.ndarray, dist: np.ndarray) -> np.ndarray:
+def lcoe_matrix(e: dict[str, np.ndarray], cf: np.ndarray, dist: np.ndarray) -> np.ndarray:
     """LCOE (USD/MWh) of every draw (rows) in every cell or pixel (columns)."""
     c = crf(e["wacc"], e["life"])[:, None]
     return ((e["capex"][:, None] + e["spur"][:, None] / 1000.0 * dist[None, :] + e["poi"][:, None]) * c + e["fom"][:, None]) / (cf[None, :] * 8.76)
@@ -97,7 +96,7 @@ def supply_rows(L: np.ndarray, w: np.ndarray, shares: np.ndarray) -> np.ndarray:
     return out
 
 
-def run_draws(cells: Dict[str, np.ndarray], e: Dict[str, np.ndarray], shares: np.ndarray, chunk: int) -> Dict[str, np.ndarray]:
+def run_draws(cells: dict[str, np.ndarray], e: dict[str, np.ndarray], shares: np.ndarray, chunk: int) -> dict[str, np.ndarray]:
     n = len(e["capex"])
     med, sup = np.empty(n), np.empty((n, len(shares)))
     for a in range(0, n, chunk):
@@ -108,7 +107,7 @@ def run_draws(cells: Dict[str, np.ndarray], e: Dict[str, np.ndarray], shares: np
     return {"median": med, "supply": sup}
 
 
-def pixel_arrays(ctx: Ctx, params, tech: str, settings) -> Dict[str, np.ndarray]:
+def pixel_arrays(ctx: Ctx, params, tech: str, settings) -> dict[str, np.ndarray]:
     cf, dist, w = [], [], []
     for _, _, _, c, d, ww in J.domain_strips(ctx, params, tech, settings, lambda m: None):
         keep = ww > 0
@@ -118,7 +117,7 @@ def pixel_arrays(ctx: Ctx, params, tech: str, settings) -> Dict[str, np.ndarray]
     return {"cf": np.concatenate(cf), "dist": np.concatenate(dist), "w": np.concatenate(w)}
 
 
-def validate_bins_vs_pixels(cells, pixels, e: Dict[str, np.ndarray], tol: float) -> Dict[str, float]:
+def validate_bins_vs_pixels(cells, pixels, e: dict[str, np.ndarray], tol: float) -> dict[str, float]:
     """Relative difference of the weighted median LCOE of the bins versus the pixels for the same draws."""
     n = len(e["capex"])
     mb = weighted_median_rows(lcoe_matrix(e, cells["cf"], cells["dist"]), cells["w"])
@@ -133,12 +132,12 @@ def validate_bins_vs_pixels(cells, pixels, e: Dict[str, np.ndarray], tol: float)
     return out
 
 
-def summarize(x: np.ndarray, pcts: List[float]) -> Dict[str, float]:
+def summarize(x: np.ndarray, pcts: list[float]) -> dict[str, float]:
     q = np.percentile(x, pcts)
     return {f"p{int(p):02d}": float(v) for p, v in zip(pcts, q, strict=True)} | {"mean": float(x.mean())}
 
 
-def lcoe_map(ctx: Ctx, params, tech: str, eparams, settings, rng_central: Dict[str, np.ndarray], iso: str, log=_say) -> Path:
+def lcoe_map(ctx: Ctx, params, tech: str, eparams, settings, rng_central: dict[str, np.ndarray], iso: str, log=_say) -> Path:
     """Central LCOE per pixel (GeoTIFF, USD/MWh) over the available area of Command 11 (central parameters)."""
     grid = ctx.grid
     out = settings.data_dir("outputs") / "lcoe" / f"lcoe_central_{iso}_{tech}.tif"
@@ -158,7 +157,7 @@ def lcoe_map(ctx: Ctx, params, tech: str, eparams, settings, rng_central: Dict[s
     return out
 
 
-def figures(settings, iso: str, tech: str, res: Dict[str, object], map_path: Path | None) -> None:
+def figures(settings, iso: str, tech: str, res: dict[str, object], map_path: Path | None) -> None:
     import matplotlib
 
     matplotlib.use("Agg")
@@ -196,7 +195,7 @@ def figures(settings, iso: str, tech: str, res: Dict[str, object], map_path: Pat
         plt.close(fig)
 
 
-def country_tech(settings, params, eparams, iso: str, tech: str, rng: RunRng, maps: bool, log=_say) -> Dict[str, object]:
+def country_tech(settings, params, eparams, iso: str, tech: str, rng: RunRng, maps: bool, log=_say) -> dict[str, object]:
     ec = settings.economics
     joint = dict(np.load(J.joint_path(settings, iso, tech)))
     cells = cells_of(joint)
@@ -205,7 +204,7 @@ def country_tech(settings, params, eparams, iso: str, tech: str, rng: RunRng, ma
     shares = np.linspace(0.0, 1.0, ec.supply_curve_points)
     rho = MC.param_ranges(params, tech)["rho"][1]
     cap_gw = float(joint["area"].sum()) * rho / 1000.0
-    out: Dict[str, object] = {"ranges": {k: list(v) for k, v in ranges.items()}, "available_area_km2": float(joint["area"].sum()), "capacity_gw_central_rho": cap_gw,
+    out: dict[str, object] = {"ranges": {k: list(v) for k, v in ranges.items()}, "available_area_km2": float(joint["area"].sum()), "capacity_gw_central_rho": cap_gw,
                               "central_power_density_mw_km2": rho, "n_cells": int(len(cells["w"]))}
     cen = central_economics(ranges)
     Lc = lcoe_matrix(cen, cells["cf"], cells["dist"])

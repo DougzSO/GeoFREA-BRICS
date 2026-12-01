@@ -13,7 +13,6 @@ from __future__ import annotations
 import statistics
 import sys
 from pathlib import Path
-from typing import Dict, List
 
 import yaml
 
@@ -34,22 +33,22 @@ def damodaran_floor(rf: float, debt_share: float, margin: float, spread: float, 
     return debt_share * cod + (1.0 - debt_share) * coe
 
 
-def deflate(value: float, year: int, src: Dict[str, object]) -> float:
+def deflate(value: float, year: int, src: dict[str, object]) -> float:
     cpi = src["deflator"]["cpi_annual_mean"]
     return float(value) * cpi[src["deflator"]["base_year"]] / cpi[int(year)]
 
 
-def lmh(values: List[float]) -> Dict[str, float]:
+def lmh(values: list[float]) -> dict[str, float]:
     return {"low": min(values), "central": statistics.median(values), "high": max(values)}
 
 
-def wacc_block(src: Dict[str, object]) -> Dict[str, object]:
+def wacc_block(src: dict[str, object]) -> dict[str, object]:
     infl = float(src["fisher"]["expected_inflation"])
     dm = src["damodaran_floor"]
-    wacc: Dict[str, object] = {}
+    wacc: dict[str, object] = {}
     for iso in ISO:
         for t in TECHS:
-            vals: List[Dict[str, object]] = []
+            vals: list[dict[str, object]] = []
             for sk in ("FRI26", "IRENACOC23"):
                 v = src["wacc_nominal"][sk]["values"].get(iso, {}).get(t)
                 if v is not None:
@@ -65,8 +64,8 @@ def wacc_block(src: Dict[str, object]) -> Dict[str, object]:
     return wacc
 
 
-def life_block(src: Dict[str, object]) -> Dict[str, object]:
-    out: Dict[str, object] = {}
+def life_block(src: dict[str, object]) -> dict[str, object]:
+    out: dict[str, object] = {}
     for t in TECHS:
         rows = src["economic_life_years_by_source"][t]
         out[t] = lmh([float(r["value"]) for r in rows]) | {"n_sources": len(rows), "tier": "PROPOSED" if len(rows) >= 3 else "PARTIAL", "sources": [r["source"] for r in rows]}
@@ -78,16 +77,16 @@ def life_block(src: Dict[str, object]) -> Dict[str, object]:
     return out
 
 
-def connection_block(src: Dict[str, object]) -> Dict[str, object]:
+def connection_block(src: dict[str, object]) -> dict[str, object]:
     c = src["connection"]
     km = float(src["conversions"]["mile_to_km"])
     defl = deflate(1.0, c["spur"]["usd_year"], src)
     per_mw_km = [x["usd_per_kw_mile"] * 1000.0 / km * defl for x in c["spur"]["classes"]]
-    out: Dict[str, object] = {"spur_usd_per_mw_km": lmh(per_mw_km) | {"n_sources": 1, "tier": "PARTIAL", "source": "FCE17",
+    out: dict[str, object] = {"spur_usd_per_mw_km": lmh(per_mw_km) | {"n_sources": 1, "tier": "PARTIAL", "source": "FCE17",
                                                                      "note": f"single-circuit cost per kW and mile of three ERCOT voltage classes (345, 138, 69 kV; plant capacity 1,500, 230, 110 MW), USD {c['spur']['usd_year']} x {defl:.4f} to {src['deflator']['base_year']} USD; low is the large plant, high the small plant"},
                                 "terrain_multipliers": c["spur"]["terrain_multipliers_wecc"]}
     dp = deflate(1.0, c["poi"]["usd_year"], src)
-    poi: Dict[str, object] = {}
+    poi: dict[str, object] = {}
     for t in TECHS:
         v = c["poi"]["usd_per_kw"][t] * dp
         poi[t] = {"low": c["poi"]["low_factor"] * v, "central": v, "high": c["poi"]["usd_per_kw"]["class_high_coal_hydro_nuclear"] * dp, "n_sources": 1, "tier": "PARTIAL",
@@ -96,7 +95,7 @@ def connection_block(src: Dict[str, object]) -> Dict[str, object]:
     return out
 
 
-def separable_carbon(row: Dict[str, object]) -> float:
+def separable_carbon(row: dict[str, object]) -> float:
     """D-58: the carbon cost that the base removes from a fossil LCOE row (USD/MWh of the year of the row): the carbon column of an IEANEA20 row; zero for a WEO25 row,
     whose carbon cost (``includes_carbon``) cannot be separated. A row that does not declare its carbon is an error."""
     field = {"IEANEA20": "carbon", "WEO25": "includes_carbon"}.get(row["source"])
@@ -107,10 +106,10 @@ def separable_carbon(row: Dict[str, object]) -> float:
     return float(row["carbon"]) if field == "carbon" else 0.0
 
 
-def fossil_block(src: Dict[str, object], with_carbon: bool = False) -> Dict[str, object]:
+def fossil_block(src: dict[str, object], with_carbon: bool = False) -> dict[str, object]:
     """New-build fossil LCOE ranges. D-58: the base leaves out the separable carbon cost of the rows; ``with_carbon`` keeps the values as printed (sensitivity)."""
-    out: Dict[str, object] = {}
-    pool: Dict[str, List[float]] = {f: [] for f in FUELS}
+    out: dict[str, object] = {}
+    pool: dict[str, list[float]] = {f: [] for f in FUELS}
     for f in FUELS:
         for iso, rows in src["fossil_lcoe"][f].items():
             removed = [0.0 if with_carbon else c for c in map(separable_carbon, rows)]
@@ -123,13 +122,13 @@ def fossil_block(src: Dict[str, object], with_carbon: bool = False) -> Dict[str,
     return out
 
 
-def domestic_fuel_prices(src: Dict[str, object], base: Dict[str, object]) -> Dict[str, object]:
+def domestic_fuel_prices(src: dict[str, object], base: dict[str, object]) -> dict[str, object]:
     """D-47: domestic prices as the central; the high is the import reference (the central of ``base``) when the source gives no upper value."""
     d = src["domestic_fuel_prices"]
     fx = d["fx_lcu_per_usd"]
     conv = src["conversions"]
     gj_per_t_ref = conv["coal_reference_kcal_per_kg"] * conv["kcal_it_to_kj"] / 1000.0          # GJ per tonne of 6,000 kcal/kg coal
-    out: Dict[str, object] = {}
+    out: dict[str, object] = {}
     ic = d["IND_coal"]                       # Coal India modulated price by grade, per tonne of 6,000 kcal/kg equivalent
     vals = []
     for g in ic["grades"]:
@@ -157,10 +156,10 @@ def domestic_fuel_prices(src: Dict[str, object], base: Dict[str, object]) -> Dic
     return out
 
 
-def fuel_price_block(src: Dict[str, object]) -> Dict[str, object]:
+def fuel_price_block(src: dict[str, object]) -> dict[str, object]:
     fp = src["fuel_prices"]
-    out: Dict[str, object] = {}
-    allpts: Dict[str, List[float]] = {"coal": [], "gas": []}
+    out: dict[str, object] = {}
+    allpts: dict[str, list[float]] = {"coal": [], "gas": []}
     for iso in ("BRA", "CHN", "IND", "RUS"):
         reg, weo = fp["mapping"][iso]
         for fuel, key in (("coal", "coal_usd_per_tonne"), ("gas", "gas_usd_per_mmbtu")):
@@ -178,7 +177,7 @@ def fuel_price_block(src: Dict[str, object]) -> Dict[str, object]:
     return out
 
 
-def thermal_om_block(src: Dict[str, object]) -> Dict[str, object]:
+def thermal_om_block(src: dict[str, object]) -> dict[str, object]:
     om = src["thermal_om_usd_per_mwh"]
     y = om["usd_year"]
     coal = [deflate(v, y, src) for vs in om["coal"].values() for v in vs]
@@ -187,20 +186,20 @@ def thermal_om_block(src: Dict[str, object]) -> Dict[str, object]:
             "variable_share": dict(om["variable_share"])}
 
 
-def firming_usd_per_mwh(src: Dict[str, object]) -> Dict[str, Dict[str, float]]:
+def firming_usd_per_mwh(src: dict[str, object]) -> dict[str, dict[str, float]]:
     """LAZ26 formula by grid operator and technology: (1 - ELCC) x Net CONE (USD/kW-month) x 12 / (CF x 8.76), USD/MWh."""
     fm = src["retirement"]["firming"]
-    out: Dict[str, Dict[str, float]] = {}
+    out: dict[str, dict[str, float]] = {}
     for tech, key in (("solar_pv", "solar"), ("wind_onshore", "wind")):
         out[tech] = {iso: (1.0 - v[key]["elcc"]) * v["net_cone"] * 12.0 / (v[key]["cf"] * float(src["conversions"]["hours_per_year"]) / 1000.0) for iso, v in fm["isos"].items()}
     return out
 
 
-def retirement_block(src: Dict[str, object]) -> Dict[str, object]:
+def retirement_block(src: dict[str, object]) -> dict[str, object]:
     """D-50, D-51, D-52 (Command 13b): going-forward cost, replacement capital cost, thermal life, emission factors and firming adder."""
     r = src["retirement"]
     y = r["sl18_usd_year"]
-    out: Dict[str, object] = {}
+    out: dict[str, object] = {}
     out["fixed_om_usd_per_kw_yr"] = {k: {"low": deflate(v["low"], y, src), "central": deflate(v["central"], y, src), "high": deflate(v["high"], y, src), "tier": "PARTIAL", "n_sources": 1,
                                          "sources": ["SL18", "FRED"], "locator": v["locator"]} for k, v in r["fixed_om_usd_per_kw_yr"].items()}
     out["maintenance_capex_usd_per_kw_yr"] = {k: {"low": deflate(v["low"], y, src), "central": deflate(v["central"], y, src), "high": deflate(v["high"], y, src), "tier": "PARTIAL", "n_sources": 1,
@@ -213,7 +212,7 @@ def retirement_block(src: Dict[str, object]) -> Dict[str, object]:
     out["avoidable_fixed_om_share"] = dict(r["avoidable_fixed_om_share"])
     rc = r["replacement_capex_usd_per_kw"]
     y2 = rc["usd_year"]
-    cap: Dict[str, object] = {}
+    cap: dict[str, object] = {}
     for f in FUELS:
         rows = {iso: [deflate(x["value"], y2, src) for x in rs] for iso, rs in rc[f].items()}
         pooled = [v for vs in rows.values() for v in vs]
@@ -235,10 +234,10 @@ def retirement_block(src: Dict[str, object]) -> Dict[str, object]:
     return out
 
 
-def build(src: Dict[str, object]) -> Dict[str, object]:
-    out: Dict[str, object] = {"economics.wacc_real": wacc_block(src)}
+def build(src: dict[str, object]) -> dict[str, object]:
+    out: dict[str, object] = {"economics.wacc_real": wacc_block(src)}
     for key, label in (("capex", "economics.capex_usd_per_kw"), ("fixed_om", "economics.fixed_om_usd_per_kw_year")):
-        d: Dict[str, object] = {}
+        d: dict[str, object] = {}
         for t in TECHS:
             for iso in ISO:
                 e = src[key][t].get(iso) or src[key][t]["all"]
@@ -264,8 +263,8 @@ def _f(x: float, nd: int = 1) -> str:
     return f"{x:.{nd}f}"
 
 
-def tables(prop: Dict[str, object]) -> str:
-    L: List[str] = []
+def tables(prop: dict[str, object]) -> str:
+    L: list[str] = []
     L.append("### Capital cost, USD/kW (low / central / high = 5th percentile / weighted average / 95th percentile of the 2024 projects; IRENA24C)\n")
     L.append("| Country | Solar PV (USD/kW DC) | Scope | Wind onshore (USD/kW AC) | Scope | Tier |\n|---|---|---|---|---|---|")
     for iso in ISO:

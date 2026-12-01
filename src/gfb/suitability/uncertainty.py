@@ -23,7 +23,6 @@ import json
 import sys
 import time
 from pathlib import Path
-from typing import Dict, List, Tuple
 
 import numpy as np
 import rasterio
@@ -43,7 +42,7 @@ def _say(msg: str) -> None:
     print(msg, flush=True)
 
 
-def load_domain(ctx: Ctx, tech: str) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+def load_domain(ctx: Ctx, tech: str) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Domain pixels in row-major order: oriented criteria ``x`` (n, 4) float32, area weight ``W = A x f_avail`` (n,) and annual CF (n,)."""
     d = ctx.crit_dir / tech
     H_, W_ = ctx.grid.shape
@@ -81,7 +80,7 @@ def _blocks(n: int, size: int):
 
 
 def zone_histograms(x: np.ndarray, w: np.ndarray, cf: np.ndarray, w2: np.ndarray, nb: int, block: int,
-                    xmax: np.ndarray, xmin: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+                    xmax: np.ndarray, xmin: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Area and CF-weighted area histograms of C* (rows = realizations) over the domain."""
     B = w2.shape[0]
     hA, hE = np.zeros((B, nb)), np.zeros((B, nb))
@@ -96,7 +95,7 @@ def zone_histograms(x: np.ndarray, w: np.ndarray, cf: np.ndarray, w2: np.ndarray
     return hA, hE
 
 
-def zone_cut(hA: np.ndarray, hE: np.ndarray, shares: List[float]) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+def zone_cut(hA: np.ndarray, hE: np.ndarray, shares: list[float]) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Per realization and share: the lowest bin inside the zone (top area share), the zone area and the CF-weighted zone area."""
     nb = hA.shape[1]
     cumA = np.cumsum(hA[:, ::-1], axis=1)
@@ -114,11 +113,11 @@ def zone_cut(hA: np.ndarray, hE: np.ndarray, shares: List[float]) -> Tuple[np.nd
     return cut, area, en
 
 
-def _q(v: np.ndarray) -> Dict[str, float]:
+def _q(v: np.ndarray) -> dict[str, float]:
     return {"p05": float(np.percentile(v, 5)), "median": float(np.percentile(v, 50)), "p95": float(np.percentile(v, 95))}
 
 
-def uncertainty_tech(ctx: Ctx, tech: str, root: Path, settings, rho_mw_km2: float, rng: RunRng, log=_say) -> Dict[str, object]:
+def uncertainty_tech(ctx: Ctx, tech: str, root: Path, settings, rho_mw_km2: float, rng: RunRng, log=_say) -> dict[str, object]:
     t0 = time.time()
     cfg = yaml.safe_load((root / "config" / "ahp" / f"{tech}.yaml").read_text(encoding="utf-8"))
     p10, p90 = np.array(cfg["p10_matrix"], dtype=np.float64), np.array(cfg["p90_matrix"], dtype=np.float64)
@@ -132,7 +131,7 @@ def uncertainty_tech(ctx: Ctx, tech: str, root: Path, settings, rho_mw_km2: floa
     total_w = float(w.sum(dtype=np.float64))
     log(f"   {ctx.iso} {tech}: {n:,} domain pixels, available {total_w:,.0f} km2 (loaded {time.time() - t0:.0f}s)")
     gen = rng.stream(ctx.iso, tech, "ahp_perturbation")
-    wts: List[np.ndarray] = []
+    wts: list[np.ndarray] = []
     stats = {"proposed": 0, "accepted": 0}
     cuts, areas, ens, history, hits = [], [], [], [], 0
     t1 = time.time()
@@ -186,7 +185,7 @@ def uncertainty_tech(ctx: Ctx, tech: str, root: Path, settings, rho_mw_km2: floa
         "max_abs_diff_P": float(np.abs(p_a - p_b).max()),
         "stable_area_first_km2": float(w[stable_a].sum(dtype=np.float64)), "stable_area_second_km2": float(w[stable_b].sum(dtype=np.float64)),
     }
-    rep: Dict[str, object] = {
+    rep: dict[str, object] = {
         "n_domain_pixels": n, "available_km2": total_w, "n_realizations": N, "converged": converged, "convergence_history": history,
         "ahp_matrices_proposed": stats["proposed"], "ahp_matrices_accepted": stats["accepted"], "acceptance_rate": stats["accepted"] / stats["proposed"],
         "weights": {k: _q(np.sqrt(W2[:, j])) for j, k in enumerate(CRITERIA)},

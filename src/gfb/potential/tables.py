@@ -19,7 +19,6 @@ import argparse
 import sys
 import time
 from pathlib import Path
-from typing import Dict
 
 import numpy as np
 import rasterio
@@ -119,18 +118,18 @@ def build_tables(ctx: Ctx, params, tech: str, settings, log=_say) -> Path:
     return out
 
 
-def load_tables(path: Path) -> Dict[str, np.ndarray]:
+def load_tables(path: Path) -> dict[str, np.ndarray]:
     z = np.load(path)
     return {k: z[k] for k in z.files}
 
 
-def cumulative(tab: Dict[str, np.ndarray]) -> Dict[str, np.ndarray]:
+def cumulative(tab: dict[str, np.ndarray]) -> dict[str, np.ndarray]:
     """Sums over the bins at or above each bin edge (last axis)."""
     return {k: np.cumsum(tab[k][..., ::-1], axis=-1)[..., ::-1] for k in ("area", "energy")}
 
 
-def evaluate(tab: Dict[str, np.ndarray], cum: Dict[str, np.ndarray], u: np.ndarray, p: np.ndarray, water_km: np.ndarray, slope_deg: np.ndarray,
-             theta: np.ndarray) -> Dict[str, np.ndarray]:
+def evaluate(tab: dict[str, np.ndarray], cum: dict[str, np.ndarray], u: np.ndarray, p: np.ndarray, water_km: np.ndarray, slope_deg: np.ndarray,
+             theta: np.ndarray) -> dict[str, np.ndarray]:
     """Available area (km2) and CF-weighted area (km2) for ``N`` parameter sets: usable fractions ``u`` (N, ncls), protection scenario index ``p`` (N,),
     water buffer ``water_km`` (N,), slope limit ``slope_deg`` (N,) and minimum CF ``theta`` (N,). Linear interpolation between the water levels, between
     the slope limits and inside the capacity-factor bin that holds ``theta``."""

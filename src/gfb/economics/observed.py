@@ -30,7 +30,6 @@ import zipfile
 from collections.abc import Mapping
 from difflib import SequenceMatcher
 from pathlib import Path
-from typing import Dict, Tuple
 
 import numpy as np
 import pandas as pd
@@ -129,7 +128,7 @@ def to_usd_base(value_lcu: pd.Series | np.ndarray, settings, iso: str) -> np.nda
 def parse_clast(text: str, term: str, deck_month: int, deck_year: int) -> pd.DataFrame:
     """CVU (R$/MWh) of the first study year by thermal plant from ``CLAST.DAT`` text: ``cvu_lcu`` with the modifications covering the deck month, ``cvu_first_lcu`` without them;
     capacity (MW) from ``TERM.DAT`` text."""
-    rows: Dict[int, dict] = {}
+    rows: dict[int, dict] = {}
     mods = []
     section = 1
     for line in text.splitlines():
@@ -270,7 +269,7 @@ def read_msedcl(settings) -> pd.DataFrame | None:
     return g.rename(columns={"plant": "plant"})
 
 
-def observed_srmc(settings, iso: str, units: pd.DataFrame, variant: str | None = None) -> Tuple[np.ndarray | None, np.ndarray | None, Dict[str, object]]:
+def observed_srmc(settings, iso: str, units: pd.DataFrame, variant: str | None = None) -> tuple[np.ndarray | None, np.ndarray | None, dict[str, object]]:
     """(observed variable cost per unit that replaces the modelled SRMC or None, upper bound per unit used only for validation or None, status). ``variant`` (BRA only) names a
     variant of ``config/bra_observed.yaml``; None is its base variant."""
     rt = settings.retirement

@@ -23,7 +23,6 @@ import json
 import sys
 import time
 from pathlib import Path
-from typing import Dict, List, Tuple
 
 import numpy as np
 
@@ -67,11 +66,11 @@ def gfc_group(fuel: str, cls: str) -> str:
 # parameters
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 
-def retirement_ranges(ep, iso: str, tech: str) -> Dict[str, Tuple[float, float, float]]:
+def retirement_ranges(ep, iso: str, tech: str) -> dict[str, tuple[float, float, float]]:
     def r(name):
         p = ep[f"economics.retirement.{name}"]
         return float(p.low), float(p.central), float(p.high)
-    out: Dict[str, Tuple[float, float, float]] = {}
+    out: dict[str, tuple[float, float, float]] = {}
     for g in GROUPS:
         out[f"fom.{g}"] = r(f"fixed_om_usd_per_kw_yr.{g}")
     for g in GAS_GROUPS:
@@ -88,7 +87,7 @@ def retirement_ranges(ep, iso: str, tech: str) -> Dict[str, Tuple[float, float, 
     return out
 
 
-def draw_retirement(gen: np.random.Generator, dist: str, ranges: Dict[str, tuple], n: int) -> Dict[str, np.ndarray]:
+def draw_retirement(gen: np.random.Generator, dist: str, ranges: dict[str, tuple], n: int) -> dict[str, np.ndarray]:
     return {k: MC._draw(gen, dist, *v, n) for k, v in ranges.items()}
 
 
@@ -115,7 +114,7 @@ def unamortized_value(capex_usd_kw: float, cap_mw: np.ndarray, age: np.ndarray, 
     return capex_usd_kw * cap_mw * 1000.0 * np.clip(1.0 - age / life, 0.0, 1.0)
 
 
-def cost_pass(He: np.ndarray, Hl: np.ndarray, Hi: np.ndarray, nbr: List[np.ndarray], order: np.ndarray, gen: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+def cost_pass(He: np.ndarray, Hl: np.ndarray, Hi: np.ndarray, nbr: list[np.ndarray], order: np.ndarray, gen: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Cheapest-first allocation. ``He``, ``Hl``, ``Hi`` (cells x LCOE bins): energy, energy x LCOE and investment of the renewable stock (consumed in place). Units in
     ``order`` take the cheapest bins of the cells within their radius until their generation is covered; a unit whose stock is below its generation is not served.
     Returns (served, mean LCOE of the energy allocated, investment allocated)."""
@@ -170,10 +169,10 @@ def capacity_by_price(p: np.ndarray, served: np.ndarray, weight: np.ndarray, gri
     return cum[np.searchsorted(p[o], grid, side="right")]
 
 
-def _summ(x: np.ndarray, pcts: List[float]) -> Dict[str, float]:
+def _summ(x: np.ndarray, pcts: list[float]) -> dict[str, float]:
     x = np.asarray(x, dtype=float)
     ok = np.isfinite(x)
-    out: Dict[str, float] = {"feasible_share": float(ok.mean())}
+    out: dict[str, float] = {"feasible_share": float(ok.mean())}
     if ok.any():
         q = np.percentile(x[ok], pcts)
         out |= {f"p{int(p):02d}": float(v) for p, v in zip(pcts, q, strict=True)} | {"mean": float(x[ok].mean())}
@@ -186,8 +185,8 @@ def _summ(x: np.ndarray, pcts: List[float]) -> Dict[str, float]:
 # engine
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 
-def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, bench, ret, rho, units, cfs, gdp: Tuple[int, float], obs: np.ndarray | None, check: np.ndarray | None = None, log=_say, *, cf_obs: np.ndarray | None = None,
-           cf_rescale: bool = False) -> Dict[str, object]:
+def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, bench, ret, rho, units, cfs, gdp: tuple[int, float], obs: np.ndarray | None, check: np.ndarray | None = None, log=_say, *, cf_obs: np.ndarray | None = None,
+           cf_rescale: bool = False) -> dict[str, object]:
     cp = settings.competitiveness
     rs = settings.retirement
     c = cp.constants
@@ -376,7 +375,7 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
                         merit_curve[o][i, ci_] = np.where(fgrid <= cg[-1] + 1e-12, np.interp(fgrid, cg, cc), np.nan)
             if (i + 1) % 10 == 0:
                 log(f"    {iso} {tech} retirement: draw {i + 1}/{nd_} ({time.time() - t0:.0f}s)")
-    out: Dict[str, object] = {"n_units": nu, "n_units_zero_generation": n_zero, "n_units_unknown_age": n_unknown_age, "n_units_observed_cost": obs_used, "capacity_gw": float(cap_mw.sum() / 1000.0),
+    out: dict[str, object] = {"n_units": nu, "n_units_zero_generation": n_zero, "n_units_unknown_age": n_unknown_age, "n_units_observed_cost": obs_used, "capacity_gw": float(cap_mw.sum() / 1000.0),
                               "n_draws": nd_, "radii_km": radii, "capture_rates": rates, "cost_radius_km": r_cost, "map_capture_rate": cp.map_capture_rate,
                               "gdp": {"year": gdp[0], "usd_current_bn": gdp_usd / 1e9},
                               "total_generation_twh": _summ(tot_gen, pcts), "srmc_median_usd_mwh": _summ(med["srmc"], pcts), "gfc_median_usd_mwh": _summ(med["gfc"], pcts),
@@ -427,7 +426,7 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
     return out
 
 
-def country_tech(settings, params, ep, iso: str, tech: str, rng: RunRng, gdp, log=_say) -> Dict[str, object]:
+def country_tech(settings, params, ep, iso: str, tech: str, rng: RunRng, gdp, log=_say) -> dict[str, object]:
     mcs = settings.potential.mc
     ec_s = settings.economics
     if mcs.n_draws != ec_s.n_draws:

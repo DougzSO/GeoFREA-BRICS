@@ -23,7 +23,6 @@ import json
 import sys
 import time
 from pathlib import Path
-from typing import Dict, List, Tuple
 
 import numpy as np
 
@@ -56,7 +55,7 @@ GAS_CLASSES = ("combined_cycle", "iccc", "gas_turbine", "steam_turbine", "intern
 CLASSES = {"coal": COAL_CLASSES, "gas": GAS_CLASSES}
 
 
-def benchmark_ranges(ep, iso: str) -> Dict[str, Tuple[float, float, float]]:
+def benchmark_ranges(ep, iso: str) -> dict[str, tuple[float, float, float]]:
     def r(name):
         p = ep[name]
         return float(p.low), float(p.central), float(p.high)
@@ -69,13 +68,13 @@ def benchmark_ranges(ep, iso: str) -> Dict[str, Tuple[float, float, float]]:
     return out
 
 
-def draw_benchmarks(gen: np.random.Generator, dist: str, ranges: Dict[str, tuple], n: int) -> Dict[str, np.ndarray]:
+def draw_benchmarks(gen: np.random.Generator, dist: str, ranges: dict[str, tuple], n: int) -> dict[str, np.ndarray]:
     d = {k: MC._draw(gen, dist, *v, n) for k, v in ranges.items()}
     d["cf_u"] = gen.uniform(0.0, 1.0, n)
     return d
 
 
-def benchmark_ranges_with_carbon(ep, iso: str) -> Dict[str, Tuple[float, float, float]]:
+def benchmark_ranges_with_carbon(ep, iso: str) -> dict[str, tuple[float, float, float]]:
     """D-58 sensitivity: the new-build fossil LCOE with the IEA and NEA 2020 carbon column. Same keys and order as the first keys of ``benchmark_ranges``.
     Kept apart from it: a new key there would move the stream and change level (b), C13b and C13c."""
     out = {}
@@ -85,7 +84,7 @@ def benchmark_ranges_with_carbon(ep, iso: str) -> Dict[str, Tuple[float, float, 
     return out
 
 
-def draw_with_carbon(gen: np.random.Generator, dist: str, ranges: Dict[str, tuple], n: int) -> Dict[str, np.ndarray]:
+def draw_with_carbon(gen: np.random.Generator, dist: str, ranges: dict[str, tuple], n: int) -> dict[str, np.ndarray]:
     """Paired draws of the sensitivity: ``gen`` is a fresh generator of the benchmark stream, so these keys take the same uniforms as in ``draw_benchmarks``."""
     return {k: MC._draw(gen, dist, *v, n) for k, v in ranges.items()}
 
@@ -103,7 +102,7 @@ def coal_price_per_mmbtu(usd_per_t: np.ndarray, c) -> np.ndarray:
 # area by CF bin of a draw (tables of Command 11)
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 
-def area_by_bin(tab: Dict[str, np.ndarray], u: np.ndarray, p: np.ndarray, water_km: np.ndarray, slope_deg: np.ndarray) -> np.ndarray:
+def area_by_bin(tab: dict[str, np.ndarray], u: np.ndarray, p: np.ndarray, water_km: np.ndarray, slope_deg: np.ndarray) -> np.ndarray:
     """Available area (km2) by CF bin for N parameter sets, without the minimum-CF cut; same interpolation as ``gfb.potential.tables.evaluate``."""
     lim, wk = tab["limits"], tab["water_km"]
     N = u.shape[0]
@@ -137,7 +136,7 @@ def threshold_mask(theta: np.ndarray, step: float, nb: int) -> np.ndarray:
 class Stock:
     """Joint table at the lowest minimum CF and its non-empty cells."""
 
-    def __init__(self, joint: Dict[str, np.ndarray]):
+    def __init__(self, joint: dict[str, np.ndarray]):
         area = joint["area"]
         self.nb, self.nd = area.shape
         self.step_cf, self.step_d = float(joint["cf_bin_step"]), float(joint["dist_step_km"])
@@ -153,7 +152,7 @@ def central_bin_area(tab, ranges) -> np.ndarray:
     return area_by_bin(tab, u, np.array([1]), np.array([ranges["water"][1]]), np.array([ranges["slope"][1]]))[0]
 
 
-def draw_factors(tab, d: Dict[str, np.ndarray], sl: slice, step: float, a_cen: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+def draw_factors(tab, d: dict[str, np.ndarray], sl: slice, step: float, a_cen: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Per draw and CF bin: ``f = A_draw x mask / A_central`` (0 where the central area is zero) and the share of the area of the draw that has no central support."""
     A = area_by_bin(tab, d["u"][sl], d["p"][sl], d["water"][sl], d["slope"][sl])
     m = threshold_mask(d["theta"][sl], step, A.shape[1])
@@ -169,7 +168,7 @@ def draw_factors(tab, d: Dict[str, np.ndarray], sl: slice, step: float, a_cen: n
 # level (a)
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 
-def level_a(stock: Stock, f_fn, ec_draws, bench, rho, n: int, rates: List[float], chunk: int, hours: float) -> Dict[str, np.ndarray]:
+def level_a(stock: Stock, f_fn, ec_draws, bench, rho, n: int, rates: list[float], chunk: int, hours: float) -> dict[str, np.ndarray]:
     """Capacity (GW) and energy (TWh/yr) with LCOE <= capture rate x B, B = the cheaper of the new-build coal and gas LCOE; also the technical totals."""
     gw = np.zeros((len(rates), n))
     twh = np.zeros((len(rates), n))
@@ -193,7 +192,7 @@ def level_a(stock: Stock, f_fn, ec_draws, bench, rho, n: int, rates: List[float]
     return {"gw": gw, "twh": twh, "tech_gw": tgw, "tech_twh": ttwh, "lost_share": lost}
 
 
-def summarize_level_a(r: Dict[str, np.ndarray], rates: List[float], pcts: List[float]) -> Dict[str, object]:
+def summarize_level_a(r: dict[str, np.ndarray], rates: list[float], pcts: list[float]) -> dict[str, object]:
     a = {"technical_capacity_gw": E.summarize(r["tech_gw"], pcts), "technical_energy_twh_yr": E.summarize(r["tech_twh"], pcts), "unsupported_area_share_mean": float(r["lost_share"].mean()),
          "unsupported_area_share_p95": float(np.percentile(r["lost_share"], 95)), "by_capture_rate": {}}
     for ri, cr in enumerate(rates):
@@ -222,12 +221,12 @@ def fossil_units(settings, iso: str):
     return u.reset_index(drop=True)
 
 
-def fleet_cf(settings, iso: str) -> Dict[str, Tuple[float, float, float]]:
+def fleet_cf(settings, iso: str) -> dict[str, tuple[float, float, float]]:
     """Ember capacity factor of the fossil fleet of the country (generation / (capacity x 8.76)): (latest year, minimum, maximum) over the latest ``ember_years`` years."""
     import csv
     import gzip
 
-    rows: Dict[str, Dict[int, Tuple[float, float]]] = {"coal": {}, "gas": {}}
+    rows: dict[str, dict[int, tuple[float, float]]] = {"coal": {}, "gas": {}}
     with gzip.open(settings.data_dir("raw_new") / "ember" / "release_generation_yearly_global.csv.gz", "rt", encoding="utf-8") as f:
         for r in csv.DictReader(f):
             if r["ISO 3 code"] == iso and r["Electricity source"] in ("Coal", "Gas") and r["Capacity (GW)"] and r["Generation (TWh)"]:
@@ -242,7 +241,7 @@ def fleet_cf(settings, iso: str) -> Dict[str, Tuple[float, float, float]]:
     return out
 
 
-def neighbours(cell_lat: np.ndarray, cell_lon: np.ndarray, u_lat: np.ndarray, u_lon: np.ndarray, r_km: float, earth_km: float) -> List[np.ndarray]:
+def neighbours(cell_lat: np.ndarray, cell_lon: np.ndarray, u_lat: np.ndarray, u_lon: np.ndarray, r_km: float, earth_km: float) -> list[np.ndarray]:
     from scipy.spatial import cKDTree
 
     def xyz(lat, lon):
@@ -253,7 +252,7 @@ def neighbours(cell_lat: np.ndarray, cell_lon: np.ndarray, u_lat: np.ndarray, u_
     return [np.asarray(x, dtype=np.int64) for x in tree.query_ball_point(xyz(u_lat, u_lon), chord)]
 
 
-def greedy_pass(C: np.ndarray, nbr: List[np.ndarray], order: np.ndarray, kbin: np.ndarray, gen: np.ndarray) -> np.ndarray:
+def greedy_pass(C: np.ndarray, nbr: list[np.ndarray], order: np.ndarray, kbin: np.ndarray, gen: np.ndarray) -> np.ndarray:
     """Greedy allocation: units by decreasing SRMC (``order``); ``C`` (cells x LCOE bins) is the cumulative energy by LCOE bin and is consumed in place."""
     ok = np.zeros(len(order), dtype=bool)
     for u in order:
@@ -273,7 +272,7 @@ def greedy_pass(C: np.ndarray, nbr: List[np.ndarray], order: np.ndarray, kbin: n
     return ok
 
 
-def screen_units(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, bench, rho, units, cfs, log=_say) -> Dict[str, object]:
+def screen_units(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, bench, rho, units, cfs, log=_say) -> dict[str, object]:
     cp = settings.competitiveness
     c = cp.constants
     nd_ = cp.n_draws_units
@@ -363,7 +362,7 @@ def screen_units(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec
 # D-49 validation (ZAF): pairing approximation versus full recomputation
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 
-def validate_joint(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, bench, rho, stock: Stock, rates, log=_say) -> Dict[str, float]:
+def validate_joint(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, bench, rho, stock: Stock, rates, log=_say) -> dict[str, float]:
     cp = settings.competitiveness
     n = cp.validation_draws
     ctx = Ctx(settings, iso)
@@ -425,7 +424,7 @@ def validate_joint(settings, params, ep, iso: str, tech: str, tab, ranges, d11, 
 # driver
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 
-def country_tech(settings, params, ep, iso: str, tech: str, rng: RunRng, level: str, log=_say) -> Dict[str, object]:
+def country_tech(settings, params, ep, iso: str, tech: str, rng: RunRng, level: str, log=_say) -> dict[str, object]:
     cp = settings.competitiveness
     mcs = settings.potential.mc
     ec_s = settings.economics
@@ -442,7 +441,7 @@ def country_tech(settings, params, ep, iso: str, tech: str, rng: RunRng, level: 
     stock = Stock(dict(np.load(J.full_path(settings, iso, tech))))
     step = float(tab["cf_bin_step"])
     a_cen = central_bin_area(tab, ranges)
-    out: Dict[str, object] = {"n_draws": n, "distribution": dist, "benchmark_ranges": {k: list(v) for k, v in benchmark_ranges(ep, iso).items() if not k.startswith("eff_")}}
+    out: dict[str, object] = {"n_draws": n, "distribution": dist, "benchmark_ranges": {k: list(v) for k, v in benchmark_ranges(ep, iso).items() if not k.startswith("eff_")}}
     t0 = time.time()
     if level in ("a", "both"):
         base, carbon = benchmark_ranges(ep, iso), benchmark_ranges_with_carbon(ep, iso)

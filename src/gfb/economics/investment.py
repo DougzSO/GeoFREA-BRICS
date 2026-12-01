@@ -26,7 +26,6 @@ import json
 import sys
 import time
 from pathlib import Path
-from typing import Dict, List, Tuple
 
 import numpy as np
 
@@ -67,8 +66,8 @@ def cumulative_years_operating(horizon: int, lag: float) -> float:
     return float(np.maximum(0.0, horizon - t - lag + 1.0).sum() / horizon)
 
 
-def lazy_greedy(He: Dict[str, np.ndarray], Hi: Dict[str, np.ndarray], Hl: Dict[str, np.ndarray], Hg: Dict[str, np.ndarray], nbr: List[np.ndarray], gen: np.ndarray, ef: np.ndarray,
-                bin_usd: float, k_max_usd: float, eps: float, record_cells: bool = False) -> Dict[str, object]:
+def lazy_greedy(He: dict[str, np.ndarray], Hi: dict[str, np.ndarray], Hl: dict[str, np.ndarray], Hg: dict[str, np.ndarray], nbr: list[np.ndarray], gen: np.ndarray, ef: np.ndarray,
+                bin_usd: float, k_max_usd: float, eps: float, record_cells: bool = False) -> dict[str, object]:
     """Purchase pass over the pairs (stock bin, unit) in increasing investment per tCO2/yr. ``He``, ``Hi``, ``Hl``, ``Hg``: by technology (cells x bins), energy (TWh), investment (USD),
     energy x LCOE and capacity (GW); consumed in place. Returns the events (cumulative investment and quantities) and, when ``record_cells``, the cell-level purchases."""
     techs = list(He)
@@ -78,7 +77,7 @@ def lazy_greedy(He: Dict[str, np.ndarray], Hi: Dict[str, np.ndarray], Hl: Dict[s
     heap = [(0.0, int(u)) for u in range(len(gen)) if gen[u] > 0 and ef[u] > 0]
     heapq.heapify(heap)
     ev = {"inv": [], "e": {t: [] for t in techs}, "gw": {t: [] for t in techs}, "lc": [], "disp": [], "co2": [], "unit": []}
-    cells_rec: List[Tuple[int, np.ndarray, Dict[str, np.ndarray], Dict[str, np.ndarray], Dict[str, np.ndarray]]] = []
+    cells_rec: list[tuple[int, np.ndarray, dict[str, np.ndarray], dict[str, np.ndarray], dict[str, np.ndarray]]] = []
     cum = 0.0
     while heap and cum < k_max_usd:
         cst, u = heapq.heappop(heap)
@@ -133,7 +132,7 @@ def lazy_greedy(He: Dict[str, np.ndarray], Hi: Dict[str, np.ndarray], Hl: Dict[s
     return out
 
 
-def at_budget(p: Dict[str, object], key: str, k_usd: float) -> float:
+def at_budget(p: dict[str, object], key: str, k_usd: float) -> float:
     """Cumulative quantity of the pass at a cumulative investment (linear inside an event)."""
     return float(np.interp(k_usd, p["inv"], p[key]))
 
@@ -142,7 +141,7 @@ def at_budget(p: Dict[str, object], key: str, k_usd: float) -> float:
 # stock
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 
-def load_cells(settings, iso: str) -> Dict[str, Dict[str, np.ndarray]]:
+def load_cells(settings, iso: str) -> dict[str, dict[str, np.ndarray]]:
     out = {}
     for t in TECHS:
         c = dict(np.load(J.cells_path(settings, iso, t)))
@@ -151,7 +150,7 @@ def load_cells(settings, iso: str) -> Dict[str, Dict[str, np.ndarray]]:
     return out
 
 
-def admin1_of(settings, iso: str, name: str, lat: np.ndarray, lon: np.ndarray) -> Tuple[np.ndarray, List[str]]:
+def admin1_of(settings, iso: str, name: str, lat: np.ndarray, lon: np.ndarray) -> tuple[np.ndarray, list[str]]:
     """Index of the GADM level-1 region of each point (nearest when a coastal point falls outside) and the region names."""
     import geopandas as gpd
 
@@ -169,7 +168,7 @@ def admin1_of(settings, iso: str, name: str, lat: np.ndarray, lon: np.ndarray) -
     return idx.astype(int), g["NAME_1"].astype(str).tolist()
 
 
-def _summ(x: np.ndarray, pcts: List[float]) -> Dict[str, float]:
+def _summ(x: np.ndarray, pcts: list[float]) -> dict[str, float]:
     x = np.asarray(x, dtype=float)
     q = np.percentile(x, pcts, axis=0)
     return {f"p{int(p):02d}": v.tolist() if np.ndim(v) else float(v) for p, v in zip(pcts, q, strict=True)}
@@ -179,7 +178,7 @@ def _summ(x: np.ndarray, pcts: List[float]) -> Dict[str, float]:
 # run
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 
-def run_country(settings, params, ep, iso: str, name: str, rng: RunRng, anchors: Dict[str, object], gdp_usd: float, log=_say) -> Dict[str, object]:
+def run_country(settings, params, ep, iso: str, name: str, rng: RunRng, anchors: dict[str, object], gdp_usd: float, log=_say) -> dict[str, object]:
     cp, inv_s = settings.competitiveness, settings.investment
     c = cp.constants
     n = settings.potential.mc.n_draws
@@ -224,7 +223,7 @@ def run_country(settings, params, ep, iso: str, name: str, rng: RunRng, anchors:
         ef = R.emission_factor(np.where(is_coal, s0["ret"]["ef.coal"][i], s0["ret"]["ef.gas"][i]), eff_u, c.kj_per_kwh)
         return gen, ef
 
-    def build_stock(i, f_rows: Dict[str, np.ndarray]):
+    def build_stock(i, f_rows: dict[str, np.ndarray]):
         He, Hi, Hl, Hg = {}, {}, {}, {}
         for t in TECHS:
             s, cl = st[t], cells[t]
@@ -286,7 +285,7 @@ def run_country(settings, params, ep, iso: str, name: str, rng: RunRng, anchors:
                 res["lcoe"][i, j] = at_budget(p, "lc", kk) / e if e > 0 else np.nan
             if (i + 1) % 10 == 0:
                 log(f"    {iso} investment: draw {i + 1}/{nd_} ({time.time() - t0:.0f}s)")
-    out: Dict[str, object] = {"n_units": nu, "n_draws": nd_, "horizon_years": h, "gdp_usd_bn": gdp_usd / 1e9, "budgets": {"grid_pct_gdp": grid_pct.tolist(), "grid_usd_bn_yr": (budgets["grid"] / 1e9).tolist(),
+    out: dict[str, object] = {"n_units": nu, "n_draws": nd_, "horizon_years": h, "gdp_usd_bn": gdp_usd / 1e9, "budgets": {"grid_pct_gdp": grid_pct.tolist(), "grid_usd_bn_yr": (budgets["grid"] / 1e9).tolist(),
                               "anchors_usd_bn_yr": {k: float(v[0] / 1e9) for k, v in budgets.items() if k != "grid"}}, "fleet_generation_twh": _summ(tot_gen_arr, pcts)}
     off = 0
     out["by_budget"] = {}
@@ -300,7 +299,7 @@ def run_country(settings, params, ep, iso: str, name: str, rng: RunRng, anchors:
     return out
 
 
-def central_facts(settings, params, ep, iso, name, rng, st, cells, allc, clat, clon, cidx, nb, units, nbr, unit_draw, build_stock, anc, h, k_max, cumf, gdp_usd) -> Dict[str, object]:
+def central_facts(settings, params, ep, iso, name, rng, st, cells, allc, clat, clon, cidx, nb, units, nbr, unit_draw, build_stock, anc, h, k_max, cumf, gdp_usd) -> dict[str, object]:
     """Cell-level purchases of the central parameters (the median of the triangular draws is not the mode: the draw closest to the central one is used) at each anchor."""
     inv_s = settings.investment
     # central draw: the pass with the central parameters, built as a one-draw problem
@@ -331,7 +330,7 @@ def central_facts(settings, params, ep, iso, name, rng, st, cells, allc, clat, c
     reg_idx, reg_names = admin1_of(settings, iso, name, clat, clon)
     ureg_idx, _ = admin1_of(settings, iso, name, units["latitude"].to_numpy(float), units["longitude"].to_numpy(float))
     cum_inv = p["inv"]
-    facts: Dict[str, object] = {"parameters": "central values of every parameter (one pass); the Monte Carlo statistics of the totals are in outputs/qc/investment_<ISO>.json",
+    facts: dict[str, object] = {"parameters": "central values of every parameter (one pass); the Monte Carlo statistics of the totals are in outputs/qc/investment_<ISO>.json",
                                 "cumulative_years_operating_factor": cumf, "anchors": {}, "reference_scenario": None}
     # D-55 is already present in the annual budget grid; this adds its central
     # spatial realization without creating another displacement scenario.
@@ -349,7 +348,7 @@ def central_facts(settings, params, ep, iso, name, rng, st, cells, allc, clat, c
             frac = float((kk - cum_inv[m]) / span) if span > 0 else 0.0
         wts = np.concatenate([np.ones(m), [frac]]) if m < len(p["cells"]) else np.ones(m)
         ev = p["cells"][: len(wts)]
-        per_tech: Dict[str, Dict[str, object]] = {}
+        per_tech: dict[str, dict[str, object]] = {}
         disp_by_unit = np.zeros(len(units))
         co2_total = 0.0
         for (u, _, e_c, _, _), w in zip(ev, wts, strict=True):
@@ -386,7 +385,7 @@ def central_facts(settings, params, ep, iso, name, rng, st, cells, allc, clat, c
         tot_gen = float(gen.sum())
         coal = float(disp_by_unit[fuel == "coal"].sum())
         gas = float(disp_by_unit[fuel == "gas"].sum())
-        thermal_reg: Dict[str, float] = {}
+        thermal_reg: dict[str, float] = {}
         for ui in np.flatnonzero(disp_by_unit > 0):
             thermal_reg[reg_names[ureg_idx[ui]]] = thermal_reg.get(reg_names[ureg_idx[ui]], 0.0) + float(disp_by_unit[ui])
         cg_all = {x: np.zeros(len(allc)) for x in TECHS}

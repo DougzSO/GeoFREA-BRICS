@@ -12,9 +12,9 @@
 from __future__ import annotations
 
 import math
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable, List, Sequence, Tuple
 
 import numpy as np
 import rasterio
@@ -53,7 +53,7 @@ class Grid:
         return self.north - self.height * self.res
 
     @property
-    def shape(self) -> Tuple[int, int]:
+    def shape(self) -> tuple[int, int]:
         return (self.height, self.width)
 
     def lat_centers(self) -> np.ndarray:
@@ -72,7 +72,7 @@ class Grid:
         return k if abs(c - k) < 1e-6 and 0 < k < self.width else None
 
 
-def build_grid(geom: BaseGeometry, res: float, lon_convention: str = "-180..180") -> Tuple[Grid, BaseGeometry]:
+def build_grid(geom: BaseGeometry, res: float, lon_convention: str = "-180..180") -> tuple[Grid, BaseGeometry]:
     """Grid covering ``geom`` (shifted to 0-360 first when requested). Returns ``(grid, geom_in_grid_longitudes)``."""
     if lon_convention == "0..360":
         geom = geodesy.to_lon_0_360(geom)
@@ -105,7 +105,7 @@ def area_raster_km2(grid: Grid) -> np.ndarray:
     return np.ascontiguousarray(np.broadcast_to(grid.row_area_km2().astype(np.float32)[:, None], grid.shape))
 
 
-def segments(grid: Grid) -> List[Tuple[int, int, float]]:
+def segments(grid: Grid) -> list[tuple[int, int, float]]:
     """Column ranges ``(col0, col1, shift)`` to read from a -180..180 source: ``shift`` is added to the
     grid longitudes to get source longitudes (0 or -360)."""
     split = grid.column_split()

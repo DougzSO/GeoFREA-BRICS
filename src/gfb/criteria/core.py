@@ -4,14 +4,14 @@ available fraction (D-28, D-30) and the weighted Spearman correlation.
 
 from __future__ import annotations
 
-from typing import Mapping, Optional, Sequence, Tuple
+from collections.abc import Mapping, Sequence
 
 import numpy as np
 
 from gfb.core import geodesy
 
 # IEC 61400-1 reference annual mean wind speeds (m/s) of the classes I, II and III (D-21).
-IEC_REFERENCE_SPEED_MS: Tuple[float, float, float] = (10.0, 8.5, 7.5)
+IEC_REFERENCE_SPEED_MS: tuple[float, float, float] = (10.0, 8.5, 7.5)
 
 
 def solar_cf(pvout_kwh_kwp_day: np.ndarray) -> np.ndarray:
@@ -31,7 +31,7 @@ def iec_class_index(speed_ms: np.ndarray) -> np.ndarray:
     return idx
 
 
-def wind_cf_by_class(speed_ms: np.ndarray, cf1: np.ndarray, cf2: np.ndarray, cf3: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+def wind_cf_by_class(speed_ms: np.ndarray, cf1: np.ndarray, cf2: np.ndarray, cf3: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """Capacity factor of the IEC class chosen per pixel (D-21) and the class index. NaN where the speed or the
     chosen class's capacity factor is missing."""
     idx = iec_class_index(speed_ms)
@@ -103,7 +103,7 @@ def indicative_gate(computed_pct: float, official: Mapping[str, float | None], l
             "computed_pct": float(computed_pct), "levels": levels, "with_oecm": with_oecm}
 
 
-def normalize_p5_p95(raw: np.ndarray, weights: np.ndarray, domain: np.ndarray) -> Tuple[np.ndarray, Tuple[float, float]]:
+def normalize_p5_p95(raw: np.ndarray, weights: np.ndarray, domain: np.ndarray) -> tuple[np.ndarray, tuple[float, float]]:
     """Rescale to [0, 1] with the area-weighted P5 and P95 of ``raw`` inside ``domain`` (D-15, D-16); values
     outside are clipped. Returns the rescaled raster (NaN where ``raw`` is NaN) and ``(p5, p95)``. A degenerate
     range (p95 == p5) gives 0.5 inside the domain and is reported by the caller through the returned limits."""
@@ -125,7 +125,7 @@ def resource_pass(cf: np.ndarray, cf_min: float) -> np.ndarray:
 
 
 def available_fraction(f_lc: np.ndarray, f_protected: np.ndarray, f_slope: np.ndarray, f_water: np.ndarray,
-                       f_resource: Optional[np.ndarray] = None) -> np.ndarray:
+                       f_resource: np.ndarray | None = None) -> np.ndarray:
     """``f_avail = f_landcover x (1 - f_protected) x f_slope<=limit x (1 - f_water) x f_resource`` (D-28, D-30, D-31, D-33,
     D-41); ``f_resource`` is the 0/1 minimum-CF filter. NaN if any factor is NaN."""
     out = f_lc * (1.0 - f_protected) * f_slope * (1.0 - f_water)
@@ -187,7 +187,7 @@ def weighted_spearman(data: np.ndarray, w: np.ndarray) -> np.ndarray:
         return cov / np.outer(sd, sd)
 
 
-def stratified_sample(lat: np.ndarray, area: np.ndarray, n: int, rng: np.random.Generator, strata: int = 10) -> Tuple[np.ndarray, np.ndarray]:
+def stratified_sample(lat: np.ndarray, area: np.ndarray, n: int, rng: np.random.Generator, strata: int = 10) -> tuple[np.ndarray, np.ndarray]:
     """Stratified uniform sample of about ``n`` pixels: ``strata`` latitude bands of equal total area, ``n / strata``
     pixels drawn uniformly without replacement in each. Returns ``(indices, weights)`` where the weight of a drawn
     pixel is its area times the number of pixels of its band it stands for, so that the weighted statistics of the

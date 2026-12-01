@@ -12,8 +12,8 @@ The TRI and the 0.6/0.4 weights of Command 8 were removed by D-35.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, Dict
 
 import numpy as np
 import rasterio
@@ -28,10 +28,10 @@ def native_products(
     slope_path: Path,
     out_dir: Path,
     prefix: str,
-    limits: Dict[str, float],
+    limits: dict[str, float],
     log: Callable[[str], None],
     step: int = 1200,
-) -> Dict[str, Path]:
+) -> dict[str, Path]:
     """Write the native terrain rasters of one slope raster; returns ``{name: path}``."""
     names = [f"terrain_{t}" for t in limits] + [f"fslope_{t}" for t in limits]
     paths = {n: out_dir / f"_native_{prefix}_{n}.tif" for n in names}

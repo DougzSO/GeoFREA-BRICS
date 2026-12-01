@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Tuple
-
 import numpy as np
 
 
@@ -38,7 +36,7 @@ class GeoInfo:
         return self.tf.transform(np.asarray(lon, dtype=float), np.asarray(lat, dtype=float))
 
 
-def read_decimated(path, max_side: int) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+def read_decimated(path, max_side: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Raster block-averaged to at most ``max_side`` pixels on the longest side: (values with NaN for nodata, lon of the columns, lat of the rows)."""
     import rasterio
     from rasterio.enums import Resampling

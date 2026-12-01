@@ -11,8 +11,9 @@ from __future__ import annotations
 
 import os
 import re
+from collections.abc import Mapping
 from pathlib import Path
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any
 
 import yaml
 from pydantic import ValidationError
@@ -34,7 +35,7 @@ class ParameterError(ConfigError):
 class OpenParametersError(ConfigError):
     """A stage depends on parameters whose status is OPEN."""
 
-    def __init__(self, stage: str, open_names: List[str]):
+    def __init__(self, stage: str, open_names: list[str]):
         self.stage = stage
         self.open_names = open_names
         super().__init__(
@@ -48,9 +49,9 @@ class OpenParametersError(ConfigError):
 # --------------------------------------------------------------------------------------
 
 
-def read_dotenv(path: Path) -> Dict[str, str]:
+def read_dotenv(path: Path) -> dict[str, str]:
     """Parse a minimal ``KEY=VALUE`` file. Values are never logged or printed."""
-    out: Dict[str, str] = {}
+    out: dict[str, str] = {}
     if not path.is_file():
         return out
     for raw in path.read_text(encoding="utf-8").splitlines():
@@ -91,8 +92,8 @@ def _expand(obj: Any, env: Mapping[str, str]) -> Any:
 
 def load_settings(
     path: Path | str,
-    env: Optional[Mapping[str, str]] = None,
-    dotenv: Optional[Path | str] = None,
+    env: Mapping[str, str] | None = None,
+    dotenv: Path | str | None = None,
 ) -> Settings:
     """Load settings. Order of the environment: ``env`` argument, else ``os.environ`` overlaid on
     the ``.env`` file next to the repo root (real environment variables win)."""
@@ -100,7 +101,7 @@ def load_settings(
     if not path.is_file():
         raise ConfigError(f"settings file not found: {path}")
     if env is None:
-        env_map: Dict[str, str] = {}
+        env_map: dict[str, str] = {}
         dot = Path(dotenv) if dotenv is not None else path.parent.parent / ".env"
         env_map.update(read_dotenv(dot))
         env_map.update(os.environ)
@@ -150,7 +151,7 @@ def parse_parameters(tree: Mapping[str, Any]) -> ParameterMap:
     return out
 
 
-def load_parameters(path: Path | str) -> tuple[ParameterMap, Dict[str, List[str]]]:
+def load_parameters(path: Path | str) -> tuple[ParameterMap, dict[str, list[str]]]:
     """Return ``(parameters, stage_requirements)`` from a YAML file with the keys
     ``parameters`` (nested tree) and ``stage_requirements`` (stage -> parameter names)."""
     path = Path(path)
@@ -172,7 +173,7 @@ def load_parameters(path: Path | str) -> tuple[ParameterMap, Dict[str, List[str]
 def assert_stage_ready(
     stage: str,
     params: ParameterMap,
-    requirements: Mapping[str, List[str]],
+    requirements: Mapping[str, list[str]],
     allow_open: bool = False,
 ) -> None:
     """Raise ``OpenParametersError`` if ``stage`` depends on any OPEN parameter.

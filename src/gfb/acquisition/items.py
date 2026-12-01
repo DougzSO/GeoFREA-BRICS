@@ -8,7 +8,6 @@ against the manifest after the run.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List
 
 APPROVED_IDS = ("DL-01", "DL-02", "DL-04", "DL-05", "DL-08")
 STRUCK_IDS = ("DL-03", "DL-06", "DL-07")
@@ -41,8 +40,8 @@ class Item:
     note: str = ""
 
 
-def all_items() -> List[Item]:
-    items: List[Item] = []
+def all_items() -> list[Item]:
+    items: list[Item] = []
     for iso in ("CHN", "RUS", "ZAF"):
         for n in (1, 2, 3):
             items.append(Item(

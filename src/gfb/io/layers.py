@@ -13,9 +13,9 @@ precedence.
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, Iterable, List, Mapping, Optional, Tuple
 
 import geopandas as gpd
 import pandas as pd
@@ -32,7 +32,7 @@ class LayerError(Exception):
     """A layer is missing, incomplete or inconsistent."""
 
 
-def resolve_from_manifest(settings: Settings, layer: str, country: Optional[str] = None) -> Path:
+def resolve_from_manifest(settings: Settings, layer: str, country: str | None = None) -> Path:
     """Path of a locally reused file, read from ``manifests/local_reuse.csv`` (D-19, nothing is copied).
 
     Only rows whose status starts with ``reuso local`` count. The first existing file whose size and
@@ -96,7 +96,7 @@ def country_boundary(settings: Settings, iso3: str) -> gpd.GeoDataFrame:
 # --------------------------------------------------------------------------------------
 
 
-def load_grip_regions(path: Path | str) -> Dict[str, List[str]]:
+def load_grip_regions(path: Path | str) -> dict[str, list[str]]:
     doc = yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
     mapping = doc.get("countries")
     if not isinstance(mapping, dict) or not mapping:
@@ -106,9 +106,9 @@ def load_grip_regions(path: Path | str) -> Dict[str, List[str]]:
 
 @dataclass(frozen=True)
 class RoadSources:
-    paths: Tuple[Path, ...]
+    paths: tuple[Path, ...]
     bbox_coverage: float  # share of the national geodesic area inside the union of region bboxes
-    region_bounds: Dict[str, Tuple[float, float, float, float]] = field(default_factory=dict)
+    region_bounds: dict[str, tuple[float, float, float, float]] = field(default_factory=dict)
 
 
 def grip_region_shapefile(settings: Settings, region: str) -> Path:
@@ -154,7 +154,7 @@ def road_sources(settings: Settings, iso3: str, check_coverage: bool = True) -> 
 # GEM Global Integrated Power Tracker
 # --------------------------------------------------------------------------------------
 
-GEM_COLUMNS: Dict[str, str] = {
+GEM_COLUMNS: dict[str, str] = {
     "Type": "type",
     "Country/area": "country",
     "Subregion": "subregion",
@@ -221,7 +221,7 @@ def read_gem_tracker(
     )
 
 
-def load_gem(settings: Settings, workbook: Optional[Path | str] = None, iso3: Optional[Iterable[str]] = None) -> GemInventory:
+def load_gem(settings: Settings, workbook: Path | str | None = None, iso3: Iterable[str] | None = None) -> GemInventory:
     """Read the tracker for the configured countries (or the ``iso3`` subset). ``workbook`` overrides
     the configured location. With ``layer_sources.gem: manifest`` the path is resolved from
     ``manifests/local_reuse.csv`` and the file is verified by sha256 (no copy, D-19)."""

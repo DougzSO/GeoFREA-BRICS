@@ -13,8 +13,8 @@ import argparse
 import json
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, Dict, List
 
 import numpy as np
 import pandas as pd
@@ -45,13 +45,13 @@ def _say(msg: str) -> None:
     print(msg, flush=True)
 
 
-def layer_specs(settings: Settings, iso: str) -> List[Dict[str, object]]:
+def layer_specs(settings: Settings, iso: str) -> list[dict[str, object]]:
     """Continuous layers of a country: name, registry layers, masks that apply, kind."""
     def reg(layer, country, only_tif=False, include_new=True):
         files = R.registered_files(settings, layer, country, include_new=include_new)
         return [f for f in files if f.suffix.lower() == ".tif"] if only_tif else files
 
-    specs: List[Dict[str, object]] = [
+    specs: list[dict[str, object]] = [
         {"name": "pvout_kwh_kwp_day", "bits": SOLAR_BITS, "sources": reg("gsa_pvout", "GLOBAL", only_tif=True)},
         {"name": "wind_speed_100m", "bits": WIND_BITS, "sources": reg("gwa_wind_speed_100m", iso)},
     ]
@@ -67,7 +67,7 @@ def layer_specs(settings: Settings, iso: str) -> List[Dict[str, object]]:
     return specs
 
 
-def _tile_groups(tiles: List[Path]) -> List[List[Path]]:
+def _tile_groups(tiles: list[Path]) -> list[list[Path]]:
     """Connected groups of 1x1 degree DEM tiles (8-neighborhood)."""
     import re
 
@@ -129,7 +129,7 @@ def slope_from_dem_file(src: Path, out: Path, log: Callable[[str], None], step: 
     return out
 
 
-def slope_from_dem_tiles(tiles: List[Path], out_dir: Path, log: Callable[[str], None], block: int = 18) -> List[Path]:
+def slope_from_dem_tiles(tiles: list[Path], out_dir: Path, log: Callable[[str], None], block: int = 18) -> list[Path]:
     """Horn slope of each connected group of DEM tiles (1 arc second), written as GeoTIFFs. Used for the Indian
     north edge where the local DEM and slope stop (DL-04 tiles). The tiles are first averaged in ``block`` x
     ``block`` pixels (18 gives 0.005 degree) so the slope has the scale of the local slope raster; slope depends
@@ -169,7 +169,7 @@ def slope_from_dem_tiles(tiles: List[Path], out_dir: Path, log: Callable[[str], 
     return outs
 
 
-def _coverage(valid: np.ndarray, inside: np.ndarray, area: np.ndarray, flags: np.ndarray, bits: int) -> Dict[str, float]:
+def _coverage(valid: np.ndarray, inside: np.ndarray, area: np.ndarray, flags: np.ndarray, bits: int) -> dict[str, float]:
     tot = float(area[inside].sum(dtype=np.float64))
     has = float(area[inside & valid].sum(dtype=np.float64))
     dom = inside & ((flags & bits) == 0)
@@ -179,7 +179,7 @@ def _coverage(valid: np.ndarray, inside: np.ndarray, area: np.ndarray, flags: np
             "missing_km2_in_domain": dom_tot - dom_has, "domain_km2": dom_tot}
 
 
-def _seam_empty_columns(valid: np.ndarray, inside: np.ndarray, grid: G.Grid, flags: np.ndarray, bits: int) -> Dict[str, int]:
+def _seam_empty_columns(valid: np.ndarray, inside: np.ndarray, grid: G.Grid, flags: np.ndarray, bits: int) -> dict[str, int]:
     """Columns between 179 and 181 degrees with national cells but no data: ``all`` counts every national
     cell, ``domain`` only cells not removed by the scope masks that apply to the layer (a column that holds
     only D-20 or D-08 masked cells is empty by decision, not by a seam)."""
@@ -195,8 +195,8 @@ def _seam_empty_columns(valid: np.ndarray, inside: np.ndarray, grid: G.Grid, fla
     return {"all": e_all, "domain": e_dom}
 
 
-def _seam_from_disk(d: Path, grid: G.Grid, inside: np.ndarray, flags: np.ndarray) -> Dict[str, Dict[str, int]]:
-    out: Dict[str, Dict[str, int]] = {}
+def _seam_from_disk(d: Path, grid: G.Grid, inside: np.ndarray, flags: np.ndarray) -> dict[str, dict[str, int]]:
+    out: dict[str, dict[str, int]] = {}
     for name, bits in (("pvout_kwh_kwp_day", SOLAR_BITS), ("wind_speed_100m", WIND_BITS), ("wind_cf_iec1", WIND_BITS),
                        ("wind_cf_iec2", WIND_BITS), ("wind_cf_iec3", WIND_BITS), ("elevation_m", BOTH_BITS),
                        ("slope_deg", BOTH_BITS)):
@@ -210,7 +210,7 @@ def _seam_from_disk(d: Path, grid: G.Grid, inside: np.ndarray, flags: np.ndarray
 def harmonize_country(
     settings: Settings, iso: str, out_dir: Path, qc_dir: Path, skip_landcover: bool, verify_hash: bool,
     only: set | None = None,
-) -> Dict[str, object]:
+) -> dict[str, object]:
     t0 = time.time()
     c = settings.country(iso)
     res = settings.grid.resolution_deg
@@ -229,7 +229,7 @@ def harmonize_country(
     G.write_raster(d / "scope_masks.tif", flags, grid, nodata=None)
     _say(f"   {grid.height} x {grid.width} cells, {int(inside.sum())} in the country, grid area vs polygon {area_diff:+.4%}")
 
-    report: Dict[str, object] = {
+    report: dict[str, object] = {
         "country": iso, "grid": {"west": grid.west, "north": grid.north, "res": grid.res, "height": grid.height,
                                  "width": grid.width, "lon_convention": grid.lon_convention},
         "cells_in_country": int(inside.sum()), "grid_area_km2": grid_area, "polygon_area_km2": poly_area,
@@ -313,7 +313,7 @@ def harmonize_country(
     return report
 
 
-def _validate_slope(sources: List[Path], grid: G.Grid, inside: np.ndarray, flags: np.ndarray) -> Dict[str, float]:
+def _validate_slope(sources: list[Path], grid: G.Grid, inside: np.ndarray, flags: np.ndarray) -> dict[str, float]:
     """Compare the slope derived from the DEM (sources after the first) with the local slope raster where both
     have data: same-resolution Horn slope should agree closely."""
     raw = G.read_to_grid(sources[:1], grid, "average")
@@ -326,7 +326,7 @@ def _validate_slope(sources: List[Path], grid: G.Grid, inside: np.ndarray, flags
             "p95_abs_diff_deg": float(np.percentile(np.abs(diff), 95)), "mean_slope_raw_deg": float(raw[both].mean())}
 
 
-def _add_land_coverage(d: Path, report: Dict[str, object], inside: np.ndarray, area: np.ndarray, flags: np.ndarray) -> None:
+def _add_land_coverage(d: Path, report: dict[str, object], inside: np.ndarray, area: np.ndarray, flags: np.ndarray) -> None:
     """Add the coverage over land (cells whose permanent-water share is below 0.5 and outside the scope masks).
     Water is excluded from every eligible domain (hard exclusion, Command 8), so a terrain gap on water, such as
     the DEM over river deltas and coastal waters inside a GADM polygon, does not remove eligible area."""
@@ -351,7 +351,7 @@ def _add_land_coverage(d: Path, report: Dict[str, object], inside: np.ndarray, a
     del water
 
 
-def _write_report(qc_dir: Path, r: Dict[str, object]) -> None:
+def _write_report(qc_dir: Path, r: dict[str, object]) -> None:
     qc_dir.mkdir(parents=True, exist_ok=True)
     iso = r["country"]
     (qc_dir / f"harmonization_{iso}.json").write_text(json.dumps(r, indent=1, default=float), encoding="utf-8")

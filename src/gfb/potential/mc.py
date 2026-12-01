@@ -18,7 +18,6 @@ import gzip
 import json
 import sys
 from pathlib import Path
-from typing import Dict, List, Tuple
 
 import numpy as np
 import yaml
@@ -49,7 +48,7 @@ def _draw(rng: np.random.Generator, dist: str, low: float, central: float, high:
     return rng.uniform(low, high, n)
 
 
-def param_ranges(params, tech: str) -> Dict[str, Tuple[float, float, float]]:
+def param_ranges(params, tech: str) -> dict[str, tuple[float, float, float]]:
     def r(name):
         p = params[name]
         if p.low is None or p.high is None:
@@ -62,7 +61,7 @@ def param_ranges(params, tech: str) -> Dict[str, Tuple[float, float, float]]:
     return out
 
 
-def draw_parameters(rng: np.random.Generator, dist: str, ranges, probs: Dict[str, float], n: int) -> Dict[str, np.ndarray]:
+def draw_parameters(rng: np.random.Generator, dist: str, ranges, probs: dict[str, float], n: int) -> dict[str, np.ndarray]:
     d = {k: _draw(rng, dist, *v, n) for k, v in ranges.items() if k != "theta"}
     d["theta"] = _draw(rng, dist, *ranges["theta"], n)
     p_order = list(T.SCENARIOS)
@@ -71,12 +70,12 @@ def draw_parameters(rng: np.random.Generator, dist: str, ranges, probs: Dict[str
     return d
 
 
-def run_draws(tab, cum, d: Dict[str, np.ndarray], theta: np.ndarray = None) -> Dict[str, np.ndarray]:
+def run_draws(tab, cum, d: dict[str, np.ndarray], theta: np.ndarray = None) -> dict[str, np.ndarray]:
     ev = T.evaluate(tab, cum, d["u"], d["p"], d["water"], d["slope"], d["theta"] if theta is None else theta)
     return {"gw": ev["area"] * d["rho"] / 1000.0, "twh": ev["energy"] * d["rho"] * T.HOURS_PER_YEAR / 1e6, "area_km2": ev["area"]}
 
 
-def central_eval(tab, cum, ranges) -> Dict[str, float]:
+def central_eval(tab, cum, ranges) -> dict[str, float]:
     def one(v):
         return np.array([v])
     u = np.array([[ranges[f"u{c}"][1] for c in CODES]])
@@ -85,7 +84,7 @@ def central_eval(tab, cum, ranges) -> Dict[str, float]:
     return {"area_km2": float(ev["area"][0]), "gw": float(ev["area"][0] * rho / 1000.0), "twh": float(ev["energy"][0] * rho * T.HOURS_PER_YEAR / 1e6)}
 
 
-def ceiling_eval(tab, cum, ranges) -> Dict[str, float]:
+def ceiling_eval(tab, cum, ranges) -> dict[str, float]:
     def one(v):
         return np.array([v])
     u = np.array([[1.0 if c in CEILING_CLASSES else ranges[f"u{c}"][1] for c in CODES]])
@@ -94,14 +93,14 @@ def ceiling_eval(tab, cum, ranges) -> Dict[str, float]:
     return {"gw": float(ev["area"][0] * rho / 1000.0), "twh": float(ev["energy"][0] * rho * T.HOURS_PER_YEAR / 1e6)}
 
 
-def summarize(x: np.ndarray, pcts: List[float]) -> Dict[str, float]:
+def summarize(x: np.ndarray, pcts: list[float]) -> dict[str, float]:
     q = np.percentile(x, pcts)
     return {f"p{int(p):02d}": float(v) for p, v in zip(pcts, q, strict=True)} | {"mean": float(x.mean())}
 
 
-def read_ember(settings) -> Dict[Tuple[str, str], Tuple[int, float]]:
+def read_ember(settings) -> dict[tuple[str, str], tuple[int, float]]:
     iso = [c.iso3 for c in settings.countries]
-    acc: Dict[Tuple[str, str], Dict[int, float]] = {}
+    acc: dict[tuple[str, str], dict[int, float]] = {}
     with gzip.open(settings.data_dir("raw_new") / "ember" / "release_generation_yearly_global.csv.gz", "rt", encoding="utf-8") as f:
         for r in csv.DictReader(f):
             if r["ISO 3 code"] in iso and r["Electricity source"] in ("Solar", "Wind") and r["Capacity (GW)"]:
@@ -109,12 +108,12 @@ def read_ember(settings) -> Dict[Tuple[str, str], Tuple[int, float]]:
     return {k: (max(v), v[max(v)]) for k, v in acc.items()}
 
 
-def country_tech(settings, params, root: Path, iso: str, tech: str, rng: RunRng, ember, published, figures: bool, log=_say) -> Dict[str, object]:
+def country_tech(settings, params, root: Path, iso: str, tech: str, rng: RunRng, ember, published, figures: bool, log=_say) -> dict[str, object]:
     mc = settings.potential.mc
     tab = T.load_tables(T.table_path(settings, iso, tech))
     cum = T.cumulative(tab)
     ranges = param_ranges(params, tech)
-    out: Dict[str, object] = {"ranges": {k: list(v) for k, v in ranges.items()}, "central": central_eval(tab, cum, ranges), "ceiling_lopez_style": ceiling_eval(tab, cum, ranges)}
+    out: dict[str, object] = {"ranges": {k: list(v) for k, v in ranges.items()}, "central": central_eval(tab, cum, ranges), "ceiling_lopez_style": ceiling_eval(tab, cum, ranges)}
     pcts = list(mc.percentiles)
     for label, dist in (("main", mc.distribution), ("alternative", mc.alternative_distribution)):
         gen = rng.stream(iso, tech, f"parametric_mc_{dist}")
@@ -170,7 +169,7 @@ def country_tech(settings, params, root: Path, iso: str, tech: str, rng: RunRng,
     return out
 
 
-def curve_figure(settings, iso: str, tech: str, res: Dict[str, object]) -> None:
+def curve_figure(settings, iso: str, tech: str, res: dict[str, object]) -> None:
     import matplotlib
 
     matplotlib.use("Agg")

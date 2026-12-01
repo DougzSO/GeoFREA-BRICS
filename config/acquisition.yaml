@@ -3,7 +3,7 @@
 # repository; they are never published on GitHub.
 wdpa:
   countries: [BRA, CHN, IND, RUS, ZAF]
-  license: "[pending, owner to confirm]"
+  license: "terms summary read 2026-12-01; owner declares academic non-commercial use; see manifests/wdpa_2026-12/license in the data root"
   country_page: "https://www.protectedplanet.net/country/{iso3}"
   raw_subdir: raw_new            # under the data root
   manifest_subdir: manifests     # under the data root

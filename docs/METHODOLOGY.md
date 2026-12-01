@@ -62,9 +62,10 @@ primary-source entry yet and must not be cited in the manuscript until completed
   [ABNT pending]. Open parts: the graded scores of Table S8 (`OPEN`).
 - **Terms note, release (2026-12-01):** the terms ask to use the most recent version and to check for updates. The
   round in force is 2026-12, checked 2026-12-01; the article states the release and the check date.
-- **Terms note, redistribution (2026-12-01):** the terms forbid redistribution, so only manifests go to GitHub.
-  Whether derived rasters (`stage_protected`) may be published is open (hypothesis: they may count as
-  redistribution); to be settled at the reader task or by asking UNEP-WCMC.
+- **Terms note, redistribution (2026-12-01):** the terms forbid redistribution, so no WDPA data or manifests go to
+  GitHub (config rule); the article reports aggregate figures only. Whether derived rasters (`stage_protected`) may be
+  published is open (hypothesis: they may count as redistribution); to be settled at the reader task or by asking
+  UNEP-WCMC.
 - **Source of both notes:** terms summary pasted by the owner, not the full legal terms, read 2026-12-01
   (https://www.unep-wcmc.org/en/wdpa-data-license).
 

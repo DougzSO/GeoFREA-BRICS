@@ -100,7 +100,8 @@ def test_fetch_uses_the_bearer_header_and_writes_a_manifest_without_the_token(cf
     assert (row["total_announced"], row["total_obtained"], row["without_geometry"]) == ("3", "3", "1")
     assert row["release_month"] == "2026-11" and row["release_basis"] == aq.RELEASE_INFERRED
     query = urllib.parse.parse_qs(urllib.parse.urlsplit(row["url"]).query)
-    assert row["license"] == "[pending, owner to confirm]"
+    assert row["license"] == ("terms summary read 2026-12-01; owner declares academic non-commercial use; "
+                              "see manifests/wdpa_2026-12/license in the data root")
     assert set(query) == {"country", "with_geometry", "per_page"}   # no page number, no credential
     assert row["path"] == "raw_new/wdpa_2026-11/api/ZAF.json.gz"
     doc = json.loads(gzip.decompress((tmp_path / row["path"]).read_bytes()))

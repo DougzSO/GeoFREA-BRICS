@@ -844,10 +844,20 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   official figure of that release is shown, the gate of D-22 as amended by D-57 is recorded as **not evaluable**, which
   is not a pass. If the single release cannot be obtained, the comparison between countries is declared not evaluable and
   the author decides before the final run.
+- **Acquisition (owner, 2026-11-30 and 2026-12-01):** API snapshots and country zips of one release month, downloaded on
+  the same UTC day (`max_gap_days` 0) and compared by `python -m gfb.acquisition.acquire verify`. Hard conditions:
+  complete download; total geometric area of the matched sites within 0.5% (low 0.1%, high 1%); no geometry left
+  unrepaired. Bounded exceptions: ids on one side only at most 3% of the zip sites; outlier sites at most 1% of the
+  matched sites. Per-site tolerances as in `config/acquisition.yaml`; point sites as in D-65. The criterion was fixed
+  after seeing the result for South Africa. Release in force: December 2026; API snapshots and zips of 2026-12-01 (UTC;
+  for the zips, inferred from the file modification time). Result: China, Russia and South Africa
+  `PASSED_WITH_EXCEPTIONS`; Brazil and India `NOT PASSED`, accepted by the owner with limits unchanged. The API states no
+  release (inferred from the download day, OQ-45). The official terrestrial coverage values of the country pages are
+  pending. Data and manifests are not published on GitHub. Source: owner decisions; no external primary source.
 - **Rationale:** releases of different months are not comparable between countries.
 - **Source:** UNEP-WORLD CONSERVATION MONITORING CENTRE; INTERNATIONAL UNION FOR CONSERVATION OF NATURE. Protected
-  Planet: the world database on protected and conserved areas. Release [month and year pending]. Available at:
-  https://www.protectedplanet.net. Accessed: [download date pending].
+  Planet: the world database on protected and conserved areas. Release December 2026. Available at:
+  https://www.protectedplanet.net. Accessed: 1 dec. 2026.
 
 ## D-64 Owner of an observed station whose name fits two plants (India). APPROVED (author, 2026-11-30)
 
@@ -861,7 +871,7 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   the author (automated access is blocked by a bot check, so it was not verified automatically) and confirms that Korba
   Super Thermal Power Station (KSTPS) belongs to NTPC.
 
-## D-65 Point sites without area in the WDPA verification. PROPOSED (2026-12-01), pending owner confirmation of the downstream filter
+## D-65 Point sites without area in the WDPA verification. APPROVED (author, 2026-12-01)
 
 - **Statement:** a site that holds point geometry only (BRA 302, CHN 43, RUS 1,175, ZAF 0, IND 21 in the 2026-12
   round) has no polygon area to compare; its area is not applicable, never zero. Point sites are (i) kept in the id
@@ -870,8 +880,7 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   denominator of the outlier-sites fraction, while a matched site that is a point on one side only stays in it and counts
   as an outlier; (iii) counted and reported per country in the verify report. A matched non-point site without a reported
   area is not excluded: unless it carries a geometry error, it stops the verification. No point site was present on one
-  side only, and no matched site was a point on one side only, in the 2026-12 round. This rule is about the verification
-  only; whether point sites are kept or dropped in downstream use (reader, filters) is not decided here.
+  side only, and no matched site was a point on one side only, in the 2026-12 round. Downstream use is decided in D-66.
 - **Rationale:** Point sites have no polygon area, so the area comparisons do not apply to them; the id comparison still
   detects a missing record, and excluding them from the area sums and from the outlier-sites denominator keeps them from
   diluting the fractions.
@@ -880,9 +889,29 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   2026-12-01 after seeing the attribute tables of Brazil, China and Russia and the identifier sets of Brazil, China,
   Russia and South Africa, before any comparison of those countries was run; it is not an independent test for them
   either. South Africa has no points layer and its figures do not depend on the rule.
-- **Limitation:** Point sites are not checked geometrically, and the pipeline uses polygons only; their downstream
-  treatment is open (OQ-44).
+- **Limitation:** Point sites are not checked geometrically. The pipeline still uses polygons only; the downstream
+  treatment of D-66 is not implemented.
 - **Source:** owner decisions of 2026-12-01; no external primary source.
+
+## D-66 Downstream use of the protected-area sites. APPROVED (author, 2026-12-01). Implementation pending
+
+- **Statement:** the pipeline reads the release of D-63 from the country zips, pinned by the SHA-256 recorded in the
+  release marks (`manifests/wdpa_release_marks_2026-12.csv`, path relative to the data root). Reading from the zips
+  changes, **for reading only**, the rule of the acquisition module that takes the Protected Planet API as the source:
+  `verify` still compares the API files with the zips (D-63). (a) A point site enters only if it reports an area
+  (`REP_AREA` > 0), as a geodesic circle of that area; a point site without area is excluded and counted. (b) Sites with
+  status Proposed stay in the base exclusion and belong to the extras of D-57. (c) No site is filtered by its position
+  against the administrative boundary; the country mask limits the effect, and sites outside the boundary are reported.
+  (d) A missing country or file, or a hash mismatch, is an error. (e) Rasters derived from these data are not published;
+  the article reports aggregate figures. (f) The reader uses the promoted release layout of the data root
+  (`raw_new/wdpa_2026-12/`); the `ensure` command is not part of the pipeline.
+- **Rationale:** the zips state their release, which the API does not (OQ-45), and carry more detailed geometry (India:
+  45.34 million vertices against 2.29 million in the API files; OQ-46). Leaving `ensure` out keeps a later download from
+  replacing the single release of D-63.
+- **Limitation:** the circle of (a) stands for a site whose boundary is not given. The memory needed to read the India
+  zip has not been measured.
+- **Source:** owner decisions of 2026-12-01; no external primary source. UNEP-WORLD CONSERVATION MONITORING CENTRE,
+  coverage method: [pending] (page not read for this decision).
 
 ## Observed thermal costs (Command 13c, item 1)
 

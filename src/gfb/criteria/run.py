@@ -526,7 +526,8 @@ def run_country(settings: Settings, params, iso: str, force: bool, maps: bool, r
     t0 = time.time()
     if protected == "restrictive" and restrictive_skip.is_skipped(iso):
         _say(f"== {iso}: criteria with protected restrictive: {restrictive_skip.NOT_COMPUTED}")
-        return {"country": iso, "scenario": {"protected": protected}, "restrictive": restrictive_skip.NOT_COMPUTED}
+        return {"country": iso, "scenario": {"protected": protected}, "restrictive": restrictive_skip.NOT_COMPUTED,
+                "correlation": {}}
     ctx = Ctx(settings, iso, protected, water, tag)
     qc = settings.data_dir("outputs") / "qc"
     qc.mkdir(parents=True, exist_ok=True)

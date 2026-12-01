@@ -41,6 +41,12 @@ def test_buffer_stage_is_not_needed_for_a_skipped_country(tmp_path):
     assert RUN.restrictive_buffer_needed(SimpleNamespace(iso="ZAF", protected="central"), False, missing, {}) is False
 
 
+def test_criteria_run_of_a_skipped_country_returns_without_reading_anything(capsys):
+    r = RUN.run_country(None, None, "RUS", False, False, None, protected="restrictive")
+    assert r["restrictive"] == R.NOT_COMPUTED and r["correlation"] == {}
+    assert "not computed (L-57)" in capsys.readouterr().out
+
+
 def test_summary_ignores_undefined_draws_and_reports_how_many():
     x = np.array([1.0, 2.0, 3.0, np.nan, np.nan])
     s = MC.summarize(x, [5, 50, 95])

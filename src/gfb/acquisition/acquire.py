@@ -1781,6 +1781,25 @@ def ensure(cfg: dict, root: Path, manifest_dir: Path, env: Mapping[str, str], *,
     return {"action": action, "manifest_sha256": sha, "countries": state, "figures": figures}
 
 
+def check_layout(root: Path) -> dict:
+    """Check the promoted release layout of the data root against the release marks (D-63, D-66 (f)).
+
+    Read only: no network, no token, no download, nothing written and nothing integrated into the pipeline.
+    Every difference (missing country or file, other release, size or SHA-256) is an error.
+    """
+    from gfb.io import wdpa  # imported here: the reader imports this module
+
+    try:
+        sources = wdpa.check_single_release(wdpa.load_config(), root)
+    except wdpa.WdpaError as exc:
+        raise AcquisitionError(str(exc)) from exc
+    for s in sources:
+        _say(f"{s.iso3}: {s.relative}, {s.bytes} bytes, SHA-256 {s.sha256}")
+    _say(f"layout of release {sources[0].release} matches the release marks for {len(sources)} countries")
+    return {"action": "layout_checked", "release": sources[0].release,
+            "sources": [{"iso3": s.iso3, "path": s.relative, "bytes": s.bytes, "sha256": s.sha256} for s in sources]}
+
+
 # --------------------------------------------------------------------------------------
 # Command line
 # --------------------------------------------------------------------------------------
@@ -1815,6 +1834,9 @@ def main(argv=None, env: Mapping[str, str] | None = None) -> int:
     p = sub.add_parser("ensure", parents=[common], help="keep the API data of all countries complete and recent")
     p.add_argument("--freeze", action="store_true", help="never update; report the ages")
     p.add_argument("--offline", action="store_true", help="no network; fail when an update is needed")
+    p.add_argument("--check-layout", action="store_true",
+                   help="read only the promoted release layout of the data root against the release marks; "
+                        "no network, no token, no download, nothing written (D-66 (f))")
     a = ap.parse_args(argv)
 
     try:
@@ -1845,6 +1867,10 @@ def main(argv=None, env: Mapping[str, str] | None = None) -> int:
                   release_source=a.release_source)
         elif a.command == "register":
             register(cfg, Path(a.zip), a.country, a.release, root, manifest_dir, a.downloaded_on, mode)
+        elif a.command == "ensure" and a.check_layout:
+            if a.freeze or a.offline:
+                raise AcquisitionError("--check-layout does not combine with --freeze or --offline")
+            check_layout(root)
         elif a.command == "ensure":
             ensure(cfg, root, manifest_dir, os.environ if env is None else env, freeze=a.freeze, offline=a.offline,
                    env_file=ENV_FILE)

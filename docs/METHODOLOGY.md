@@ -933,7 +933,9 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   against the administrative boundary; the country mask limits the effect, and sites outside the boundary are reported.
   (d) A missing country or file, or a hash mismatch, is an error. (e) Rasters derived from these data are not published;
   the article reports aggregate figures. (f) The reader uses the promoted release layout of the data root
-  (`raw_new/wdpa_2026-12/`); the `ensure` command is not part of the pipeline.
+  (`raw_new/wdpa_2026-12/`); the `ensure` command is not part of the pipeline. `ensure --check-layout` (owner decision, 2026-12-01) only checks that
+  layout against the release marks (size and SHA-256 of the five zips, one release, one internal label): no network, no
+  token, no download, nothing written; any difference is an error. No stage calls it.
 - **Rationale:** the zips state their release, which the API does not (OQ-45), and carry more detailed geometry (India:
   45.34 million vertices against 2.29 million in the API files; OQ-46). Leaving `ensure` out keeps a later download from
   replacing the single release of D-63.

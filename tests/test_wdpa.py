@@ -375,6 +375,61 @@ def test_single_release_still_checks_the_file_hash(cfg, root):
         W.check_single_release(cfg, root)
 
 
+# ---- ensure --check-layout: the promoted layout against the release marks (D-66 (f)) ------
+
+
+def _tree(root):
+    return sorted((p.relative_to(root).as_posix(), p.stat().st_size) for p in root.rglob("*") if p.is_file())
+
+
+def _no_network(monkeypatch):
+    from gfb.acquisition import acquire as aq
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("the layout check must not read a token or use the network")
+
+    monkeypatch.setattr(aq, "read_token", refuse)
+    monkeypatch.setattr(aq, "open_no_redirect", refuse)
+    monkeypatch.setattr(aq, "download_version", refuse)
+    return aq
+
+
+def test_check_layout_passes_and_changes_nothing(root, capsys, monkeypatch):
+    aq = _no_network(monkeypatch)
+    five_marks(root)
+    before = _tree(root)
+    assert aq.main(["ensure", "--check-layout", "--data-root", str(root)]) == 0
+    assert _tree(root) == before
+    out = capsys.readouterr().out
+    assert all(iso in out for iso in FIVE)
+
+
+def test_check_layout_fails_on_a_changed_zip(root, capsys, monkeypatch):
+    aq = _no_network(monkeypatch)
+    five_marks(root)
+    zip_path = root / "raw_new" / f"wdpa_{RELEASE}" / "zip" / f"wdpa_BRA_{RELEASE}.zip"
+    blob = bytearray(zip_path.read_bytes())
+    blob[-1] ^= 1
+    zip_path.write_bytes(bytes(blob))
+    assert aq.main(["ensure", "--check-layout", "--data-root", str(root)]) == 2
+    assert "sha256 differs" in capsys.readouterr().err
+
+
+def test_check_layout_fails_on_a_missing_country(root, capsys, monkeypatch):
+    aq = _no_network(monkeypatch)
+    five_marks(root, drop=("IND",))
+    assert aq.main(["ensure", "--check-layout", "--data-root", str(root)]) == 2
+    assert "no row for IND" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("other", ["--freeze", "--offline"])
+def test_check_layout_does_not_combine_with_the_update_flags(root, capsys, monkeypatch, other):
+    aq = _no_network(monkeypatch)
+    five_marks(root)
+    assert aq.main(["ensure", "--check-layout", other, "--data-root", str(root)]) == 2
+    assert "--check-layout" in capsys.readouterr().err
+
+
 # ---- no silent fallback ------------------------------------------------------------------
 
 

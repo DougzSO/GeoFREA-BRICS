@@ -489,9 +489,12 @@ primary-source entry yet and must not be cited in the manuscript until completed
   status filter); **permissive** = only IUCN Ia, Ib and II; **restrictive** = every WDPA polygon of the country layer
   plus a 2 km buffer (range 0-2 km of MCKENNA et al., Table 2). The `protected` criterion and the six scores
   (`protected.score.*`) leave the TOPSIS and the configuration. **Amended by D-66 (author, 2026-12-01):** the central
-  level follows the base of D-66; that amendment does not state whether the permissive and restrictive levels use the
-  same site filters. The filters of the permissive and restrictive levels will be defined in step S7 (author,
-  2026-12-01).
+  level follows the base of D-66. **Site filters of the permissive and restrictive levels (step S7, 2026-12-01)
+  [choice, reversible]:** both read the same sites as the base (reader variant `base`: status, protected areas only,
+  UNESCO-MAB, eco-sensitive and point rules of D-66). They differ only in what is done with those sites: permissive
+  keeps the IUCN groups listed in `config/protected_coverage.yaml` (Ia, Ib and II, the group `hard`); restrictive keeps
+  every site and adds the 2 km buffer (parameter `protected.sensitivity_buffer_km`). No variant of D-66 (q) enters
+  either level.
 - **Rationale:** the sources read treat protected areas as exclusion (McKenna Table 2: about 20 studies, buffers 0-2 km; IUCN
   WCPA Technical Note 19). No source supports graded scores (OQ-02 closed by this decision).
 - **Source:** MCKENNA et al. (arXiv:2103.09781), Table 2; IUCN WCPA (2024), see `docs/PARAMETER_SOURCES.md`.
@@ -907,7 +910,7 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   reader since 2026-12-01.
 - **Source:** owner decisions of 2026-12-01; no external primary source.
 
-## D-66 Downstream use of the protected-area sites. APPROVED (author, 2026-12-01). AMENDED (author, 2026-12-01). Reader implemented; coverage figures and variants pending
+## D-66 Downstream use of the protected-area sites. APPROVED (author, 2026-12-01). AMENDED (author, 2026-12-01). Reader, coverage report and variants implemented (S7); rasters not rebuilt (G32)
 
 - **Statement:** the pipeline reads the release of D-63 from the country zips, pinned by the SHA-256 recorded in the
   release marks (`manifests/wdpa_release_marks_2026-12.csv`, path relative to the data root). Reading from the zips
@@ -930,7 +933,19 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
 - **Implementation (2026-12-01):** reader `gfb.io.wdpa`, rules in `config/wdpa.yaml`, applied to the base; it accepts
   the variants of (q) by parameter. A status, site type or biosphere-reserve or eco-sensitive designation that no rule
   names is an error. A feature that more than one rule leaves out is counted under the first one (status, biosphere
-  reserve or OECM, India designation, point). The circle of (a) has 360 vertices, with the radius solved so that its geodesic area
+  reserve or OECM, India designation, point). **Coverage report and indicative gate (step S7, 2026-12-01):**
+  `python -m gfb.criteria.run --protected-coverage <dir>` reads the pinned zips only and reports, for the base and for
+  each variant of (q) that applies to the country, the share of the land area inside the national boundary covered
+  by the sites (a one-pass boolean burn at 0.01 degree, geodesic cell areas; not the fine rasters of the pipeline),
+  with the change against the base in percentage points. Variants are reported only and are never the base. The gate
+  of (o) compares the base with the official **land** values of the table above (the marine column is kept in
+  `config/protected_coverage.yaml` for reference only, because the gate compares a terrestrial raster), carries the
+  label "release not declared", shows the figure with OECMs beside it, and never fails or blocks. The China high
+  level (about 18%, OQ-42) is blocked: the configuration rejects a value for it, and it is not run. Official values
+  are a single reading per country, so low = central = high [choice, reversible]. **For G32:** the protected-area
+  rasters on disk still come from the previous loader, and `potential/tables.py` and `economics/joint.py` read them
+  without checking the inputs record (`*.inputs.json`); the rasters must be rebuilt and those two readers made to
+  check the record before any official figure is taken from them. The circle of (a) has 360 vertices, with the radius solved so that its geodesic area
   equals the reported one, is split at +/-180 degrees, and a circle reaching a pole is an error [choice]. A site is
   reported as outside the boundary when none of its features, as read, intersects the boundary. The criteria stage
   records beside each protected-area raster the release, the zip hash, the rules and the grid, and rebuilds the raster

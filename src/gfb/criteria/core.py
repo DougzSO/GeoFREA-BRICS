@@ -54,18 +54,53 @@ def usable_fraction(fractions: np.ndarray, codes: Sequence[int], usable: Mapping
     return np.clip(out, 0.0, 1.0)
 
 
-def protected_share(group_fractions: Mapping[str, np.ndarray], scenario: str) -> np.ndarray:
+def protected_share(group_fractions: Mapping[str, np.ndarray], scenario: str,
+                    groups: Sequence[str] | None = None) -> np.ndarray:
     """Share of a cell excluded as protected area (D-31). ``central``: every designated polygon (the sum of the
-    group shares, which never overlap); ``permissive``: only the hard group (IUCN Ia, Ib, II). The ``restrictive``
-    scenario (all polygons plus a buffer) comes from a separate buffered raster, not from the group shares."""
+    group shares, which never overlap); ``permissive``: only ``groups`` (``config/protected_coverage.yaml``; the
+    hard group, IUCN Ia, Ib, II, when not given). The ``restrictive`` scenario (all polygons plus a buffer) comes
+    from a separate buffered raster, not from the group shares."""
     if scenario == "permissive":
-        return np.clip(group_fractions["hard"], 0.0, 1.0).astype(np.float32)
+        wanted = ["hard"] if groups is None else list(groups)
+        unknown = [g for g in wanted if g not in group_fractions]
+        if unknown or not wanted:
+            raise ValueError(f"permissive scenario: unknown or empty group list {wanted}")
+        tot = np.zeros(group_fractions[wanted[0]].shape, dtype=np.float32)
+        for g in wanted:
+            tot += group_fractions[g]
+        return np.clip(tot, 0.0, 1.0).astype(np.float32)
     if scenario == "central":
         tot = np.zeros(next(iter(group_fractions.values())).shape, dtype=np.float32)
         for f in group_fractions.values():
             tot += f
         return np.clip(tot, 0.0, 1.0)
     raise ValueError(f"no group-share rule for scenario '{scenario}'")
+
+
+def indicative_gate(computed_pct: float, official: Mapping[str, float | None], label: str,
+                    blocked: Mapping[str, str] | None = None, computed_with_oecm_pct: float | None = None,
+                    official_with_oecm: float | None = None) -> dict:
+    """Indicative gate of D-66 (o): the difference, in percentage points, between the computed terrestrial
+    protected-area cover and the official value of each level (low, central, high). It labels the comparison
+    (``label``) and **never fails or blocks**: there is no tolerance and no exception. A level without an official
+    value is ``not_evaluable`` (not a pass); a level in ``blocked`` is ``blocked`` with its reason and is not
+    compared (China high, OQ-42). The figure with OECMs is shown beside it when both values are given."""
+    blocked = dict(blocked or {})
+    levels: dict = {}
+    for level, value in official.items():
+        if level in blocked:
+            levels[level] = {"state": "blocked", "reason": blocked[level]}
+        elif value is None:
+            levels[level] = {"state": "not_evaluable"}
+        else:
+            levels[level] = {"official_pct": float(value), "diff_pp": float(computed_pct) - float(value)}
+    evaluated = official.get("central") is not None and "central" not in blocked
+    with_oecm = None
+    if computed_with_oecm_pct is not None and official_with_oecm is not None:
+        with_oecm = {"computed_pct": float(computed_with_oecm_pct), "official_pct": float(official_with_oecm),
+                     "diff_pp": float(computed_with_oecm_pct) - float(official_with_oecm)}
+    return {"state": "indicative" if evaluated else "not_evaluable", "label": label, "blocks_pipeline": False,
+            "computed_pct": float(computed_pct), "levels": levels, "with_oecm": with_oecm}
 
 
 def normalize_p5_p95(raw: np.ndarray, weights: np.ndarray, domain: np.ndarray) -> Tuple[np.ndarray, Tuple[float, float]]:

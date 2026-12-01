@@ -36,8 +36,8 @@ from gfb.harmonize import grid as G
 from gfb.harmonize import landcover as LC
 from gfb.harmonize import masks as M
 from gfb.harmonize import run as H
+from gfb.io import layers, wdpa
 from gfb.io import registry as R
-from gfb.io import wdpa
 
 TECHS = ("solar_pv", "wind_onshore")
 GATE = 0.95                 # D-24
@@ -184,9 +184,10 @@ def stage_protected(ctx: Ctx, params, force: bool) -> Dict[str, int]:
     buf_km = float(params["protected.sensitivity_buffer_km"].high)
     buf = ctx.path(f"wdpa_buffer_{buf_km:g}km.tif")
     cfg = wdpa.load_config()
+    variant = vectors.scenario_rule(vectors.load_coverage_config(), ctx.protected)["reader_variant"]   # S7: the base
     source = wdpa.release_source(cfg, ctx.settings.paths.data_root, ctx.iso)
     g = ctx.grid
-    record = {"release": source.release, "zip_sha256": source.sha256, "variant": wdpa.BASE, "rules": cfg,
+    record = {"release": source.release, "zip_sha256": source.sha256, "variant": variant, "rules": cfg,
               "grid": {"west": g.west, "north": g.north, "res": g.res, "height": g.height, "width": g.width,
                        "lon_convention": g.lon_convention},
               "fine_factor": FINE_FACTOR, "groups": list(vectors.WDPA_GROUPS)}
@@ -197,7 +198,8 @@ def stage_protected(ctx: Ctx, params, force: bool) -> Dict[str, int]:
         return json.loads(cnt_path.read_text(encoding="utf-8"))
     _say(f"-- {ctx.iso} protected areas by IUCN group (release {source.release}, fine factor {FINE_FACTOR})")
     read: dict = {}
-    items, counts = vectors.load_wdpa_items(ctx.settings, ctx.iso, ctx.convention, source=source, report=read)
+    items, counts = vectors.load_wdpa_items(ctx.settings, ctx.iso, ctx.convention, variant=variant, source=source,
+                                            report=read)
     ctx.path("wdpa_read.json").write_text(json.dumps(read, indent=1), encoding="utf-8")
     _say(f"   {len(items)} polygons {counts}; {len(read['outside_boundary']['included_site_ids'])} sites included "
          "outside the boundary")
@@ -269,6 +271,7 @@ def criteria_pass(ctx: Ctx, params, log=_say) -> Dict[str, object]:
     H_, W_ = grid.shape
     rows = max(32, int(3_000_000 / W_))
     gcodes = list(vectors.WDPA_GROUPS)
+    permissive_groups = vectors.scenario_rule(vectors.load_coverage_config(), "permissive")["iucn_groups"]   # D-31, S7
     usable = {t: lc_usable(params, t) for t in TECHS}
     wkm = water_buffer_km(params, ctx.water)
     cf_min = {t: pv(params, f"resource.cf_min.{t}") for t in TECHS}      # D-41
@@ -307,7 +310,7 @@ def criteria_pass(ctx: Ctx, params, log=_say) -> Dict[str, object]:
             cfs = [rd("cf1", 1), rd("cf2", 1), rd("cf3", 1)]
             lcf = rd("lc")
             pr = rd("prot")
-            f_prot = (pr[0] if pr.shape[0] == 1 else C.protected_share({g: pr[i] for i, g in enumerate(gcodes)}, "permissive" if ctx.protected == "permissive" else "central"))
+            f_prot = (pr[0] if pr.shape[0] == 1 else C.protected_share({g: pr[i] for i, g in enumerate(gcodes)}, "permissive" if ctx.protected == "permissive" else "central", permissive_groups))
             f_prot = np.nan_to_num(f_prot, nan=0.0)
             f_water = np.nan_to_num(rd("water", 1), nan=0.0)
             droad, dgrid = rd("droad", 1), rd("dgrid", 1)
@@ -547,6 +550,64 @@ def _write_md(qc: Path, r: Dict[str, object], scenario: str = "") -> None:
     (qc / f"criteria_{iso}{scenario}.md").write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
 
 
+def protected_coverage_report(settings: Settings, isos: list[str], log=_say, work_dir: Path | None = None,
+                              after_country=None) -> dict[str, dict]:
+    """Coverage of the base and of every D-66 (q) variant, with the indicative gate (D-66 (o)), from the pinned
+    zips. Read only: nothing is written to the data root and no pipeline raster is built or checked."""
+    cfg, cov = wdpa.load_config(), vectors.load_coverage_config()
+    reports: dict[str, dict] = {}
+    for iso in isos:
+        source = wdpa.release_source(cfg, settings.paths.data_root, iso)
+        boundary = layers.country_boundary(settings, iso).geometry
+        reports[iso] = vectors.coverage_by_variant(iso, source, boundary, settings.country(iso).longitude_convention,
+                                                   cov, wdpa_cfg=cfg, work_dir=work_dir, log=log)
+        if after_country is not None:
+            after_country(iso, reports[iso])
+    return reports
+
+
+def _fmt(value: float | None, digits: int = 2) -> str:
+    return "-" if value is None else f"{value:.{digits}f}"
+
+
+def coverage_markdown(reports: dict[str, dict]) -> str:
+    cov = vectors.load_coverage_config()
+    label = cov["official_coverage"]["label"]
+    intro = (f"Indicative gate (D-66 (o)): the difference against the official land values read on "
+             f"{cov['official_coverage']['read_on']} is labelled \"{label}\" and neither fails nor blocks. "
+             "Variants of D-66 (q) are reported only and are never the base. Percent of the land area inside the "
+             "national boundary; one boolean pass at the stated resolution, not the fine rasters of the pipeline.")
+    gate_head = ("| Country | Release | Base % | Permissive % | Official land % (low / central / high) "
+                 "| Diff central (pp) | With OECMs % | Official with OECMs % | State |")
+    lines = ["# Protected-area coverage and variants (G15-S7)", "", intro, "", "## Gate (base: protected areas only)", "",
+             gate_head, "|---|---|---|---|---|---|---|---|---|"]
+    for iso, r in reports.items():
+        g, lv = r["gate"], r["gate"]["levels"]
+        official = " / ".join(f"blocked ({lv[k]['reason']})" if lv[k].get("state") == "blocked"
+                              else _fmt(lv[k].get("official_pct")) for k in ("low", "central", "high"))
+        oecm = r["variants"]["with_oecm"]["pct"]
+        official_oecm = cov["official_coverage"]["land_pct_with_oecm"].get(iso)
+        lines.append(f"| {iso} | {r['release']} | {_fmt(r['base']['pct'])} | {_fmt(r['permissive_pct'])} | {official} "
+                     f"| {_fmt(lv['central'].get('diff_pp'))} | {_fmt(oecm)} | {_fmt(official_oecm)} | {g['state']} ({label}) |")
+    lines += ["", "## Variants (reported only, never the base)", "",
+              "| Country | Variant | Coverage % | Change vs base (pp) | Sites included |", "|---|---|---|---|---|"]
+    for iso, r in reports.items():
+        lines.append(f"| {iso} | base | {_fmt(r['base']['pct'])} | 0.00 | {r['base']['sites_included']} |")
+        for name, v in r["variants"].items():
+            lines.append(f"| {iso} | {name} | {_fmt(v['pct'])} | {v['delta_pp']:+.2f} | {v['sites_included']} |")
+    blocked = ("China high level (official share of about 18%): blocked by OQ-42 (no verified source or definition). "
+               "It is not run and cannot be enabled: `config/protected_coverage.yaml` rejects a value for it.")
+    lines += ["", "## Blocked level", "", blocked, ""]
+    return "\n".join(lines)
+
+
+def write_coverage_report(reports: dict[str, dict], folder: Path) -> None:
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "protected_coverage.json").write_text(json.dumps(reports, indent=1, default=float), encoding="utf-8")
+    (folder / "protected_coverage.md").write_text(coverage_markdown(reports), encoding="utf-8")
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     root = Path(__file__).resolve().parents[3]
@@ -558,8 +619,15 @@ def main(argv=None) -> int:
     ap.add_argument("--protected", choices=PROTECTED_SCENARIOS, default="central", help="D-31 sensitivity factor")
     ap.add_argument("--water-buffer", choices=WATER_LEVELS, default="central", help="D-33 range low/central/high")
     ap.add_argument("--tag", default="", help="suffix for the terrain rasters, criteria folder and reports when --parameters is not the active file")
+    ap.add_argument("--protected-coverage", default="", metavar="OUT_DIR",
+                    help="only write the coverage and variants report (G15-S7) to OUT_DIR, read only, no pipeline run")
     a = ap.parse_args(argv)
     s = load_settings(Path(a.config))
+    if a.protected_coverage:
+        isos = [x for x in a.countries.split(",") if x] or [c.iso3 for c in s.countries]
+        write_coverage_report(protected_coverage_report(s, isos), Path(a.protected_coverage))
+        _say("DONE")
+        return 0
     params, reqs = load_parameters(Path(a.parameters))
     assert_stage_ready("criteria", params, reqs, allow_open=True)  # draft mode: OPEN parameters allowed (OQ-18)
     open_names = [n for n in reqs["criteria"] if params[n].is_open]

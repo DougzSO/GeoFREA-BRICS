@@ -1,0 +1,44 @@
+# G15-S7: protected-area coverage report, indicative gate and scenario filters.
+# Rules: docs/METHODOLOGY.md, D-31, D-63 and D-66 (h), (o), (q). No data and no local path in this file.
+# New keys live here, not in parameters.yaml (the files hashed in C14 stay unchanged).
+
+official_coverage:
+  read_on: "2026-12-01"                   # D-66: country statistics read on this day, at 14:25
+  label: "release not declared"           # the API statistics state no release or date (OQ-45)
+  source: >-
+    UNEP-WORLD CONSERVATION MONITORING CENTRE. Protected Planet API: country statistics. Accessed: 1 dec. 2026.
+  # Percent of the LAND area covered by protected areas (terrestrial). The gate of D-66 (h) compares protected
+  # areas only with this terrestrial figure. A single reading exists for each country, so low = central = high
+  # [choice, reversible]; the China high level stays null and blocked (OQ-42, see blocked_levels).
+  land_pct:
+    BRA: {low: 41.23, central: 41.23, high: 41.23}
+    CHN: {low: 15.58, central: 15.58, high: null}
+    IND: {low: 19.81, central: 19.81, high: 19.81}
+    RUS: {low: 11.46, central: 11.46, high: 11.46}
+    ZAF: {low: 9.79, central: 9.79, high: 9.79}
+  land_pct_with_oecm:                     # shown beside the gate (D-66 (h)); read for India only
+    IND: 20.85
+  # The marine column of the same statistics. NOT used by the gate (the raster is terrestrial). Kept so that the
+  # values given in the S7 request (27.89, 4.82, 0.15, 2.21, 15.43) are traceable to their column.
+  marine_pct_reference_only: {BRA: 27.89, CHN: 4.82, IND: 0.15, RUS: 2.21, ZAF: 15.43}
+
+# A level listed here is never run and never enabled: a value in land_pct for it is an error.
+blocked_levels:
+  CHN:
+    high:
+      question: OQ-42
+      reason: "national figure of about 18% (L-04) has no verified source or definition"
+
+# Rasterization of the coverage report only (a one-pass boolean burn; not the fine rasters of the pipeline).
+coverage_resolution_deg: {low: 0.02, central: 0.01, high: 0.005}
+coverage_resolution_use: central
+
+# D-31 scenario filters, fixed in S7 [choice, reversible]. Every scenario reads the same sites as the base
+# (reader variant "base"); they differ only in what is done with them.
+#   central: every site of the base.
+#   permissive: only the IUCN groups listed (Ia, Ib and II are the group "hard").
+#   restrictive: every site of the base plus a buffer, whose width is the parameter named below.
+scenarios:
+  central: {reader_variant: base, iucn_groups: null}
+  permissive: {reader_variant: base, iucn_groups: [hard]}
+  restrictive: {reader_variant: base, iucn_groups: null, buffer_parameter: protected.sensitivity_buffer_km}

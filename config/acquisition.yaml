@@ -14,6 +14,41 @@ catalogs:
     user_agent_prefix: "Mozilla/5.0 "    # kept from the earlier downloader; before the client name
     timeout_s: 120
 
+# ONS hourly plant generation (D-62): the monthly parquet files, already downloaded and registered in their
+# own manifest, converted to CSV by tools/ons_parquet_to_csv.py in a separate environment, because the
+# project environment has no parquet reader. Read by gfb.acquisition.ons_csv. Paths are under the data root.
+ons_generation:
+  year: 2023                       # D-62
+  source_subdir: raw_new/ons_geracao_usina_2023
+  source_manifest: manifests/ons_geracao_usina_2023_manifest.csv
+  file_pattern: "GERACAO_USINA-2_{year}_{month:02d}.parquet"
+  # Declared schema, in file order, as read from the footers of the twelve files on 2026-12-01. A file that
+  # differs is an error. The generation value is published as text and is copied as it is.
+  columns:
+    din_instante: "timestamp[ns]"
+    id_subsistema: string
+    nom_subsistema: string
+    id_estado: string
+    nom_estado: string
+    cod_modalidadeoperacao: string
+    nom_tipousina: string
+    nom_tipocombustivel: string
+    nom_usina: string
+    id_ons: string
+    ceg: string
+    val_geracao: string
+  time_column: din_instante
+  value_column: val_geracao
+  distinct_columns: [id_ons, ceg]
+  note: "converted by this study from the ONS parquet files; values unchanged"
+  use: central
+  # Rows read at a time. Source: engineering choice of 2026-12-01, no external primary source; the results do
+  # not depend on it.
+  batch_rows: {low: 8192, central: 65536, high: 131072}
+  # Free physical memory needed to open any data. Source: owner decision of 2026-12-01; one value decided,
+  # so the three levels are equal.
+  min_free_gb: {low: 1.0, central: 1.0, high: 1.0}
+
 # Protected-area data (WDPA) from Protected Planet (G15-D2, owner decisions of 2026-11-30).
 wdpa:
   countries: [BRA, CHN, IND, RUS, ZAF]

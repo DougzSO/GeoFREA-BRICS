@@ -134,3 +134,30 @@ Total 23 files, 9.713 GB, 0 size mismatches against HEAD. Free space on D: was 9
 (required minimum 19.4 GB). Manifest: `manifests/raw_new_manifest.csv`. Nothing outside the approved list
 was requested.
 
+
+## 9. ONS 2023 plant generation: parquet to CSV (D-62, added 2026-12-01)
+
+The twelve monthly parquet files (manifest `manifests/ons_geracao_usina_2023_manifest.csv`) are converted to
+one CSV per month. The project environment has no parquet reader, so the converter runs in a separate
+environment with `pyarrow` (version used: 24.0.0, Python 3.11.9); the project dependencies are unchanged. The
+settings are the entry `ons_generation` of `config/acquisition.yaml`.
+
+```
+python -m gfb.acquisition.ons_csv spec --out SPEC.json
+<converter python> tools/ons_parquet_to_csv.py --spec SPEC.json --data-root DATA_ROOT --out-dir NEW_DIR
+python -m gfb.acquisition.ons_csv verify --out-dir NEW_DIR
+```
+
+- Before any parquet is read: free memory and the bytes and sha256 of the twelve files against their manifest.
+- CSV: UTF-8, comma, LF, ISO 8601 time without zone; texts copied as they are (`val_geracao` is published as
+  text); null and empty text are both written empty and a column holding both is an error.
+- Errors: schema other than the declared one, a value that is not a number, an instant outside the month of the
+  file, a row count other than the file metadata, an existing output folder.
+- Each CSV is read again and compared (rows, digest of all fields, exact sum, minimum and maximum of the value,
+  time range, distinct plants). `ons_csv_manifest.csv`, written last, holds relative paths, the sha256 of each
+  source and output, types, null and empty counts, versions, license and "converted by this study".
+
+Execution of 2026-12-01: 12 files, 5,748,504 rows, 16,992 empty values of `val_geracao`, no null; 248 s; peak
+working set 227 MiB; `verify` and a separate column-by-column comparison with the parquet files (by `pyarrow`)
+found no difference. Run folder `G15_N3_20261201_154024`, outside the repository; the CSV files are not yet
+under the data root.

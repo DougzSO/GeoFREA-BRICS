@@ -853,6 +853,24 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   the author (automated access is blocked by a bot check, so it was not verified automatically) and confirms that Korba
   Super Thermal Power Station (KSTPS) belongs to NTPC.
 
+## D-65 Point sites without area in the WDPA verification. PROPOSED (2026-12-01), pending owner confirmation of the downstream filter
+
+- **Statement:** a site that holds point geometry only (BRA 302, CHN 43, RUS 1,175, ZAF 0, IND 21 in the 2026-12
+  round) has no polygon area to compare; its area is not applicable, never zero. Point sites are (i) kept in the id
+  comparison, so a point present on one side only still counts as an id on one side only; (ii) excluded, when matched,
+  from the total-area sums and the per-site area tests; sites that are points on both sides are also excluded from the
+  denominator of the outlier-sites fraction, while a matched site that is a point on one side only stays in it and counts
+  as an outlier; (iii) counted and reported per country in the verify report. A matched non-point site without a reported
+  area is not excluded: unless it carries a geometry error, it stops the verification. No point site was present on one
+  side only, and no matched site was a point on one side only, in the 2026-12 round. This rule is about the verification
+  only; whether point sites are kept or dropped in downstream use (reader, filters) is not decided here.
+- **Order of decisions (disclosure):** the acceptance criterion of the comparison (Q1, D2c, 2026-11-30) was fixed after
+  seeing the result for South Africa, which is therefore not an independent test of it. The point-site rule was fixed on
+  2026-12-01 after seeing the attribute tables of Brazil, China and Russia and the identifier sets of Brazil, China,
+  Russia and South Africa, before any comparison of those countries was run; it is not an independent test for them
+  either. South Africa has no points layer and its figures do not depend on the rule.
+- **Source:** owner decisions of 2026-12-01; no external primary source.
+
 ## Observed thermal costs (Command 13c, item 1)
 
 - **BRA:** the NEWAVE deck of the CCEE supplied by the author (November 2026 PMO, `CLAST.DAT`: unit variable cost, R$/MWh, first study year with the modifications covering the month of the deck) replaces the modelled SRMC where a plant is matched to a GEM unit by name (the 12-character names of NEWAVE are compared with the prefix of the GEM name at a word boundary; the capacity of the plant from `TERM.DAT` must be within 50% of the GEM plant; AUTHOR_ASSUMPTION thresholds in `settings.yaml`). R$ are converted with the World Bank official exchange rate of the latest year (2025) and brought to 2024 USD with the US CPI (FRED); the deck of November 2026 is read at the 2025 price level (declared). OQ-34 closed.

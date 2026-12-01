@@ -9,6 +9,9 @@
   ``actual Rs crore x 10 / actual MU`` (Rs/kWh) is an **upper bound** of the variable cost, so it validates the modelled SRMC only as a bound (n, ratio, share below the bound).
 * Generic files ``<observed_dir>/ccee_cvu_BRA.*`` (columns ``plant``, ``cvu_usd_mwh``, optional ``lat``, ``lon``) are still read when the deck is absent.
 
+A missing input file is an error of :func:`observed_srmc` (BRA: neither the deck nor a generic file; IND: no MSEDCL file). A plant that an existing file does not list takes no observed
+value (NaN, never zero).
+
 A plant is matched to the GEM unit of the same country whose plant name has the highest similarity (at least ``observed_match_min_ratio``; the 12-character names of NEWAVE are
 compared with the prefix of the GEM name), with the capacity of the plant within ``observed_capacity_tolerance`` of the GEM plant when both are known and, with coordinates,
 within ``observed_match_max_km``. The status is written to the output and to the report (no silent fallback). An observed name that fits more than one GEM plant is assigned by the
@@ -200,7 +203,8 @@ def observed_srmc(settings, iso: str, units: pd.DataFrame) -> Tuple[np.ndarray |
             d = settings.data_dir("raw_new").parent / rt.observed_dir
             found = [d / f"{FILES[iso]}{e}" for e in (".csv", ".xlsx", ".xls") if (d / f"{FILES[iso]}{e}").is_file()]
             if not found:
-                return None, None, {"status": "pending", "detail": f"neither {rt.ccee_zip} nor {FILES[iso]}.csv|xlsx found; modelled SRMC used for every unit"}
+                raise ValueError(f"observed cost file of BRA not found (paths relative to the data root): expected {rt.ccee_zip} (CCEE NEWAVE deck, member CLAST.DAT) "
+                                 f"or {rt.observed_dir}/{FILES[iso]}.csv|xlsx|xls (columns plant, cvu_usd_mwh)")
             df, source = read_observed(found[0]), found[0].name
         vec = match(df, units, rt.observed_match_min_ratio, rt.observed_match_max_km, earth, rt.observed_capacity_tolerance)
         n = int(np.isfinite(vec).sum())
@@ -211,7 +215,7 @@ def observed_srmc(settings, iso: str, units: pd.DataFrame) -> Tuple[np.ndarray |
     if iso == "IND":
         g = read_msedcl(settings)
         if g is None:
-            return None, None, {"status": "pending", "detail": f"{rt.msedcl_file} not found"}
+            raise ValueError(f"observed cost file of IND not found (path relative to the data root): expected {rt.msedcl_file} (MSEDCL monthly power purchase, transcribed to CSV)")
         g = g.assign(cvu_usd_mwh=g["avg_cost_usd_mwh"])
         vec = match(g, units, rt.observed_match_min_ratio, rt.observed_match_max_km, earth, owners=read_owners("IND"))
         n = int(np.isfinite(vec).sum())

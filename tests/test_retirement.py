@@ -183,6 +183,36 @@ def test_indian_observed_bound_applies_the_owner_rule(monkeypatch):
     assert status["units_matched"] == 1
 
 
+def _file_settings(root):
+    """Settings of ``observed_srmc`` with the data root at ``root``."""
+    rt = SimpleNamespace(ccee_zip="author/deck.zip", observed_dir="author", msedcl_file="author/msedcl.csv", observed_match_min_ratio=0.8, observed_match_max_km=25.0,
+                         observed_capacity_tolerance=0.5, fx_price_year=2025, base_year=2025, usd_cpi_annual_mean={2025: 1.0})
+    return SimpleNamespace(retirement=rt, data_dir=lambda name: root / name, competitiveness=SimpleNamespace(constants=SimpleNamespace(earth_radius_km=6371.0)))
+
+
+def test_brazil_without_deck_and_generic_file_raises(tmp_path):
+    with pytest.raises(ValueError, match=r"author/deck\.zip \(CCEE NEWAVE deck.*author/ccee_cvu_BRA\.csv"):
+        O.observed_srmc(_file_settings(tmp_path), "BRA", _korba_units())
+
+
+def test_india_without_the_msedcl_file_raises(tmp_path):
+    with pytest.raises(ValueError, match=r"author/msedcl\.csv \(MSEDCL monthly power purchase"):
+        O.observed_srmc(_file_settings(tmp_path), "IND", _korba_units())
+
+
+def test_plant_absent_from_an_existing_file_has_no_observed_value(tmp_path, monkeypatch):
+    monkeypatch.setattr(O, "fx_year", lambda s, iso, year: 1.0)
+    (tmp_path / "author").mkdir()
+    (tmp_path / "author" / "ccee_cvu_BRA.csv").write_text("plant,cvu_usd_mwh\nPorto do Itaqui,60\n", encoding="utf-8")
+    (tmp_path / "author" / "msedcl.csv").write_text("plant,actual_mu,actual_cr\nKorba,100,50\n", encoding="utf-8")
+    units = pd.DataFrame({"plant_name": ["Porto do Itaqui", "Candiota III"], "unit_name": ["1", "1"], "latitude": [-2.5, -31.5], "longitude": [-44.4, -53.7], "capacity_mw": [360.0, 350.0]})
+    obs, _, status = O.observed_srmc(_file_settings(tmp_path), "BRA", units)
+    assert obs[0] == 60.0 and np.isnan(obs[1]) and status["units_matched"] == 1
+    units = _korba_units().assign(plant_name=["Chandrapur Thermal Power Station", NTPC])
+    _, bound, status = O.observed_srmc(_file_settings(tmp_path), "IND", units)
+    assert np.isnan(bound[0]) and bound[1] == pytest.approx(5000.0) and status["units_matched"] == 1
+
+
 def test_prefix_match_respects_word_boundaries():
     units = pd.DataFrame({"plant_name": ["Chandrapur Thermal Power Station", "Chandrapura power station"], "unit_name": ["Unit 3", "Unit 7"], "latitude": [20.0, 23.0], "longitude": [79.0, 86.0],
                           "capacity_mw": [210.0, 250.0]})

@@ -1137,3 +1137,15 @@ Hudson (2015) is supplied.
   193,911 and 21; ZAF 1,785 and 0). The sites kept after the exclusions are those of the S7 report (8,551; 1,785; 119; 190,188). G32-S1 closed.
   (p) **Russia out of the Sobol analysis (owner decision, 2026-12-02; OQ-49 option B).** The C14 Sobol run covers Brazil, India, China and South Africa (`--countries BRA,IND,CHN,ZAF`); Russia is not run because its restrictive protection class has no value (L-57). No hashed file changes: the country list is a command-line parameter, and the C14 report states a partial run with Russia missing. Limitation L-58.
   (q) **G32-S2 (owner decisions of 2026-12-02).** BRA and IND ran in their own processes with a memory floor of 0.6 GB, applied only by a script outside the repository (the gate log of the run records the required value); the lowest free memory read during a stage is reported by the wrapper. BRA: 1,666 s prepare, 343 s criteria, 88 s coverage; working set at most 1,402 MiB, commit at most 1,651 MiB; `by_country` of BRA set by rule A (low 1.37, central 1.67, high 1.92 GB) in a config-only commit. IND kept its S1 values (its S2 peaks, 1,425 MiB working set and 1,625 MiB commit in criteria, are below them; its prepare was not rebuilt, the rasters of S1 are kept). The native terrain stage of IND (D-35) needs the nine DEM tiles of the registry and the harmonization products `_slope_from_dem*` and `_dem_block_group*`; they were copied into the new data root (sha256 checked against the registry, no download) after two failed attempts. Counts equal the expected ones: BRA 4,044 polygons and 302 points read (295 with area), 4,113 sites kept, 14 outside the boundary; IND 193,932 read, 190,188 kept, 53 outside the boundary, permissive 0.00% (L-53). Coverage: BRA 41.02% base, 9.66% permissive; IND 17.17% base, 0.00% permissive.
+
+## D-68 Ceiling of 1.5 GB on the memory gate of the country stages (G32-S3). APPROVED (author, 2026-12-02)
+
+- **Statement:** For the G32-S3 run the free-memory gate of `config/memory_gate.yaml` (`by_country`) is capped at 1.5 GB: RUS 1.50 / 1.50 / 1.50,
+  IND 1.50 / 1.50 / 1.50 and BRA 1.37 / 1.50 / 1.50 (low / central / high). The values of rule A (D-67 (q)) were RUS 2.56 / 2.86 / 4.24,
+  IND 2.70 / 3.00 / 3.60 and BRA 1.37 / 1.67 / 1.92. Low is raised for RUS and IND only because the file needs 0 < low <= central <= high.
+- **Rationale:** the first S3 run stopped twice at `RUS_tables` (`tables_solar_pv`) with 2.48 and 2.10 GB free against the 2.86 GB gate, on a
+  machine with 5.9 GB. The author accepted the risk of a lower floor.
+- **Risk (declared):** the measured peaks of RUS (working set 2,619 MiB, commit 4,034 MiB) and IND (2,760 MiB; 3,379 MiB) are above the new floor; a
+  stage can run out of memory after it starts. The stages that start with less free memory than rule A asks are those with a `required_gb` of 1.50 in
+  `<outputs>/qc/memory_gate.jsonl`. The measured peaks and the rule A formula are not changed.
+- **Source:** owner decision of 2026-12-02; D-67 (q) for rule A and the measured peaks. No external source (an engineering choice).

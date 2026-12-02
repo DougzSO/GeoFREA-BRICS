@@ -12,9 +12,11 @@ min_free_gb:
 #   BRA (G32-S2, owner decision 2026-12-02): working set 1,402 MiB (criteria), commit 1,651 MiB (criteria).
 # Countries without a measurement keep min_free_gb.
 by_country:
-  RUS: {low: 2.56, central: 2.86, high: 4.24}
-  IND: {low: 2.70, central: 3.00, high: 3.60}
-  BRA: {low: 1.37, central: 1.67, high: 1.92}
+  RUS: {low: 1.50, central: 1.50, high: 1.50}
+  IND: {low: 1.50, central: 1.50, high: 1.50}
+  BRA: {low: 1.37, central: 1.50, high: 1.50}
+# Ceiling of 1.5 GB (owner decision, 2026-12-02, D-68): every by_country value above 1.5 GB is lowered to 1.5 GB for the G32-S3 run. Rule A gave
+# RUS 2.56 / 2.86 / 4.24, IND 2.70 / 3.00 / 3.60 and BRA 1.37 / 1.67 / 1.92 (low / central / high); the measured peaks above are unchanged.
 # Interval of the sampler that records the minimum free memory during a stage. Engineering choice of 2026-12-01, no external source; the gate does not depend on it.
 sample_seconds: 2.0
 source: "Queue entry S8b (measured gate 1.2 GB); L5 report (IND measurement); G32 plan P6 and item 11."

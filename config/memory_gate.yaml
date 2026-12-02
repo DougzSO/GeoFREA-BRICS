@@ -9,10 +9,12 @@ min_free_gb:
 # high = peak commit + 0.30 GB (MiB / 1024, rounded up to 0.01 GB). Peaks measured by the wrapper in G32-S1 (largest peak over the measured stages):
 #   RUS: working set 2,619 MiB (criteria), commit 4,034 MiB (prepare, without the restrictive buffer, L-57).
 #   IND: working set 2,760 MiB, commit 3,379 MiB (prepare, with the restrictive buffer).
+#   BRA (G32-S2, owner decision 2026-12-02): working set 1,402 MiB (criteria), commit 1,651 MiB (criteria).
 # Countries without a measurement keep min_free_gb.
 by_country:
   RUS: {low: 2.56, central: 2.86, high: 4.24}
   IND: {low: 2.70, central: 3.00, high: 3.60}
+  BRA: {low: 1.37, central: 1.67, high: 1.92}
 # Interval of the sampler that records the minimum free memory during a stage. Engineering choice of 2026-12-01, no external source; the gate does not depend on it.
 sample_seconds: 2.0
 source: "Queue entry S8b (measured gate 1.2 GB); L5 report (IND measurement); G32 plan P6 and item 11."

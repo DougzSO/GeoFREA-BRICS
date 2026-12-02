@@ -26,6 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
+from gfb.core import restrictive as RS
 from gfb.core.config import load_parameters, load_settings
 from gfb.core.rng import RunRng, write_rng_manifest
 from gfb.criteria.run import TECHS, Ctx
@@ -363,6 +364,8 @@ def screen_units(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 
 def validate_joint(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, bench, rho, stock: Stock, rates, log=_say) -> dict[str, float]:
+    if RS.is_skipped(iso):
+        raise CompetitivenessError(f"{iso}: the D-49 validation recomputes every scenario and needs the restrictive buffer, {RS.NOT_COMPUTED}")
     cp = settings.competitiveness
     n = cp.validation_draws
     ctx = Ctx(settings, iso)
@@ -437,18 +440,26 @@ def country_tech(settings, params, ep, iso: str, tech: str, rng: RunRng, level: 
     d11 = MC.draw_parameters(rng.stream(iso, tech, f"parametric_mc_{dist}"), dist, ranges, mcs.protected_scenario_probabilities, n)
     ec = E.draw_economics(rng.stream(iso, tech, f"lcoe_{dist}"), dist, E.economic_ranges(ep, tech, iso), n)
     bench = draw_benchmarks(rng.stream(iso, tech, f"competitiveness_{dist}"), dist, benchmark_ranges(ep, iso), n)
+    sel = RS.defined_draws(iso, d11)                  # L-57: the draws that picked the restrictive scenario of a skipped country have no value
+    n_total = n
+    if sel is not None:
+        d11, ec, bench = RS.take_draws(d11, sel, n), RS.take_draws(ec, sel, n), RS.take_draws(bench, sel, n)
+        n = len(sel)
+        if n < cp.n_draws_units:
+            raise CompetitivenessError(f"{iso} {tech}: {n} draws with a defined protection scenario, fewer than the {cp.n_draws_units} of level (b)")
+        log(f"   {iso} {tech}: restrictive scenario {RS.NOT_COMPUTED}; {n} of {n_total} draws kept (permissive and central)")
     rho = d11["rho"]
     stock = Stock(dict(np.load(J.full_path(settings, iso, tech))))
     step = float(tab["cf_bin_step"])
     a_cen = central_bin_area(tab, ranges)
-    out: dict[str, object] = {"n_draws": n, "distribution": dist, "benchmark_ranges": {k: list(v) for k, v in benchmark_ranges(ep, iso).items() if not k.startswith("eff_")}}
+    out: dict[str, object] = {"n_draws": n, "distribution": dist, **(RS.conditional_note(n, n_total) if sel is not None else {}), "benchmark_ranges": {k: list(v) for k, v in benchmark_ranges(ep, iso).items() if not k.startswith("eff_")}}
     t0 = time.time()
     if level in ("a", "both"):
         base, carbon = benchmark_ranges(ep, iso), benchmark_ranges_with_carbon(ep, iso)
         flat = [k for k in carbon if base[k][2] <= base[k][0] or carbon[k][2] <= carbon[k][0]]
         if flat:
             raise CompetitivenessError(f"{iso}: the paired draws of D-58 need a spread in every fossil LCOE range: {flat}")
-        paired = bench | draw_with_carbon(rng.stream(iso, tech, f"competitiveness_{dist}"), dist, carbon, n)
+        paired = bench | RS.take_draws(draw_with_carbon(rng.stream(iso, tech, f"competitiveness_{dist}"), dist, carbon, n_total), sel, n_total)
         out["benchmark_ranges_with_carbon"] = {k: list(v) for k, v in carbon.items()}
         for key, draws, label in (("level_a", bench, "level (a)"), ("level_a_with_carbon", paired, "level (a) with carbon")):
             r = level_a(stock, lambda sl: draw_factors(tab, d11, sl, step, a_cen), ec, draws, rho, n, list(cp.capture_rates), cp.chunk_draws, cp.constants.hours_per_year)

@@ -29,6 +29,7 @@ from pathlib import Path
 
 import numpy as np
 
+from gfb.core import restrictive as RS
 from gfb.core.config import load_parameters, load_settings
 from gfb.core.rng import RunRng, write_rng_manifest
 from gfb.criteria.run import TECHS
@@ -195,6 +196,7 @@ def run_country(settings, params, ep, iso: str, name: str, rng: RunRng, anchors:
     nb = int(round(inv_s.bin_max_usd_per_mwh_yr / inv_s.bin_usd_per_mwh_yr)) + 1
     # per-technology draws
     st = {}
+    skipped_note: dict[str, object] = {}
     for t in TECHS:
         tab = T.load_tables(T.table_path(settings, iso, t))
         ranges = MC.param_ranges(params, t)
@@ -202,6 +204,13 @@ def run_country(settings, params, ep, iso: str, name: str, rng: RunRng, anchors:
         ec = E.draw_economics(rng.stream(iso, t, f"lcoe_{dist}"), dist, E.economic_ranges(ep, t, iso), n)
         ret = R.draw_retirement(rng.stream(iso, t, f"retirement_{dist}"), dist, R.retirement_ranges(ep, iso, t), n)
         bench = K.draw_benchmarks(rng.stream(iso, t, f"competitiveness_{dist}"), dist, K.benchmark_ranges(ep, iso), n)
+        sel = RS.defined_draws(iso, d11)              # L-57: draws that picked the restrictive scenario of a skipped country have no value
+        if sel is not None:
+            if len(sel) < nd_:
+                raise InvestmentError(f"{iso} {t}: {len(sel)} draws with a defined protection scenario, fewer than {nd_}")
+            d11, ec, ret, bench = (RS.take_draws(x, sel, n) for x in (d11, ec, ret, bench))
+            log(f"   {iso} {t}: restrictive scenario {RS.NOT_COMPUTED}; {len(sel)} of {n} draws kept (permissive and central)")
+            skipped_note = RS.conditional_note(len(sel), n)
         st[t] = {"tab": tab, "ranges": ranges, "d11": d11, "ec": ec, "ret": ret, "bench": bench, "a_cen": K.central_bin_area(tab, ranges)}
     # units and their parameters come from the solar streams
     units = K.fossil_units(settings, iso)
@@ -287,6 +296,7 @@ def run_country(settings, params, ep, iso: str, name: str, rng: RunRng, anchors:
                 log(f"    {iso} investment: draw {i + 1}/{nd_} ({time.time() - t0:.0f}s)")
     out: dict[str, object] = {"n_units": nu, "n_draws": nd_, "horizon_years": h, "gdp_usd_bn": gdp_usd / 1e9, "budgets": {"grid_pct_gdp": grid_pct.tolist(), "grid_usd_bn_yr": (budgets["grid"] / 1e9).tolist(),
                               "anchors_usd_bn_yr": {k: float(v[0] / 1e9) for k, v in budgets.items() if k != "grid"}}, "fleet_generation_twh": _summ(tot_gen_arr, pcts)}
+    out.update(skipped_note)
     off = 0
     out["by_budget"] = {}
     for bname, arr in budgets.items():

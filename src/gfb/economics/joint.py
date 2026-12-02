@@ -22,6 +22,7 @@ import numpy as np
 import rasterio
 from rasterio.windows import Window
 
+from gfb.core import restrictive as RS
 from gfb.core.config import load_parameters, load_settings
 from gfb.core.memgate import Gate
 from gfb.criteria import core as C
@@ -54,13 +55,17 @@ def domain_strips(ctx: Ctx, params, tech: str, settings, log=print, theta=None, 
     L1 = int(np.clip(np.searchsorted(limits, slope, side="right"), 1, len(limits) - 1))
     L0 = L1 - 1
     tl = float(np.clip((slope - limits[L0]) / (limits[L1] - limits[L0]), 0.0, 1.0))
-    require_wdpa_rasters(ctx, params, buffer=raw)          # a stale or unregistered raster must not pass (G32-PREP)
+    skip_buf = RS.is_skipped(ctx.iso)                      # L-57: no buffer raster; the restrictive column stays undefined (NaN)
+    require_wdpa_rasters(ctx, params, buffer=raw and not skip_buf)          # a stale or unregistered raster must not pass (G32-PREP)
     names = {"mask": "country_mask.tif", "flags": "scope_masks.tif", "pvout": "pvout_kwh_kwp_day.tif", "wspd": "wind_speed_100m.tif", "cf1": "wind_cf_iec1.tif",
              "cf2": "wind_cf_iec2.tif", "cf3": "wind_cf_iec3.tif", "lc": "land_cover_fractions.tif", "terr": f"terrain_{tech}.tif", "fsc": f"fslope_{tech}.tif",
              "grp": "wdpa_fractions.tif", "fsg": f"fslope_grid_{tech}.tif", "dist": "dist_grid_km.tif", "w": f"water_exclusion_lakes_{water_km:g}km.tif"}
     if raw:
         buf_km = float(params["protected.sensitivity_buffer_km"].high)
-        names["buf"] = f"wdpa_buffer_{buf_km:g}km.tif"
+        if skip_buf:
+            log(f"    {ctx.iso} {tech}: restrictive scenario {RS.NOT_COMPUTED}")
+        else:
+            names["buf"] = f"wdpa_buffer_{buf_km:g}km.tif"
         for i, lv in enumerate(("low", "central", "high")):
             names[f"w{i}"] = f"water_exclusion_lakes_{water_buffer_km(params, lv):g}km.tif"
     srcs = {k: rasterio.open(ctx.path(f)) for k, f in names.items()}
@@ -94,7 +99,7 @@ def domain_strips(ctx: Ctx, params, tech: str, settings, log=print, theta=None, 
                 raise ValueError(f"{ctx.iso} {tech}: pixels of the domain without distance to the grid in rows {r0}-{r1}")
             if raw:
                 fp3 = np.column_stack([np.nan_to_num(C.protected_share(gdict, "permissive"), nan=0.0)[ok], np.nan_to_num(C.protected_share(gdict, "central"), nan=0.0)[ok],
-                                       np.nan_to_num(rd("buf", 1), nan=0.0)[ok]])
+                                       np.full(int(ok.sum()), np.nan) if skip_buf else np.nan_to_num(rd("buf", 1), nan=0.0)[ok]])
                 fw3 = np.column_stack([np.nan_to_num(rd(f"w{i}", 1), nan=0.0)[ok] for i in range(3)])
                 fsK = np.where(q == NODATA, 0.0, q / SCALE).T.astype(np.float32)
                 yield r0, r1, ok, cf, np.nan_to_num(dist, nan=0.0), a, lc.astype(np.float32), fp3.astype(np.float32), fw3.astype(np.float32), fsK

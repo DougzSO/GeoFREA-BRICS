@@ -1113,9 +1113,25 @@ Hudson (2015) is supplied.
 - **Addendum (2026-12-02, G32-S1; owner decisions of 2026-12-01):** (h) Russia is run without the restrictive scenario (L-57) through a new
   per-country switch, `config/restrictive_skip.yaml` (not one of the ten hashed files); a skipped country gets no buffer raster, its potential
   tables keep the restrictive slice undefined (NaN), the Monte Carlo summary ignores undefined draws and reports `n_valid`, and every output
-  says "not computed (L-57)". The economics paths that recompute the draws (`economics.joint` with the raw option and `competitiveness`) still
-  read the buffer raster and are to be adapted before G32-S3. (i) The sessions of the round may run with at least 0.6 GB of free memory
+  says "not computed (L-57)". The economics paths that pair the draws by index (`competitiveness`, `retirement`, `investment`)
+  and `economics.joint` with the raw option are adapted (owner decision, 2026-12-01; see (n)). (i) The sessions of the round may run with at least 0.6 GB of free memory
   (script-only override of the gate; the gate log records the required value). (j) Peaks measured by the wrapper in S1, largest over the
   stages: RUS working set 2,619 MiB and commit 4,034 MiB (prepare without the buffer: 4,558 s); IND working set 2,760 MiB and commit
   3,379 MiB (prepare with the buffer: 1,000 s); `by_country` of the memory gate set by rule A in a config-only commit. (k) S1 passed for RUS,
   ZAF and CHN: the sites read equal those of the S7 coverage report (RUS 8,551, ZAF 1,785, CHN 119) and the coverage rows are identical.
+  (l) **China table against the earlier report (owner decision, 2026-12-01).** The S8b table of G32 differs from that of G15L by about -0.1%
+  (solar 535,533 against 536,120 km2; wind 2,637,530 against 2,640,651 km2). Accepted. The G15L numbers are superseded by those of G32 and stay as a
+  limitation of the history; cause, hypothesis not verified: the new reader or the 2026-12 release.
+  (m) **Percentiles of Russia (owner decision, 2026-12-01).** Every Russian percentile that depends on the protection scenario is conditional on the
+  permissive and central scenarios (the draws that picked the restrictive one are undefined, L-57); the result files carry `n_valid` and `n_draws`
+  (Monte Carlo of the potential) or `n_draws_defined` and `n_draws_total` with the note "not computed (L-57)" (economics).
+  (n) **Economics without the restrictive scenario.** For a skipped country the draws with the restrictive scenario are dropped, with the same index in
+  every paired array (parameters, economics, benchmarks, retirement), before anything is computed; no value is substituted. The Russian level (b),
+  retirement and investment results are computed from the remaining draws, and stop with an error if fewer than `competitiveness.n_draws_units`
+  remain. `economics.joint` with the raw option fills the restrictive column with NaN and logs "not computed (L-57)"; the D-49 validation (South
+  Africa only) refuses a skipped country. `potential/numbers.py` (hashed, unchanged) skips undefined values, which a synthetic test confirms, so
+  no NaN reaches `manuscript_numbers.json`. Open for G32-S4: `sensitivity/model.py` (hashed) draws the restrictive scenario too; the Sobol run for
+  Russia has no value for it (OQ-49).
+  (o) **Counts of sites against G15E (owner decision, 2026-12-01).** `wdpa_read.json` equals the zip verification of G15D3 in every country: sites
+  8,854 (RUS), 1,785 (ZAF), 149 (CHN), 193,932 (IND); polygons and points equal those of the verified zip (CHN 106 and 43; RUS 7,683 and 1,175; IND
+  193,911 and 21; ZAF 1,785 and 0). The sites kept after the exclusions are those of the S7 report (8,551; 1,785; 119; 190,188). G32-S1 closed.

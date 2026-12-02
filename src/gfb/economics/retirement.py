@@ -26,6 +26,7 @@ from pathlib import Path
 
 import numpy as np
 
+from gfb.core import restrictive as RS
 from gfb.core.config import load_parameters, load_settings
 from gfb.core.rng import RunRng, write_rng_manifest
 from gfb.criteria.run import TECHS
@@ -438,6 +439,12 @@ def country_tech(settings, params, ep, iso: str, tech: str, rng: RunRng, gdp, lo
     ec = E.draw_economics(rng.stream(iso, tech, f"lcoe_{dist}"), dist, E.economic_ranges(ep, tech, iso), n)
     bench = K.draw_benchmarks(rng.stream(iso, tech, f"competitiveness_{dist}"), dist, K.benchmark_ranges(ep, iso), n)
     ret = draw_retirement(rng.stream(iso, tech, f"retirement_{dist}"), dist, retirement_ranges(ep, iso, tech), n)
+    sel = RS.defined_draws(iso, d11)                  # L-57: draws that picked the restrictive scenario of a skipped country have no value
+    if sel is not None:
+        d11, ec, bench, ret = (RS.take_draws(x, sel, n) for x in (d11, ec, bench, ret))
+        if len(sel) < settings.competitiveness.n_draws_units:
+            raise RetirementError(f"{iso} {tech}: {len(sel)} draws with a defined protection scenario, fewer than {settings.competitiveness.n_draws_units}")
+        log(f"   {iso} {tech}: restrictive scenario {RS.NOT_COMPUTED}; {len(sel)} of {n} draws kept (permissive and central)")
     units = K.fossil_units(settings, iso)
     cfs = K.fleet_cf(settings, iso)
 
@@ -445,6 +452,8 @@ def country_tech(settings, params, ep, iso: str, tech: str, rng: RunRng, gdp, lo
         obs, check, status = observed_srmc(settings, iso, units, variant)
         out = screen(settings, params, ep, iso, tech, tab, ranges, d11, ec, bench, ret, d11["rho"], units, cfs, gdp[iso], obs, check, log, **cf)
         out["observed"] = status
+        if sel is not None:
+            out.update(RS.conditional_note(len(sel), n))
         return out
 
     res = run(None)

@@ -1135,3 +1135,4 @@ Hudson (2015) is supplied.
   (o) **Counts of sites against G15E (owner decision, 2026-12-01).** `wdpa_read.json` equals the zip verification of G15D3 in every country: sites
   8,854 (RUS), 1,785 (ZAF), 149 (CHN), 193,932 (IND); polygons and points equal those of the verified zip (CHN 106 and 43; RUS 7,683 and 1,175; IND
   193,911 and 21; ZAF 1,785 and 0). The sites kept after the exclusions are those of the S7 report (8,551; 1,785; 119; 190,188). G32-S1 closed.
+  (p) **Russia out of the Sobol analysis (owner decision, 2026-12-02; OQ-49 option B).** The C14 Sobol run covers Brazil, India, China and South Africa (`--countries BRA,IND,CHN,ZAF`); Russia is not run because its restrictive protection class has no value (L-57). No hashed file changes: the country list is a command-line parameter, and the C14 report states a partial run with Russia missing. Limitation L-58.

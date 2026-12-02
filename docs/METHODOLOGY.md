@@ -1148,4 +1148,9 @@ Hudson (2015) is supplied.
 - **Risk (declared):** the measured peaks of RUS (working set 2,619 MiB, commit 4,034 MiB) and IND (2,760 MiB; 3,379 MiB) are above the new floor; a
   stage can run out of memory after it starts. The stages that start with less free memory than rule A asks are those with a `required_gb` of 1.50 in
   `<outputs>/qc/memory_gate.jsonl`. The measured peaks and the rule A formula are not changed.
-- **Source:** owner decision of 2026-12-02; D-67 (q) for rule A and the measured peaks. No external source (an engineering choice).
+- **Source:** owner decision of 2026-12-02; D-67 (q) for rule A and the measured peaks. No external source (an engineering choice).- **Amendment (b) (owner decision, 2026-12-02): ceiling of 1.0 GB.** With the 1.5 GB ceiling (a), `RUS_joint` stopped on 2026-12-02 with 0.96 GB and then 1.27 GB free
+  against the 1.50 GB gate, although the stage itself peaks at 128 MiB of working set and 286 MiB of commit; the free memory of the 5.9 GB machine
+  fell under 1.5 GB while the VS Code session was open. Every gate value above 1.0 GB is lowered to 1.0 GB: RUS, IND and BRA 1.00 / 1.00 / 1.00 in
+  `by_country`, and `min_free_gb` (ZAF and CHN) 1.0 / 1.0 / 1.0 (was 1.0 / 1.2 / 1.5). The gate is per country, not per stage, so it also applies to
+  `potential.tables`; the risk declared in (a) holds: a stage can run out of memory after it starts. `RUS_tables` ran to its end with a peak of 849 MiB of
+  working set and 1,074 MiB of commit under the 1.5 GB gate. Source: owner decision of 2026-12-02; an engineering choice, no external source.

@@ -11,6 +11,7 @@ import pytest
 
 from gfb.core import restrictive as R
 from gfb.economics import competitiveness as K
+from gfb.potential import mc as MC
 from gfb.potential import numbers as N
 from gfb.potential import tables as T
 
@@ -75,3 +76,11 @@ def test_manuscript_numbers_tolerate_an_undefined_potential_block(tmp_path, monk
     N.validate(doc)                                            # no NaN or None reaches the file
     assert "RUS.solar_pv.potential_gw.main.p50" in doc["numbers"]
     assert "RUS.solar_pv.potential_gw.alternative.p50" not in doc["numbers"]
+
+
+def test_curve_percentiles_ignore_the_undefined_draws():
+    x = np.array([1.0, np.nan, 3.0, np.nan, 5.0])
+    q = MC.percentiles_defined(x, [5, 50, 95])
+    assert np.isfinite(q).all() and q[1] == 3.0
+    assert np.isnan(np.percentile(x, [50])).all()              # the plain call would put NaN in the curve and in the JSON
+    assert np.isnan(MC.percentiles_defined(np.array([np.nan, np.nan]), [5, 95])).all()

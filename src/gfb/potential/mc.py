@@ -22,6 +22,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
+from gfb.core import restrictive as restrictive_skip
 from gfb.core.config import load_parameters, load_settings
 from gfb.core.rng import RunRng, write_rng_manifest
 from gfb.criteria.run import TECHS
@@ -104,6 +105,12 @@ def summarize(x: np.ndarray, pcts: list[float]) -> dict[str, float]:
     return {f"p{int(p):02d}": float(v) for p, v in zip(pcts, q, strict=True)} | {"mean": float(ok.mean())} | meta
 
 
+def percentiles_defined(x: np.ndarray, pcts: list[float]) -> np.ndarray:
+    """Percentiles of the defined draws (undefined only for the restrictive scenario of a skipped country, L-57); NaN row when none is defined."""
+    ok = x[np.isfinite(x)]
+    return np.percentile(ok, pcts) if ok.size else np.full(len(pcts), np.nan)
+
+
 def read_ember(settings) -> dict[tuple[str, str], tuple[int, float]]:
     iso = [c.iso3 for c in settings.countries]
     acc: dict[tuple[str, str], dict[int, float]] = {}
@@ -121,6 +128,8 @@ def country_tech(settings, params, root: Path, iso: str, tech: str, rng: RunRng,
     ranges = param_ranges(params, tech)
     out: dict[str, object] = {"ranges": {k: list(v) for k, v in ranges.items()}, "central": central_eval(tab, cum, ranges), "ceiling_lopez_style": ceiling_eval(tab, cum, ranges)}
     pcts = list(mc.percentiles)
+    if restrictive_skip.is_skipped(iso):
+        out["restrictive"] = restrictive_skip.NOT_COMPUTED          # the percentiles below are conditional on the permissive and central scenarios (n_valid)
     for label, dist in (("main", mc.distribution), ("alternative", mc.alternative_distribution)):
         gen = rng.stream(iso, tech, f"parametric_mc_{dist}")
         d = draw_parameters(gen, dist, ranges, mc.protected_scenario_probabilities, mc.n_draws)
@@ -135,8 +144,8 @@ def country_tech(settings, params, root: Path, iso: str, tech: str, rng: RunRng,
     n_c = len(d_main["rho"])
     for th in thetas:
         r = run_draws(tab, cum, d_main, np.full(n_c, th))
-        gw_q.append(np.percentile(r["gw"], pcts))
-        twh_q.append(np.percentile(r["twh"], pcts))
+        gw_q.append(percentiles_defined(r["gw"], pcts))
+        twh_q.append(percentiles_defined(r["twh"], pcts))
     out["curve"] = {"theta": thetas.tolist(), "percentiles": pcts, "gw": np.array(gw_q).tolist(), "twh_yr": np.array(twh_q).tolist(),
                     "literature_range": [ranges["theta"][0], ranges["theta"][2]], "central_theta": ranges["theta"][1]}
     # the literature range of the minimum CF: potential with the threshold fixed at its low, central and high (D-41)

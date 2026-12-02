@@ -1110,3 +1110,12 @@ Hudson (2015) is supplied.
   later, not implemented: the exact distance transform of the complement in column blocks with a halo of the element width (same
   inequality as the element, so the result should be identical; acceptance: maximum absolute difference per cell 0.01 and difference of the
   total area 0.1%, against the current method on South Africa and a Russian strip). `src/gfb/criteria/fine.py` is not in the C14 hash list.
+- **Addendum (2026-12-02, G32-S1; owner decisions of 2026-12-01):** (h) Russia is run without the restrictive scenario (L-57) through a new
+  per-country switch, `config/restrictive_skip.yaml` (not one of the ten hashed files); a skipped country gets no buffer raster, its potential
+  tables keep the restrictive slice undefined (NaN), the Monte Carlo summary ignores undefined draws and reports `n_valid`, and every output
+  says "not computed (L-57)". The economics paths that recompute the draws (`economics.joint` with the raw option and `competitiveness`) still
+  read the buffer raster and are to be adapted before G32-S3. (i) The sessions of the round may run with at least 0.6 GB of free memory
+  (script-only override of the gate; the gate log records the required value). (j) Peaks measured by the wrapper in S1, largest over the
+  stages: RUS working set 2,619 MiB and commit 4,034 MiB (prepare without the buffer: 4,558 s); IND working set 2,760 MiB and commit
+  3,379 MiB (prepare with the buffer: 1,000 s); `by_country` of the memory gate set by rule A in a config-only commit. (k) S1 passed for RUS,
+  ZAF and CHN: the sites read equal those of the S7 coverage report (RUS 8,551, ZAF 1,785, CHN 119) and the coverage rows are identical.

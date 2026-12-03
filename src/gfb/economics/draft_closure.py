@@ -15,6 +15,7 @@ Corners combine low (or high) values of every parameter of the item and are not 
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 from pathlib import Path
@@ -30,6 +31,31 @@ from gfb.io.layers import load_gem
 
 MARK_BEGIN, MARK_END = "<!-- CLOSURE BEGIN -->", "<!-- CLOSURE END -->"
 GAS_FUEL = "fossil gas"
+PREVIEW_NAME = "ECONOMIC_SOURCES.preview.md"
+
+
+def _inside(child: Path, parent: Path) -> bool:
+    try:
+        child.resolve().relative_to(parent.resolve())
+    except ValueError:
+        return False
+    return True
+
+
+def check_destinations(data_root: Path, raw_root: Path, expect_root: Path, preview_dir: Path, json_path: Path) -> None:
+    """Fail before any computation if a destination escapes the authorized data root (paths are resolved, not compared as text)."""
+    if data_root.resolve() != expect_root.resolve():
+        raise SystemExit(f"data root resolved by the settings is {data_root.resolve()}, expected {expect_root.resolve()}")
+    if _inside(data_root, raw_root) or _inside(raw_root, data_root):
+        raise SystemExit("the data root and the raw root must be disjoint")
+    for label, p in (("preview directory", preview_dir), ("JSON output", json_path)):
+        if not _inside(p, data_root):
+            raise SystemExit(f"{label} {p.resolve()} is outside the data root {data_root.resolve()}")
+        if _inside(p, raw_root):
+            raise SystemExit(f"{label} {p.resolve()} is inside the read-only raw root")
+    for p in (json_path, preview_dir / PREVIEW_NAME):
+        if p.exists():
+            raise SystemExit(f"refusing to overwrite an existing output: {p.resolve()}")
 
 
 def weighted_quantile(values: np.ndarray, weights: np.ndarray, q: float) -> float:
@@ -87,8 +113,16 @@ def fleet_srmc(gem, iso: str, fuel: str, prop: dict[str, object], which: str, co
 
 
 def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description="DRAFT closure diagnostics. Writes only inside the data root; the document is written as a preview unless --apply-doc is given.")
+    ap.add_argument("--expect-data-root", required=True, help="absolute path the settings must resolve as the data root (GFB_DATA_ROOT)")
+    ap.add_argument("--preview-dir", required=True, help="directory inside the data root for the preview of docs/ECONOMIC_SOURCES.md")
+    ap.add_argument("--apply-doc", action="store_true", help="also update docs/ECONOMIC_SOURCES.md in the repository (default: preview only)")
+    args = ap.parse_args(argv)
     root = Path(__file__).resolve().parents[3]
     s = load_settings(root / "config" / "settings.yaml")
+    json_path = s.data_dir("outputs") / "qc" / "economics_closure.json"
+    preview_dir = Path(args.preview_dir)
+    check_destinations(s.paths.data_root, s.paths.raw_root, Path(args.expect_data_root), preview_dir, json_path)
     prop = yaml.safe_load((root / "config" / "economics_proposed.yaml").read_text(encoding="utf-8"))["proposed"]
     conv = prop["economics.conversions"]
     scen = prop["economics.value_adjustment"]["capture_rate_scenarios"]
@@ -133,7 +167,7 @@ def main(argv=None) -> int:
             if r["central"]["capacity_mw"] > 0:
                 rows_s.append(f"| {iso} | {f} | {r['central']['capacity_mw'] / 1000:,.1f} | {r['central']['median']:.0f} ({r['central']['p25']:.0f}-{r['central']['p75']:.0f}) | {r['low']['median']:.0f}-{r['high']['median']:.0f} |")
                 print(rows_s[-1], flush=True)
-    (s.data_dir("outputs") / "qc" / "economics_closure.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
+    json_path.write_text(json.dumps(res, indent=1), encoding="utf-8")
     block = ("\n## CLOSURE DRAFT (order of magnitude only; nothing is active)\n\n"
              "### LCOE with the grid connection, break-even capture rate and competitive area\n\n"
              "Central parameters of Command 11 (area above the central minimum CF); central economics of `config/economics_proposed.yaml`; the distance to the grid is the one of "
@@ -148,9 +182,14 @@ def main(argv=None) -> int:
              "(fuel price, efficiency by GEM technology, variable share of the O&M of `economics_proposed.yaml`; no carbon price). Gas = units whose fuel includes fossil gas.\n\n"
              "| Country | Fuel | Fleet GW | Median SRMC central (P25-P75) | Median low-high corners |\n|---|---|---|---|---|\n" + "\n".join(rows_s) + "\n")
     md = root / "docs" / "ECONOMIC_SOURCES.md"
-    text = md.read_text(encoding="utf-8")
+    raw = md.read_bytes().decode("utf-8")
+    nl = "\r\n" if "\r\n" in raw else "\n"  # keep the line endings of the document
+    text = raw.replace("\r\n", "\n")
     a, b_ = text.index(MARK_BEGIN), text.index(MARK_END)
-    md.write_text(text[: a + len(MARK_BEGIN)] + block + text[b_:], encoding="utf-8")
+    new = (text[: a + len(MARK_BEGIN)] + block + text[b_:]).replace("\n", nl).encode("utf-8")
+    (preview_dir / PREVIEW_NAME).write_bytes(new)
+    if args.apply_doc:
+        md.write_bytes(new)
     return 0
 
 

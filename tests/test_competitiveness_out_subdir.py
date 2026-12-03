@@ -32,7 +32,7 @@ def test_valid_subdirs_resolve_inside_qc(qc, sub):
     assert K.plan_outputs(qc, sub, "a", ISO) == qc / sub
 
 
-@pytest.mark.parametrize("sub", ["", " ", ".", "..", "../x", "a/../b", "a/./b", "C:\\x", "C:x", "/abs", "\\abs", "//srv/share/x", "a:b"])
+@pytest.mark.parametrize("sub", ["", " ", ".", "..", "../x", "a/../b", "a/./b", "C" + ":\\x", "C:x", "/abs", "\\abs", "//srv/share/x", "a:b"])
 def test_invalid_subdirs_are_refused(qc, sub):
     with pytest.raises(K.CompetitivenessError):
         K.plan_outputs(qc, sub, "a", ISO)

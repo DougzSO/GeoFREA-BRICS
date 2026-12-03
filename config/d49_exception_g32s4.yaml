@@ -1,0 +1,29 @@
+# D-69: author-approved exception to the D-49 validation, G32-S4 only. The D-49 rule and its tolerance (settings.yaml, competitiveness.validation_tolerance = 0.02)
+# are NOT changed; the original validation stays recorded as not met for this case. Used only with `competitiveness --d49-exception <this file>`.
+# It covers one country, one technology and one capture rate, a criterion value not above the one observed on 2026-12-03 and a run with the fingerprint below.
+id: D-69
+status: ACCEPTED_WITH_AUTHOR_APPROVED_DEVIATION
+authorized_by: author (owner decision, 2026-12-03)
+country: ZAF
+technology: wind_onshore
+capture_rate: 0.70
+tolerance: 0.02
+observed_criterion_value: 0.02725793627342706   # exact value of the unvalidated run of 2026-12-03 (2.73%, 0.73 percentage points over the tolerance)
+medians:                                         # capture 0.70 of that run (GW)
+  median_full_gw: 82.20534240020078
+  median_pairing_gw: 79.96459441572085
+  median_technical_gw_full: 1464.3132747789705
+fingerprint:
+  root_seed: 20260623
+  n_draws: 20000
+  validation_draws: 50
+  capture_rates: [1.0, 0.85, 0.7]
+  benchmark_ranges_sha256: 648b353635cae68acee10aa0d0518085d3fe77bd2a9171a06945f672a1417096
+  config_sha256:
+    economics: d5866df69b0d779183e4c69fadf7b128d077c6246bc98a6492021ceb51a070c3
+    parameters: e0685af044f4ed3e97d32e3000065df7b26821ee916b90c36c90a6daf60429d9
+    settings: 406b9226244739e89006a91214c0f491512e59b6bef3b6ee455ed0808acace31
+  input_sha256:
+    cells: 44feaceed7eb9e8d6eec3c37ef00f9e9aefb62457db803fe1dd9c5bd580bb89a
+    joint_full: ea1b60d89176b6703823c9d4a16e56c33969d6e13fd8981f8905b050a393bb37
+    tables: e52727174c747bb7472ed86dfd1fef81bf5ac2e0d08e0a44d244b441d3b57c40

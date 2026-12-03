@@ -34,7 +34,15 @@ def test_defined_draws_keep_every_other_scenario(tmp_path):
     assert R.conditional_note(4, 6) == {"restrictive": R.NOT_COMPUTED, "conditional_on": ["permissive", "central"], "n_draws_defined": 4, "n_draws_total": 6}
 
 
-def test_area_by_bin_is_undefined_on_the_missing_slice_and_defined_on_the_kept_draws():
+@pytest.fixture
+def skip_rus(tmp_path, monkeypatch):
+    """The skip mechanism is still supported; the shipped config no longer lists RUS (G32-S4), so these tests list it themselves."""
+    cfg = tmp_path / "skip_cfg.yaml"
+    cfg.write_text("skip_restrictive:\n  RUS: 'L-57 test'\n", encoding="utf-8")
+    monkeypatch.setattr(R, "CONFIG", cfg)
+
+
+def test_area_by_bin_is_undefined_on_the_missing_slice_and_defined_on_the_kept_draws(skip_rus):
     nb, ncls, nl, nw = 4, 2, 3, 3
     area = np.ones((3, nw, ncls, nl, nb))
     area[2] = np.nan                                           # the restrictive slice of a skipped country
@@ -49,7 +57,7 @@ def test_area_by_bin_is_undefined_on_the_missing_slice_and_defined_on_the_kept_d
     assert out.shape == (4, nb) and np.isfinite(out).all()
 
 
-def test_validation_of_d49_refuses_a_skipped_country():
+def test_validation_of_d49_refuses_a_skipped_country(skip_rus):
     with pytest.raises(K.CompetitivenessError, match=R.NOT_COMPUTED.split(" (")[0]):
         K.validate_joint(None, None, None, "RUS", "solar_pv", None, None, None, None, None, None, None, None)
 

@@ -1,6 +1,8 @@
 # Countries whose restrictive protection scenario (all polygons plus the sensitivity buffer) is NOT computed.
 # Owner decision, 2026-12-01 (L-57): the 2 km buffer stage of RUS does not finish in a usable time with the
-# current distance routine, so the round runs RUS without the restrictive scenario.
+# current distance routine, so the round ran RUS without the restrictive scenario.
+# Owner decision, 2026-12-02 (G32-S4, option A): the RUS restrictive buffer is reopened so the Sobol analysis covers
+# the five countries with the same three protection levels. The RUS entry was removed; it stays here as history:
+#   RUS: "L-57: buffer stage of RUS not finished in a usable time (owner decision, 2026-12-01)"
 # A listed country gets no wdpa_buffer raster; every consumer prints "not computed (L-57)" and never a value.
-skip_restrictive:
-  RUS: "L-57: buffer stage of RUS not finished in a usable time (owner decision, 2026-12-01)"
+skip_restrictive: {}

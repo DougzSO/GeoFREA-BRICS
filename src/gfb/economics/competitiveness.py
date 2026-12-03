@@ -1,6 +1,9 @@
 """Command 13: competitiveness of solar PV and onshore wind against the fossil benchmarks and thermal screening (D-45, D-47, D-48, D-49).
 
-``python -m gfb.economics.competitiveness [--countries ZAF] [--level a|b|both] [--no-maps]``
+``python -m gfb.economics.competitiveness [--countries ZAF] [--level a|b|both] [--out-subdir DIR] [--d49-exception FILE]``
+
+``--out-subdir`` (required with ``--level a``) writes the results and the RNG manifest inside ``outputs/qc/DIR`` and never overwrites. ``--d49-exception`` points to the author's record
+of one accepted D-49 deviation (D-69); without it every D-49 violation stops the run, with it only that case is accepted, as ``ACCEPTED_WITH_AUTHOR_APPROVED_DEVIATION``.
 
 Joint uncertainty (D-49). The draws of Command 11 (usable fractions, protection scenario, water buffer, slope limit, power density, minimum CF; the same D-17 stream
 ``parametric_mc_<distribution>``, hence the same draws as Command 11) are paired by index with the draws of Command 12 (``lcoe_<distribution>``: CAPEX, O&M, WACC, life,
@@ -19,7 +22,9 @@ stock (no double counting). Solar and wind are screened separately (they would c
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -424,10 +429,127 @@ def validate_joint(settings, params, ep, iso: str, tech: str, tab, ranges, d11, 
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
+# D-49 exception recorded by the author (D-69): one country, one technology, one capture rate; the rule and the tolerance are not changed
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+
+D49_PASS = "PASS"
+D49_FAIL = "FAIL"
+D49_ACCEPTED = "ACCEPTED_WITH_AUTHOR_APPROVED_DEVIATION"
+_EXC_KEYS = {"id", "status", "authorized_by", "country", "technology", "capture_rate", "tolerance", "observed_criterion_value", "medians", "fingerprint"}
+_MEDIAN_RTOL = 1e-9
+
+
+def _sha_file(p: Path) -> str:
+    h = hashlib.sha256()
+    with open(p, "rb") as f:
+        for blk in iter(lambda: f.read(1 << 20), b""):
+            h.update(blk)
+    return h.hexdigest()
+
+
+def _sha_json(o) -> str:
+    return hashlib.sha256(json.dumps(o, sort_keys=True, separators=(",", ":"), default=float).encode("utf-8")).hexdigest()
+
+
+def d49_fingerprint(settings, iso: str, tech: str, config_paths: dict[str, Path], bench_ranges: dict) -> dict:
+    """Identity of the run that the exception was granted for: seed, draws, benchmark ranges, the three config files and the ZAF tables, stock and cells."""
+    cp = settings.competitiveness
+    inputs = {"tables": T.table_path(settings, iso, tech), "joint_full": J.full_path(settings, iso, tech), "cells": J.cells_path(settings, iso, tech)}
+    return {"root_seed": int(settings.rng.root_seed), "n_draws": int(settings.potential.mc.n_draws), "validation_draws": int(cp.validation_draws),
+            "capture_rates": [float(x) for x in cp.capture_rates], "benchmark_ranges_sha256": _sha_json(bench_ranges),
+            "config_sha256": {k: _sha_file(Path(p)) for k, p in sorted(config_paths.items())},
+            "input_sha256": {k: _sha_file(p) for k, p in sorted(inputs.items())}}
+
+
+def load_d49_exception(path: Path) -> dict:
+    """Read and check the exception record; the file hash goes to the result and the manifest."""
+    import yaml
+    path = Path(path)
+    exc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    if not isinstance(exc, dict) or set(exc) != _EXC_KEYS:
+        raise CompetitivenessError(f"{path}: the D-49 exception record must have exactly the keys {sorted(_EXC_KEYS)}")
+    if exc["status"] != D49_ACCEPTED:
+        raise CompetitivenessError(f"{path}: status must be {D49_ACCEPTED}")
+    if not all(isinstance(exc[k], str) and exc[k].strip() for k in ("id", "authorized_by", "country", "technology")):
+        raise CompetitivenessError(f"{path}: id, authorized_by, country and technology must be non-empty text")
+    for k in ("capture_rate", "tolerance", "observed_criterion_value"):
+        if isinstance(exc[k], bool) or not isinstance(exc[k], (int, float)) or not exc[k] > 0:
+            raise CompetitivenessError(f"{path}: {k} must be a positive number")
+    if not exc["observed_criterion_value"] >= exc["tolerance"]:
+        raise CompetitivenessError(f"{path}: the observed value must not be below the tolerance (there would be no deviation to accept)")
+    if not isinstance(exc["medians"], dict) or not isinstance(exc["fingerprint"], dict):
+        raise CompetitivenessError(f"{path}: medians and fingerprint must be mappings")
+    return {**exc, "_file_sha256": _sha_file(path)}
+
+
+def d49_decide(v: dict, iso: str, tech: str, exc: dict | None, fingerprint_now) -> tuple[str, dict]:
+    """PASS, FAIL or ACCEPTED_WITH_AUTHOR_APPROVED_DEVIATION for one country and technology; the validation itself is never rewritten.
+
+    The exception applies only when the single capture rate over the tolerance is the one of the record, in its country and technology, with the same tolerance, a criterion
+    value not above the one observed, the same run fingerprint and the same medians. Any other violation fails.
+    """
+    tol = float(v["tolerance"])
+    over = {k: float(c["criterion_value"]) for k, c in v.items() if k.startswith("capture_") and not float(c["criterion_value"]) < tol}
+    if not over:
+        return D49_PASS, {}
+    if exc is None:
+        return D49_FAIL, {"reason": "tolerance exceeded and no exception supplied", "over_tolerance": over}
+    key = f"capture_{float(exc['capture_rate']):.2f}"
+    refuse = None
+    if (iso, tech) != (exc["country"], exc["technology"]):
+        refuse = f"the exception is for {exc['country']} {exc['technology']}, not {iso} {tech}"
+    elif set(over) != {key}:
+        refuse = f"violations at {sorted(over)}, the exception covers only {key}"
+    elif tol != float(exc["tolerance"]):
+        refuse = f"tolerance {tol} differs from the recorded {exc['tolerance']}"
+    elif over[key] > float(exc["observed_criterion_value"]):
+        refuse = f"criterion value {over[key]!r} is above the recorded ceiling {exc['observed_criterion_value']!r}"
+    else:
+        now = fingerprint_now()
+        if now != exc["fingerprint"]:
+            diff = sorted(k for k in set(now) | set(exc["fingerprint"]) if now.get(k) != exc["fingerprint"].get(k))
+            refuse = f"run fingerprint differs from the recorded one in {diff}"
+        else:
+            for m in ("median_full_gw", "median_pairing_gw", "median_technical_gw_full"):
+                a, b = float(v[key][m]), float(exc["medians"][m])
+                if abs(a - b) > _MEDIAN_RTOL * max(abs(b), 1e-300):
+                    refuse = f"{m} {a!r} differs from the recorded {b!r}"
+                    break
+    if refuse:
+        return D49_FAIL, {"reason": "exception refused: " + refuse, "over_tolerance": over}
+    return D49_ACCEPTED, {"exception_id": exc["id"], "authorized_by": exc["authorized_by"], "scope": {"country": iso, "technology": tech, "capture_rate": float(exc["capture_rate"])},
+                          "raw_criterion_value": over[key], "tolerance": tol, "excess_percentage_points": (over[key] - tol) * 100.0, "recorded_ceiling": float(exc["observed_criterion_value"]),
+                          "original_validation": "NOT_MET", "generalizable": False, "exception_file_sha256": exc["_file_sha256"], "fingerprint": exc["fingerprint"]}
+
+
+def d49_apply(v: dict, iso: str, tech: str, exc: dict | None, fingerprint_now, log=_say) -> None:
+    """Write the D-49 status (and the exception or the failure reason) next to the untouched validation values."""
+    v["d49_status"], detail = d49_decide(v, iso, tech, exc, fingerprint_now)
+    if v["d49_status"] == D49_ACCEPTED:
+        v["d49_exception"] = detail
+        log(f"   {iso} {tech}: D-49 {D49_ACCEPTED}: {detail['raw_criterion_value']:.5f} against the tolerance {detail['tolerance']} (exception {detail['exception_id']}; the rule is not met)")
+    elif v["d49_status"] == D49_FAIL:
+        v["d49_failure"] = detail
+
+
+def d49_manifest_section(results: dict[str, dict]) -> dict:
+    """What the RNG manifest keeps of the D-49 validation: raw values, tolerance, status and the exception, per country and technology."""
+    rows = {}
+    for iso, res in results.items():
+        for t, x in res["techs"].items():
+            v = x.get("validation_d49")
+            if v is not None:
+                rows[f"{iso}/{t}"] = {"status": v["d49_status"], "worst_criterion_value": v["worst_rel_diff_median"], "tolerance": v["tolerance"], "passed_original_rule": v["passed"],
+                                      "per_capture_criterion_value": {k: c["criterion_value"] for k, c in v.items() if k.startswith("capture_")}, "exception": v.get("d49_exception")}
+    tols = sorted({r["tolerance"] for r in rows.values()})
+    return {"tolerance": tols[0] if len(tols) == 1 else tols or None, "validated": rows, "exceptions_used": sorted(k for k, r in rows.items() if r["status"] == D49_ACCEPTED)}
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
 # driver
 # ---------------------------------------------------------------------------------------------------------------------------------------------
 
-def country_tech(settings, params, ep, iso: str, tech: str, rng: RunRng, level: str, log=_say) -> dict[str, object]:
+def country_tech(settings, params, ep, iso: str, tech: str, rng: RunRng, level: str, log=_say, d49_exception: dict | None = None) -> dict[str, object]:
     cp = settings.competitiveness
     mcs = settings.potential.mc
     ec_s = settings.economics
@@ -474,7 +596,40 @@ def country_tech(settings, params, ep, iso: str, tech: str, rng: RunRng, level: 
         out["validation_d49"] = validate_joint(settings, params, ep, iso, tech, tab, ranges, d11, ec, bench, rho, stock, list(cp.capture_rates), log)
         v = out["validation_d49"]
         log(f"   ZAF {tech}: D-49 pairing versus full recomputation, worst relative difference of the median {v['worst_rel_diff_median']:.5f} ({v['n_draws']} draws)")
+        bench_id = {"base": out["benchmark_ranges"], "with_carbon": out["benchmark_ranges_with_carbon"]}
+        d49_apply(v, iso, tech, d49_exception, lambda: d49_fingerprint(settings, iso, tech, d49_exception["_config_paths"], bench_id), log)
     return out
+
+
+MANIFEST_NAME = "competitiveness_rng_manifest.json"
+
+
+def plan_outputs(qc: Path, out_subdir: str | None, level: str, countries: list[str]) -> Path:
+    """Output directory of a run, checked before any calculation.
+
+    Without ``out_subdir`` the legacy behaviour holds (everything in ``qc``), except that level (a) alone is refused:
+    it would replace the level (b) files of the same names. With ``out_subdir`` (relative to ``qc``; no absolute path, no ``..``,
+    no link that leaves ``qc``) no JSON or manifest may exist already at any destination.
+    """
+    if out_subdir is None:
+        if level == "a":
+            raise CompetitivenessError("--level a needs --out-subdir: its files carry the names of the level (b) files and would replace them")
+        return qc
+    sub = Path(out_subdir)
+    if not out_subdir.strip() or sub.is_absolute() or sub.anchor or sub.drive or ".." in sub.parts or {"", ".", ".."} & set(out_subdir.replace("\\", "/").split("/")) or ":" in out_subdir:
+        raise CompetitivenessError(f"--out-subdir must be a plain relative path inside qc, got {out_subdir!r}")
+    base = Path(os.path.realpath(qc))
+    target = Path(os.path.realpath(qc / sub))
+    if os.path.normcase(str(target)) != os.path.normcase(str(base / sub)):
+        raise CompetitivenessError(f"--out-subdir {out_subdir!r} resolves to {target}, not under {base} (a link along the path)")
+    if target == base or base not in target.parents:
+        raise CompetitivenessError(f"--out-subdir {out_subdir!r} must be a directory strictly inside {base}")
+    if target.exists() and not target.is_dir():
+        raise CompetitivenessError(f"{target} exists and is not a directory")
+    clash = [p.name for p in [target / f"competitiveness_{iso}.json" for iso in countries] + [target / MANIFEST_NAME] if p.exists()]
+    if clash:
+        raise CompetitivenessError(f"refusing to overwrite existing files in {target}: {clash}")
+    return qc / sub
 
 
 def main(argv=None) -> int:
@@ -485,7 +640,11 @@ def main(argv=None) -> int:
     ap.add_argument("--economics", default=str(root / "config" / "economics.yaml"))
     ap.add_argument("--countries", default="")
     ap.add_argument("--level", default="both", choices=["a", "b", "both"])
+    ap.add_argument("--out-subdir", default=None, help="directory inside outputs/qc for the results and the RNG manifest; required with --level a; never overwrites")
+    ap.add_argument("--d49-exception", default=None, help="YAML record of the author's exception to the D-49 validation (D-69); without it every D-49 violation stops the run")
     a = ap.parse_args(argv)
+    if a.out_subdir is None and a.level == "a":
+        plan_outputs(Path("."), None, a.level, [])               # refused before anything is loaded
     s = load_settings(Path(a.config))
     params, _ = load_parameters(Path(a.parameters))
     ep, req = load_parameters(Path(a.economics))
@@ -493,17 +652,29 @@ def main(argv=None) -> int:
     if bad:
         raise CompetitivenessError(f"OPEN parameters: {bad}")
     rng = RunRng(s.rng.root_seed)
-    qc = s.data_dir("outputs") / "qc"
-    for iso in [x for x in a.countries.split(",") if x] or [c.iso3 for c in s.countries]:
+    countries = [x for x in a.countries.split(",") if x] or [c.iso3 for c in s.countries]
+    qc = plan_outputs(s.data_dir("outputs") / "qc", a.out_subdir, a.level, countries)
+    exc = None
+    if a.d49_exception:
+        exc = load_d49_exception(Path(a.d49_exception))
+        exc["_config_paths"] = {"settings": Path(a.config), "parameters": Path(a.parameters), "economics": Path(a.economics)}
+        _say(f"D-49 exception {exc['id']} loaded: {exc['country']} {exc['technology']} capture {exc['capture_rate']:.2f}, ceiling {exc['observed_criterion_value']!r}, tolerance {exc['tolerance']}")
+    qc.mkdir(parents=True, exist_ok=True)
+    results: dict[str, dict] = {}
+    for iso in countries:
         _say(f"== {iso}: competitiveness")
         res = {"country": iso, "techs": {}}
         for t in TECHS:
-            res["techs"][t] = country_tech(s, params, ep, iso, t, rng, a.level)
+            res["techs"][t] = country_tech(s, params, ep, iso, t, rng, a.level, d49_exception=exc)
         (qc / f"competitiveness_{iso}.json").write_text(json.dumps(res, indent=1, default=float), encoding="utf-8")
-        failed = [(t, x["validation_d49"]["worst_rel_diff_median"]) for t, x in res["techs"].items() if "validation_d49" in x and not x["validation_d49"]["passed"]]
+        results[iso] = res
+        failed = [(t, x["validation_d49"]["worst_rel_diff_median"], x["validation_d49"].get("d49_failure", {}).get("reason")) for t, x in res["techs"].items()
+                  if "validation_d49" in x and x["validation_d49"]["d49_status"] == D49_FAIL]
         if failed:
             raise CompetitivenessError(f"{iso}: D-49 validation failed (worst relative difference of the median, tolerance {s.competitiveness.validation_tolerance}): {failed}")
-    write_rng_manifest(qc / "competitiveness_rng_manifest.json", rng.manifest())
+    manifest = rng.manifest()
+    manifest["d49_validation"] = d49_manifest_section(results)
+    write_rng_manifest(qc / MANIFEST_NAME, manifest)
     _say("DONE")
     return 0
 

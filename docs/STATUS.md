@@ -5,14 +5,14 @@ external queue or the scientific sources; it points to them. Update it only when
 state really changes (see [DOC_SYNC_POLICY.md](DOC_SYNC_POLICY.md)). Do not refresh dates or the HEAD
 mechanically.
 
-Last checked: 2026-12-02 against Git `79b8d32` on `main` (two local commits ahead of `origin/main`
-at `38a91fd`; nothing pushed by this task).
+Last checked: 2026-12-03 against Git `a5470dd` on `main` (six local commits ahead of `origin/main`
+before the pre-S5 push; the push is recorded in the external queue).
 
 <!-- session-start:begin -->
 - Phase: G32 full run (code frozen since the modernizations; D-67 and D-68). Next task: **G32-S5** (not started).
-- G32-S0 partial; S1 and S2 done; S3 recorded done in the external queue (see note below); S4 done with one methodological caveat (D-69: D-49 validation of ZAF wind at capture 0.70 accepted by exception, not a pass); S5 pending.
+- G32-S0, S1 and S2 done; S3 recorded done in the external queue (see note below); S4 done with one methodological caveat (D-69: D-49 validation of ZAF wind at capture 0.70 accepted by exception, not a pass); S5 pending.
 - C13c partial; C15 partial; C16 and C17 pending. G17-G21 are post-release backlog, off the critical path.
-- Open owner items: D-56 (PROPOSED), OQ-03, OQ-05, OQ-06, OQ-07, OQ-08, OQ-18, OQ-48.
+- Open owner items: D-56 (PROPOSED), OQ-03, OQ-05, OQ-06, OQ-07, OQ-08, OQ-18, OQ-50 (OQ-48 resolved 2026-12-03).
 - doc_sync: implemented; hooks installed locally; SessionStart and Stop proven by real events (including a Stop `block`).
 <!-- session-start:end -->
 
@@ -20,7 +20,7 @@ at `38a91fd`; nothing pushed by this task).
 
 | Item | State | Source |
 |---|---|---|
-| G32-S0 (preflight, pilot) | Partial | External queue |
+| G32-S0 (preflight, pilot) | Done 2026-12-03 (closure audit): suite, Ruff, clean checkout and manifest, ten C14 hashes and 38 inputs recorded, `by_country` of the memory gate committed (`da547b0`, `2225ee3`; later capped by D-68). The RUS pilot was cancelled by the owner (2026-12-01) and replaced by the S1 to S3 measurements. | External queue; D-67, D-68 |
 | G32-S1 (RUS, ZAF, CHN) | Done 2026-12-02 | External queue; [METHODOLOGY.md](METHODOLOGY.md) D-67 |
 | G32-S2 (BRA, IND) | Done 2026-12-02 | External queue; D-67 |
 | G32-S3 (next stages, five countries) | Recorded **done** 2026-12-02 in the external queue (code `79b8d32`, memory gate D-68). The run report lives in a protected run directory that this task did not open, so the numbers are not re-verified here. | External queue; D-68 |
@@ -48,9 +48,8 @@ outputs; a pipeline code change forces a repeat of G32.
 
 ## Operational limitations
 
-- Pending maintenance (separate from S4, not fixed here): full suite on 2026-12-03 = 694 passed, 1 failed:
-  `tests/test_hygiene.py::test_no_local_paths_in_tracked_text_files`, which still reads `docs/PROGRESS.json`
-  (archived in the documentation migration). `PROGRESS.json` is not to be recreated and the migration not reverted.
+- Full suite reference: 695 passed, 0 failed, 66 deselected (2026-12-03, after `a5470dd`, which fixed the
+  earlier hygiene false positive). `PROGRESS.json` stays archived and is not to be recreated.
 
 - The active G32-S3 run directory and all data roots are outside the scope of documentation sync.
 - `docs/RESULTS_C*.md` are generated; never edit them by hand.

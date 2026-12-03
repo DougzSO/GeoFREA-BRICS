@@ -75,7 +75,9 @@ primary-source entry yet and must not be cited in the manuscript until completed
 - **Terms note, redistribution (2026-12-01):** the terms forbid redistribution, so no WDPA data or manifests go to
   GitHub (config rule); the article reports aggregate figures only. Derived rasters (`stage_protected`) are not
   published (D-66 (e), owner decision of 2026-12-01); that line is closed. Maps made from the protected-area layer
-  are put to UNEP-WCMC (pca@unep-wcmc.org) before any publication (OQ-48, L-56).
+  were open to a query to UNEP-WCMC (OQ-48, L-56); **update 2026-12-03:** OQ-48 is RESOLVED by the author's decision that the use
+  is non-commercial and cleared; maps of the layer may be published with the source credit and citation conditions kept, with no
+  claim of a UNEP-WCMC reply or authorization.
 - **Source of both notes:** terms summary pasted by the owner, not the full legal terms, read 2026-12-01
   (https://www.unep-wcmc.org/en/wdpa-data-license).
 

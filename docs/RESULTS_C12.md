@@ -12,23 +12,23 @@ Competitiveness against the fossil benchmarks (D-45) is Command 13.
 
 | Country | Tech | Central parameters | Without connection | Main (triangular) | Alternative (uniform) | LCOE at 25% / 50% / 75% of the capacity (P50) | Capacity GW (central power density) |
 |---|---|---|---|---|---|---|---|
-| BRA | solar_pv | 44.4 | 35.2 | 40.7 / 54.0 / 74.5 | 39.8 / 60.2 / 89.2 | 51 / 54 / 57 | 14,579 |
-| BRA | wind_onshore | 39.2 | 35.3 | 38.7 / 50.0 / 64.6 | 39.8 / 56.3 / 74.6 | 44 / 50 / 55 | 1,056 |
-| RUS | solar_pv | 83.2 | 71.0 | 77.6 / 118.3 / 188.9 | 76.3 / 144.4 / 239.0 | 110 / 118 / 127 | 11,377 |
-| RUS | wind_onshore | 47.5 | 39.7 | 42.6 / 55.3 / 70.8 | 41.4 / 59.5 / 81.2 | 49 / 55 / 64 | 11,558 |
-| IND | solar_pv | 35.3 | 27.1 | 34.0 / 43.1 / 55.8 | 34.3 / 47.8 / 65.4 | 41 / 43 / 47 | 8,848 |
-| IND | wind_onshore | 40.9 | 34.1 | 40.8 / 51.7 / 66.3 | 41.4 / 58.1 / 75.8 | 48 / 52 / 56 | 312 |
-| CHN | solar_pv | 34.2 | 26.1 | 31.4 / 39.7 / 51.2 | 31.0 / 43.2 / 59.1 | 36 / 40 / 45 | 25,729 |
-| CHN | wind_onshore | 26.5 | 22.5 | 26.4 / 35.9 / 48.7 | 27.1 / 41.9 / 57.4 | 31 / 36 / 41 | 9,242 |
-| ZAF | solar_pv | 61.3 | 51.3 | 52.1 / 65.7 / 83.4 | 48.1 / 67.9 / 93.8 | 63 / 66 / 70 | 4,606 |
-| ZAF | wind_onshore | 46.5 | 41.4 | 45.4 / 56.9 / 72.0 | 45.2 / 63.4 / 82.4 | 51 / 57 / 63 | 1,173 |
+| BRA | solar_pv | 44.4 | 36.2 | 40.8 / 54.2 / 74.6 | 39.8 / 60.4 / 89.4 | 52 / 54 / 57 | 12,349 |
+| BRA | wind_onshore | 39.1 | 35.3 | 38.6 / 49.8 / 64.4 | 39.7 / 56.2 / 74.4 | 44 / 50 / 55 | 999 |
+| RUS | solar_pv | 83.2 | 71.0 | 77.6 / 118.3 / 188.9 | 76.3 / 144.4 / 239.0 | 110 / 118 / 127 | 11,402 |
+| RUS | wind_onshore | 47.5 | 39.7 | 42.6 / 55.3 / 70.8 | 41.4 / 59.5 / 81.2 | 49 / 55 / 64 | 11,589 |
+| IND | solar_pv | 35.3 | 27.1 | 34.0 / 43.1 / 55.8 | 34.3 / 47.8 / 65.4 | 41 / 43 / 47 | 8,946 |
+| IND | wind_onshore | 40.8 | 34.1 | 40.7 / 51.6 / 66.1 | 41.3 / 58.0 / 75.7 | 47 / 52 / 55 | 321 |
+| CHN | solar_pv | 34.2 | 26.1 | 31.4 / 39.7 / 51.2 | 31.0 / 43.1 / 59.1 | 36 / 40 / 45 | 25,701 |
+| CHN | wind_onshore | 26.5 | 22.5 | 26.4 / 35.9 / 48.7 | 27.1 / 41.8 / 57.4 | 31 / 36 / 41 | 9,231 |
+| ZAF | solar_pv | 61.3 | 51.3 | 52.1 / 65.7 / 83.4 | 48.1 / 67.9 / 93.8 | 63 / 66 / 70 | 4,600 |
+| ZAF | wind_onshore | 46.5 | 41.4 | 45.4 / 56.9 / 72.0 | 45.2 / 63.4 / 82.4 | 51 / 57 / 63 | 1,172 |
 
 ## Validation: Monte Carlo by bins versus by pixels (completion criterion: difference of the median below 1%)
 
 | Country | Tech | Draws | Maximum relative difference of the median | Mean | Tolerance |
 |---|---|---|---|---|---|
-| ZAF | solar_pv | 200 | 0.403% | 0.111% | 1% |
-| ZAF | wind_onshore | 200 | 0.169% | 0.053% | 1% |
+| ZAF | solar_pv | 200 | 0.409% | 0.113% | 1% |
+| ZAF | wind_onshore | 200 | 0.172% | 0.054% | 1% |
 
 Bins: CF 0.005, distance to the grid 2 km (bin centre). Pixels: every pixel of the available area of ZAF (0.01 degree), same draws.
 

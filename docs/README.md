@@ -4,7 +4,7 @@ This index is the navigation page for the project documentation. Paths below des
 
 ## Active continuity
 
-- [`METHODOLOGY.md`](METHODOLOGY.md) — authoritative formal decision history (D-01…D-68).
+- [`METHODOLOGY.md`](METHODOLOGY.md) — authoritative formal decision history (D-01…D-70).
 - [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md) — unresolved methodological/data questions.
 - [`LIMITATIONS.md`](LIMITATIONS.md) — limitations, their origin and treatment.
 - [`STATUS.md`](STATUS.md) — current operational state (single manual source); points to the official sources.
@@ -15,7 +15,7 @@ This index is the navigation page for the project documentation. Paths below des
 
 | Document | Authority |
 |---|---|
-| `METHODOLOGY.md` | Methodology and formal decisions (D-01 to D-68) |
+| `METHODOLOGY.md` | Methodology and formal decisions (D-01 to D-70) |
 | `OPEN_QUESTIONS.md` | Pending questions |
 | `LIMITATIONS.md` | Limitations and their treatment |
 | `STATUS.md` | Current operational state |
@@ -52,3 +52,5 @@ Editorial and working documents (project handoff, manuscript drafts, text and fi
 ## Reorganization policy
 
 The target subject folders are `project/`, `methods/`, `data/`, `manuscript/`, `review/`, `operations/`, `quality/` and `archive/`. Supporting documents will be moved only after references and generator output paths are inspected. Do not manually move `RESULTS_C*.md`, `METHODOLOGY.md`, `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `DATA_MANIFEST.md` or `FIGURE_PLAN.md` as part of a blind cleanup.
+
+Reference audit (G21, 2026-12-03, read-only): no file was moved. Files named in code, configuration or tests (`ECONOMIC_SOURCES.md`, `PARAMETER_SOURCES.md`, `DOWNLOAD_PLAN.md`, `FIGURE_PLAN.md`, `DATA_SOURCE_REGISTER.md`, `RESULTS_C*.md`, `README.md`) cannot move without a code or configuration change, which after G32 forces a repeat of G32 (and a change to `config/parameters.yaml` changes the parameter hash recorded in `manuscript_numbers.json`). The remaining files are named only in dated evidence and handoff records (for example the C15 inventories), whose recorded paths are evidence and are not rewritten. The move batches therefore wait for G31, after the outputs are final.

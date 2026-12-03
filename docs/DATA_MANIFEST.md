@@ -87,6 +87,12 @@ metrics, or model comparisons. ANEEL SIGA is a current snapshot, not a 2023 hist
 the ONS December file is one monthly sample, not a full-year dataset. See
 `docs/C15_PHASE6_SOURCE_METADATA_PILOT_20261126_153303.md` for the detailed scope and limitations.
 
+A diagnostic rerun of the ONS-SIGA key crosswalk after a restricted suffix normalization (last segment `0N` to `N`,
+ONS key only) is stored apart in `GFB_DATA_ROOT/external_validation/C15_G24_ceg_normalized_20261203/`
+(`normalized_summary.json`). The literal result of the pilot (0 of 349) is unchanged and stays the literal result;
+the normalized result (317 of 349 unique key matches, 32 unmatched, no collisions) is a key-format diagnostic, not a
+validation of plants or generation, and C15 stays partial.
+
 ## Command 11 — Global Solar Atlas extraction
 
 Command 11 (DL-09, `python -m gfb.acquisition.gsa`): Global Solar Atlas long-term daily GHI and PVOUT of the five country packages

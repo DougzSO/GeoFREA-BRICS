@@ -4,10 +4,29 @@ This index is the navigation page for the project documentation. Paths below des
 
 ## Active continuity
 
-- [`METHODOLOGY.md`](METHODOLOGY.md) — authoritative formal decision history (D-01…D-56).
+- [`METHODOLOGY.md`](METHODOLOGY.md) — authoritative formal decision history (D-01…D-68).
 - [`OPEN_QUESTIONS.md`](OPEN_QUESTIONS.md) — unresolved methodological/data questions.
 - [`LIMITATIONS.md`](LIMITATIONS.md) — limitations, their origin and treatment.
-- [`PROGRESS.json`](PROGRESS.json) — project execution status; reconcile against actual outputs before relying on it.
+- [`STATUS.md`](STATUS.md) — current operational state (single manual source); points to the official sources.
+- [`DOC_SYNC_POLICY.md`](DOC_SYNC_POLICY.md) and [`DOC_SYNC_MAP.json`](DOC_SYNC_MAP.json) — documentation sync rules and impact routing.
+- [`archive/PROGRESS_C1-C17_LEGACY.json`](archive/PROGRESS_C1-C17_LEGACY.json) — historical C1–C17 progress record (frozen; not a source of the STATUS).
+
+## Authority hierarchy
+
+| Document | Authority |
+|---|---|
+| `METHODOLOGY.md` | Methodology and formal decisions (D-01 to D-68) |
+| `OPEN_QUESTIONS.md` | Pending questions |
+| `LIMITATIONS.md` | Limitations and their treatment |
+| `STATUS.md` | Current operational state |
+| Master plan G13–G38 (local-only) | Dependencies and execution governance |
+| External queue `GFB_PROXIMA_SESSAO.md` | Next operational task and fixed rules |
+| External `GFB_COMANDOS_v2.md` | History and specifications of C1–C17 |
+| claude-kit registry | External event record |
+| `README.md` (this index) | Documentation index |
+| `DOCS_CONSOLIDATION_MAP.md` | Plan for a future reorganization |
+
+`STATUS.md` does not replace the master plan, the queue or the scientific sources.
 
 ## Data and parameters
 

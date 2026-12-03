@@ -18,14 +18,14 @@ This repository supports the re-submission of manuscript RENE-D-26-07749 (*Renew
 
 ## Status
 
-Core ported (Command 5): configuration, geodesy and area-weighted statistics, random streams and layer
-loaders. Pipeline stages are added from Command 7 onward. See `docs/PROGRESS.json`.
+The current operational state is kept in [`docs/STATUS.md`](docs/STATUS.md); the documentation index is
+[`docs/README.md`](docs/README.md).
 
 ## Layout
 
 ```
 config/        settings and (later) parameter and AHP files
-docs/          METHODOLOGY.md, OPEN_QUESTIONS.md, LIMITATIONS.md, DATA_MANIFEST.md, PROGRESS.json
+docs/          METHODOLOGY.md, OPEN_QUESTIONS.md, LIMITATIONS.md, DATA_MANIFEST.md, STATUS.md (see docs/README.md)
 src/gfb/       package: core (config, geodesy, rng) and io (layers)
 tests/         pytest suite
 ```

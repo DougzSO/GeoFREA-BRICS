@@ -1,10 +1,10 @@
-# Documentation Consolidation Map — One Active Handoff
+# Documentation Consolidation Map
 
 **Goal:** reduce duplication and improve navigation without breaking generators, references or scientific provenance.
 
 ## 1. Non-negotiable rules
 
-1. Exactly one active handoff: `docs/HANDOFF.md`.
+1. The current operational state lives only in `docs/STATUS.md` (no competing handoff panel).
 2. Formal D-decisions remain in `METHODOLOGY.md` until all references and any code that writes/reads it are audited.
 3. Keep `OPEN_QUESTIONS.md`, `LIMITATIONS.md`, `DATA_MANIFEST.md`, source registers and the eight-figure `FIGURE_PLAN.md` as subject-specific sources of truth.
 4. Do not move generated results while report generators still write to `docs/RESULTS_*.md`.
@@ -16,11 +16,11 @@
 ```text
 docs/
 ├── README.md
-├── HANDOFF.md                         # only active handoff
+├── STATUS.md                          # current operational state (already in place)
 ├── METHODOLOGY.md                     # formal D-01…D-56 source of truth; keep path initially
 ├── LIMITATIONS.md                     # keep path initially
 ├── OPEN_QUESTIONS.md                  # keep path initially
-├── PROGRESS.json                      # generated/project status; keep path initially
+├── archive/PROGRESS_C1-C17_LEGACY.json # historical C1-C17 record (already archived)
 ├── DATA_MANIFEST.md                   # keep path initially
 ├── FIGURE_PLAN.md                     # preserve eight-figure plan and path initially
 ├── RESULTS_C*.md                      # keep at root until generators are changed and tested
@@ -56,7 +56,7 @@ docs/
 
 | Current file | Target / treatment |
 |---|---|
-| `HANDOFF.md`, `CHATGPT_HANDOFF_C14_2026-11-25.md`, `PROJECT_HANDOFF.md`, `HANDOFF_ADDENDUM_2026-11-25.md` | Synthesize into one `HANDOFF.md`; retain originals temporarily under `archive/legacy_sources/` until verification, then keep only one active handoff |
+| `HANDOFF.md`, `CHATGPT_HANDOFF_C14_2026-11-25.md`, `PROJECT_HANDOFF.md`, `HANDOFF_ADDENDUM_2026-11-25.md` | Transfer only unique information into `STATUS.md` or the thematic targets (no competing handoff panel); retain originals temporarily under `archive/legacy_sources/` until verification, then keep only one active handoff |
 | `A7_REVIEWER_CLOSURE_MATRIX.md`, `A7_STATUS_REGISTER_PRELIMINARY.md`, `REVIEWER_RESPONSE_MATRIX.md`, `REVIEWER_CLOSURE_PROTOCOL.md` | Merge into `review/REVIEWER_CLOSURE_MATRIX.md`; reconcile statuses and evidence requirements |
 | `AUDIT_DECISION_REGISTER.md` | Split between `quality/AUDIT_LOG.md` and `OPEN_QUESTIONS.md`; formal decisions link to `METHODOLOGY.md` |
 | `C14_REVISION_SPEC.md` | Merge/update into `methods/UNCERTAINTY_AND_SENSITIVITY.md` using `C14_REMEDIATION_PLAN.md` as current implementation scope |
@@ -67,7 +67,7 @@ docs/
 | `DOWNLOAD_PLAN.md` | `data/DOWNLOAD_PLAN.md` |
 | `PARAMETER_SOURCES.md`, `ECONOMIC_SOURCES.md` | `methods/` (only after reference/path checks) |
 | `TERMINAL_PLAYBOOK.md` | `operations/RUNBOOK.md` |
-| `DATA_MANIFEST.md`, `METHODOLOGY.md`, `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `PROGRESS.json`, `FIGURE_PLAN.md`, `RESULTS_C*.md` | Keep stable paths initially; relocate only with generator/reference updates |
+| `DATA_MANIFEST.md`, `METHODOLOGY.md`, `LIMITATIONS.md`, `OPEN_QUESTIONS.md`, `STATUS.md`, `FIGURE_PLAN.md`, `RESULTS_C*.md` | Keep stable paths initially; relocate only with generator/reference updates |
 | `PORT_MAP.md` | `project/PORT_MAP.md` or historical archive after reference scan |
 
 ## 4. Reviewer matrix canonical fields
@@ -94,4 +94,4 @@ After each logical move batch:
 
 ## 6. First safe implementation batch
 
-The first actual migration should create `docs/README.md`, replace the current `docs/HANDOFF.md` with the canonical synthesis after backing it up, and create the consolidated reviewer matrix under `docs/review/`. It should not move the rest of the documents yet. This creates the canonical navigation layer while leaving all existing source paths available.
+The first actual migration should create `docs/README.md`, keep `docs/STATUS.md` as the only current-state panel, and create the consolidated reviewer matrix under `docs/review/`. It should not move the rest of the documents yet. This creates the canonical navigation layer while leaving all existing source paths available.

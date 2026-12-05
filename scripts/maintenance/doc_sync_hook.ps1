@@ -13,6 +13,21 @@ $script = Join-Path $PSScriptRoot 'doc_sync.py'
 
 $payload = ($input | Out-String)
 try {
+    $syncScript = Join-Path $PSScriptRoot 'status_sync.py'
+    $syncOutput = & $python -I $syncScript --root $root 2>&1
+    $syncCode = $LASTEXITCODE
+    if ($syncCode -ne 0) {
+        if ($Event -eq 'Stop') {
+            $active = $false
+            try { $active = [bool](($payload | ConvertFrom-Json).stop_hook_active) } catch { }
+            if ($active) { '{"systemMessage":"status_sync failed; projection is not confirmed."}' }
+            else { '{"decision":"block","reason":"status_sync failed; projection is not confirmed."}' }
+        }
+        else {
+            '{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"status_sync failed; projection is not confirmed."}}'
+        }
+        exit 0
+    }
     $payload | & $python -I $script --root $root $command --hook
     exit $LASTEXITCODE
 }

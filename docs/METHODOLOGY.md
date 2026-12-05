@@ -1214,3 +1214,15 @@ Hudson (2015) is supplied.
 ## 2026-12-05 PARAMETER REGISTER AMENDMENT
 
 The current `PARAMETER_SOURCES` register has 78 rows: 4 AUTHOR_ASSUMPTION, 11 PARTIAL, 12 PROPOSED, 42 REMOVED, 9 STRUCTURAL and 0 NO_SOURCE. These replace stale earlier totals. The four AUTHOR_ASSUMPTION entries remain explicit limitations, not source-verified values. OQ-18 is closed as superseded by the current register, not because every parameter has an external source.
+
+## D-69 explanation ? ZAF wind at capture rate 0.70
+
+For South African onshore wind at capture rate 0.70, the eligible capacity lies close to the competitiveness threshold. Near that threshold, the median capacity in the scenario is relatively small, so an approximately 2.2 GW absolute difference between the pairing approximation and full recomputation becomes a larger relative difference. The same absolute difference is only about 0.15% of the 1,464.3 GW technical capacity, but the D-49 comparison is relative to the smaller scenario capacity. The observed criterion value is 2.725793627%, above the unchanged 2% tolerance. This is an author-approved deviation confined to G32-S4, not a validation pass and not a change to D-49.
+
+<!-- status-projections:begin -->
+## Automatically projected states from STATUS.md
+
+| ID | State | Current owner note |
+|---|---|---|
+| OQ-50 | CLOSED WITH AUTHOR-APPROVED DEVIATION - D-69 | ZAF onshore wind at capture 0.70 in G32-S4 only: 2.725793627% against unchanged 2% tolerance; not a PASS. The near-threshold median capacity makes an approximately 2.2 GW absolute method difference relatively large, although only about 0.15% of 1,464.3 GW technical capacity. |
+<!-- status-projections:end -->

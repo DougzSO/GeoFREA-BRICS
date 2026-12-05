@@ -73,3 +73,17 @@ origin (command or decision), effect on results, treatment in the manuscript.
 ## 2026-12-05 C15 AND PARAMETER LIMITATIONS
 
 C15 is closed as LIMITED VALIDATION, not full independent national validation. The ONS-SIGA crosswalk produced 0/349 literal exact CEG matches; 317/349 suffix-normalized candidates are diagnostic only and must not be presented as verified plant matches. Supplementary national evidence is uneven: 64-cell comparison includes 26 VERY_CLOSE, 3 SMALL_DIFFERENCE, 8 MATERIAL_DIFFERENCE, 9 NOT_COMPARABLE and 18 NOT_AVAILABLE. Demand corroboration is limited to BRA; ZAF evidence is IRENASTAT-only. The 78-row parameter register still contains four AUTHOR_ASSUMPTION entries, which remain explicit limitations.
+
+## D-69 accepted deviation ? ZAF wind
+
+The ZAF onshore-wind case at capture rate 0.70 in G32-S4 exceeded the unchanged D-49 2% tolerance: 2.725793627%. The deviation is accepted by the author for this single case only. The result must be reported as observed, not as a PASS. Its relative magnitude reflects the near-threshold scenario: an approximately 2.2 GW absolute method difference is small relative to total technical capacity but material relative to the smaller median capacity in the scenario. No tolerance, criterion, draw count or method is changed.
+
+<!-- status-projections:begin -->
+## Automatically projected states from STATUS.md
+
+| ID | State | Current owner note |
+|---|---|---|
+| C15 | CLOSED WITH SCOPE LIMITATION | 0/349 literal ONS-SIGA exact matches; 317/349 normalized candidates are diagnostic only. |
+| OQ-08 | CLOSED WITH SCOPE LIMITATION | C15 is limited validation, not full independent national validation. |
+| OQ-50 | CLOSED WITH AUTHOR-APPROVED DEVIATION - D-69 | ZAF onshore wind at capture 0.70 in G32-S4 only: 2.725793627% against unchanged 2% tolerance; not a PASS. The near-threshold median capacity makes an approximately 2.2 GW absolute method difference relatively large, although only about 0.15% of 1,464.3 GW technical capacity. |
+<!-- status-projections:end -->

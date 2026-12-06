@@ -9,7 +9,7 @@ Last checked: 2026-12-03 against Git `a5470dd` on `main` (six local commits ahea
 before the pre-S5 push; the push is recorded in the external queue).
 
 <!-- session-start:begin -->
-- Phase: G32 full run (code frozen since the modernizations; D-67 and D-68). Last closed task: **G23** (DONE with scope limitation, 2026-12-03; G22, G32b and G21 closed). Next task: **G27** (queue order), released and not started.
+- Phase: G32 full run (code frozen since the modernizations; D-67 and D-68). Last closed task: **G27** (DONE 2026-12-06, read-only editorial audit; G23, G22, G32b and G21 closed). Next task: **G28** (queue order), released and not started.
 - G32-S0, S1 and S2 done; S3 recorded done in the external queue (see note below); S4 done with one methodological caveat (D-69: D-49 validation of ZAF wind at capture 0.70 accepted by exception, not a pass); S5 partial (see the table).
 - C13c DONE WITH SCOPE LIMITATION; C15 CLOSED WITH SCOPE LIMITATION; C16 and C17 pending. G17-G21 are post-release backlog, off the critical path.
 - Open owner items: OQ-07 DOI/version release metadata (G37/G38). OQ-03, OQ-05, OQ-06, OQ-08, OQ-18, OQ-25 and OQ-50 have recorded dispositions; OQ-48 was resolved 2026-12-03.
@@ -114,7 +114,8 @@ outputs; a pipeline code change forces a repeat of G32.
 | OQ-50 | CLOSED WITH AUTHOR-APPROVED DEVIATION - D-69 | ZAF onshore wind at capture 0.70 in G32-S4 only: 2.725793627% against unchanged 2% tolerance; not a PASS. The near-threshold median capacity makes an approximately 2.2 GW absolute method difference relatively large, although only about 0.15% of 1,464.3 GW technical capacity. |
 | A8 | CLOSED | OQ-03 and OQ-25 are closed with recorded owner decisions. |
 | R4.5 | ADDRESSED WITH SCOPE LIMITATION | C15 is limited validation; no full independent national validation is claimed. |
-| G27 | NEXT_PREPARED_NOT_DONE | Next in the approved queue; prepared but not executed. Do not mark DONE. |
+| G27 | DONE (2026-12-06) | Read-only editorial audit of F2/F3/F4/F5/F8 and T1/T2/S1-S4 on the promoted artifacts (176/176 SHA-256 verified); T1/T2 roles stay as in D-70; adjustments listed for G28 (figures) and G29 (tables). Nothing regenerated. |
+| G28 | NEXT_NOT_STARTED | Next in the approved queue. |
 | C13c | DONE WITH SCOPE LIMITATION | Owner decision Q6 and G14 evidence verify P(top 25%) rasters for BRA/ZAF; L-39 closed after verification. |
 | C15 | CLOSED WITH SCOPE LIMITATION | 0/349 literal ONS-SIGA exact matches; 317/349 normalized candidates are diagnostic only. |
 <!-- status-ledger:end -->

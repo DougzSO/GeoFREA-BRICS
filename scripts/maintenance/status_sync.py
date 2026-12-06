@@ -162,10 +162,58 @@ def within(path: Path, parent: Path) -> bool:
         return False
 
 
-def update_external_queue(root: Path, item: dict) -> bool:
+QUEUE_ENTRY = re.compile(
+    r"^-\s+(?:\[(?P<tag>[^\]]+)\]\s+)?(?P<id>G\d+[A-Za-z]?(?:-[A-Za-z0-9]+)?)(?![\w-])(?P<rest>.*)$"
+)
+POINTER_TAG = "PRÓXIMA"
+CLOSED_QUEUE_TAGS = {"DONE", "SUBSTITUÍDO", "VERSIONADO"}   # tags already written in the queue by the task procedure
+PENDING_STATE = re.compile(r"(NEXT|PENDING)", re.IGNORECASE)
+
+
+def ledger_done(ledger: dict[str, dict[str, str]], task_id: str) -> bool:
+    """DONE only when STATUS says so, with a non-empty evidence note; nothing is ever inferred."""
+    item = ledger.get(task_id)
+    return bool(item) and re.match(r"DONE\b", item["state"]) is not None and bool(item["note"].strip())
+
+
+def queue_entries(lines: list[str]) -> list[dict]:
+    """Task entries of the ``## Fila`` section, in file order (other sections, e.g. the backlog, are not queue)."""
+    start = next((i for i, line in enumerate(lines) if re.match(r"##\s+Fila\b", line)), None)
+    if start is None:
+        raise ValueError("Queue has no '## Fila' section.")
+    end = next((i for i in range(start + 1, len(lines)) if lines[i].startswith("## ")), len(lines))
+    entries = []
+    for i in range(start + 1, end):
+        m = QUEUE_ENTRY.match(lines[i].rstrip("\r\n"))
+        if m:
+            tag = m.group("tag")
+            entries.append({"index": i, "tag": tag.split()[0] if tag else None, "id": m.group("id"),
+                            "rest": m.group("rest").strip().lstrip("—-").strip()})
+    return entries
+
+
+def choose_queue_target(entries: list[dict], pointer: dict, ledger: dict[str, dict[str, str]]) -> dict:
+    """The pointer stays while STATUS does not say DONE; then it moves to the first later entry that is still pending."""
+    if pointer["id"] not in ledger:
+        raise ValueError(f"State of {pointer['id']} is not in the STATUS ledger; the pointer is not moved.")
+    if not ledger_done(ledger, pointer["id"]):
+        return pointer
+    for entry in (e for e in entries if e["index"] > pointer["index"]):
+        if entry["tag"] in CLOSED_QUEUE_TAGS or ledger_done(ledger, entry["id"]):
+            continue
+        if entry["tag"] is not None:
+            raise ValueError(f"Next task is ambiguous: {entry['id']} carries the unrecognised tag [{entry['tag']}].")
+        state = ledger.get(entry["id"], {}).get("state")
+        if state is not None and not PENDING_STATE.search(state):
+            raise ValueError(f"Next task is ambiguous: STATUS gives {entry['id']} the state '{state}'.")
+        return entry
+    raise ValueError(f"{pointer['id']} is DONE and the queue has no unambiguous next task; the pointer is not moved.")
+
+
+def update_external_queue(root: Path, ledger: dict[str, dict[str, str]]) -> bool:
     config_path = root / ".claude" / "doc-sync-local.json"
     if not config_path.is_file():
-        raise ValueError("G27 is mapped but doc-sync-local.json is missing.")
+        raise ValueError("The external queue is mapped but doc-sync-local.json is missing.")
 
     config = read_json(config_path)
     raw = config.get("queue_path")
@@ -186,8 +234,15 @@ def update_external_queue(root: Path, item: dict) -> bool:
     if len(matches) != 1:
         raise ValueError(f"Expected exactly one [PRÓXIMA] entry; found {len(matches)}.")
 
-    note = item["note"].replace("|", "/").replace("\n", " ").strip()
-    replacement = f"- [PRÓXIMA] G27 — {note} [projected from docs/STATUS.md]"
+    lines = text.splitlines(keepends=True)
+    entries = queue_entries(lines)
+    pointers = [e for e in entries if e["tag"] == POINTER_TAG]
+    if len(pointers) != 1:
+        raise ValueError("The [PRÓXIMA] entry is not a task entry inside the '## Fila' section.")
+    target = choose_queue_target(entries, pointers[0], ledger)
+    note = (ledger[target["id"]]["note"] if target["id"] in ledger else target["rest"])
+    note = note.replace("|", "/").replace("\n", " ").strip()
+    replacement = f"- [PRÓXIMA] {target['id']} — {note} [projected from docs/STATUS.md]"
     current = matches[0].group(0)
 
     if current == replacement:
@@ -225,16 +280,18 @@ def sync_project(root: Path) -> list[str]:
     blocks: dict[str, list[tuple[str, dict]]] = {}
     changed: list[str] = []
 
+    # The queue pointer follows the ledger instead of a fixed task. It runs first: when the next task is
+    # ambiguous the whole sync stops here, before any other document is written.
+    queue_mapped = any(t.get("path") == "@external_queue" for targets in projections.values() for t in targets)
+    if queue_mapped and update_external_queue(root, ledger):
+        changed.append("external:GFB_PROXIMA_SESSAO.md")
+
     for key, item in ledger.items():
         targets = projections.get(key, [])
         for target in targets:
             path = target.get("path")
             if path == "@external_queue":
-                if key != "G27":
-                    raise ValueError("Only G27 may project to the external queue.")
-                if update_external_queue(root, item):
-                    changed.append("external:GFB_PROXIMA_SESSAO.md")
-                continue
+                continue                                   # the queue pointer is handled once, below, from the whole ledger
 
             if not path:
                 raise ValueError(f"Missing target path for {key}")

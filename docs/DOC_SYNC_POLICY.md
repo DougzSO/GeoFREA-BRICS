@@ -94,8 +94,14 @@ equations, evidence claims and limitations remain subject to semantic review; th
 never invents or rewrites them. The existing `doc_sync.py` continues to detect changes,
 route candidate documents, and require review/classification before finalization.
 
-For the GFB, only the configured `[PR?XIMA]` line of `GFB_PROXIMA_SESSAO.md` is projected
-from the G27 entry in STATUS. The remainder of the historical queue is preserved.
+For the GFB, only the configured `[PR?XIMA]` line of `GFB_PROXIMA_SESSAO.md` is projected,
+from the STATUS ledger and the `## Fila` section of the queue (no task is fixed in the code).
+While the task under the pointer is not `DONE` in the ledger (with an evidence note) the pointer
+stays on it. When it is `DONE`, the pointer moves to the first later `## Fila` entry that is not
+closed in the queue (`DONE`, `SUBSTITUÍDO`, `VERSIONADO`) and not `DONE` in the ledger. The sync
+never writes `DONE`. If the pointer task is absent from the ledger, no pending entry follows, or
+the next entry is ambiguous (unrecognised tag, or a ledger state other than NEXT/PENDING), it
+stops with an error before writing anything. The remainder of the historical queue is preserved.
 
 ## Projection ownership and collision prevention
 

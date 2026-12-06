@@ -23,6 +23,8 @@ TECHS = ("solar_pv", "wind_onshore")
 NAME = {"solar_pv": "Solar PV", "wind_onshore": "Onshore wind"}
 ANCHOR_LABEL = {"i": "(i) current investment", "ii": "(ii) official plan", "iii": "(iii) Paris-compatible"}
 ANCHOR_LS = {"i": "-", "ii": "--", "iii": ":"}
+F2_UNAVAILABLE_LABEL = "Inside country — unavailable/NoData (reason unresolved)"   # f_avail.tif stores NaN for criterion exclusion, scope masks and missing layers alike (G28)
+LCOE_SCALE_USD_MWH = (20.0, 120.0)  # F4 common scale (D-73, author decision 2026-12-06; measured on the full rasters, not on a sample)
 
 
 class Ctx:
@@ -154,14 +156,24 @@ def _card_border(ax, color="#CCCCCC", linewidth=0.8):
                            zorder=30, clip_on=False))
 
 
-def _scale_bar_inside(ax, geo, scale_km):
-    """Draw one scale bar inside the lower-left map margin."""
+def _equal_card(fig, cell, ax):
+    """Frame a grid cell (not the equal-aspect axes) so that the cards of different countries have the same size; the map stays centred in it."""
+    from matplotlib.patches import Rectangle
+    ax.set_anchor("C")
+    pos = cell.get_position(fig)
+    fig.add_artist(Rectangle((pos.x0, pos.y0), pos.width, pos.height, transform=fig.transFigure,
+                             fill=False, edgecolor="#CCCCCC", linewidth=0.8, zorder=30))
+    return pos
+
+
+def _scale_bar_inside(ax, geo, scale_km, align="left"):
+    """Draw one scale bar inside the lower map margin (``align`` left or right)."""
     if not scale_km or scale_km <= 0:
         return
     x0, x1, y0, y1 = geo.extent
-    xx = x0 + 0.055*(x1-x0)
-    yy = y0 + 0.075*(y1-y0)
     length = float(scale_km)*1000.0
+    xx = x0 + 0.055*(x1-x0) if align == "left" else x1 - 0.055*(x1-x0) - length
+    yy = y0 + 0.075*(y1-y0)
     ax.plot([xx, xx+length], [yy, yy], color="#222222", lw=1.2,
             solid_capstyle="butt", zorder=15)
     ax.plot([xx, xx], [yy-0.006*(y1-y0), yy+0.006*(y1-y0)],
@@ -279,21 +291,41 @@ def _avail(ctx: Ctx, iso: str, tech: str):
     return fa, pt, lon, lat
 
 
+def _country_mask_fraction(mask_path, grid_path, shape):
+    """Fraction of country pixels in each block of the decimated grid. The mask must share the grid of ``grid_path`` (checked); it is read in floating point because
+    the GDAL average of a uint8 raster rounds to 0 or 1 and loses the coastal blocks."""
+    import rasterio
+    from rasterio.enums import Resampling
+
+    with rasterio.open(mask_path) as m, rasterio.open(grid_path) as g:
+        if m.shape != g.shape or m.transform != g.transform or str(m.crs) != str(g.crs):
+            raise ValueError(f"{mask_path}: the country mask does not share the grid of {grid_path}")
+        full_fa = g.read(1, masked=True)
+        outside = int(((~np.ma.getmaskarray(full_fa)) & (np.ma.getdata(full_fa) > 0) & (m.read(1) == 0)).sum())   # full resolution: the decimated grids differ by sub-pixel shifts at the edges
+        if outside:
+            raise ValueError(f"{grid_path}: {outside} available pixels fall outside the country mask")
+        return m.read(1, out_shape=shape, resampling=Resampling.average, out_dtype="float32").astype(float)
+
+
 def fig2(ctx: Ctx) -> None:
-    """Portrait 5x2 framed maps; excluded white, available P=0 grey, P>0 viridis."""
+    """One framed solar/wind map pair per country (no aggregate 5x2 panel, G28). Four classes:
+    outside the country (white), inside but unavailable/NoData (pale sand; ``f_avail`` is not above zero; the cause is not separable from the raster, so none is claimed), available with P = 0 (grey), available with P > 0 (viridis)."""
     from matplotlib.cm import ScalarMappable
     from matplotlib.colors import ListedColormap, Normalize
     from matplotlib.patches import Patch
 
     s = ctx.s
     for tag, isos in _groups(list(S.ISO)):
+        if tag == "all":
+            continue
         n = len(isos)
-        height = 218 if tag == "all" else 92
+        height = 92
         fig = plt.figure(figsize=S.size(s, "double", height))
         gs = fig.add_gridspec(n, 2, left=0.115, right=0.985, top=0.925, bottom=0.205,
                               wspace=0.045, hspace=0.105)
         axs = np.array([[fig.add_subplot(gs[r, c]) for c in range(2)] for r in range(n)])
         grey = ListedColormap(["#C8CDD3"])
+        sand = ListedColormap(["#F1E7D0"])
         sm = ScalarMappable(norm=Normalize(0, 1), cmap="viridis")
         csv_rows = []
         fig.text(0.32, 0.966, "Solar PV", ha="center", va="center", fontsize=7.5, weight="bold")
@@ -305,8 +337,13 @@ def fig2(ctx: Ctx) -> None:
                 ax.set_facecolor("white")
                 fa, pt, lon, lat = _avail(ctx, iso, tech)
                 eligible = np.isfinite(fa) & (fa > 0)
+                cmask = _country_mask_fraction(s.data_dir("interim") / iso / "country_mask.tif",
+                                               s.data_dir("interim") / iso / "criteria" / tech / "f_avail.tif", fa.shape)
+                inside = cmask > 0                                  # block fraction of the 0/1 mask: any inside pixel in the block
                 base = np.where(eligible, 1.0, np.nan)
+                not_available = np.where(inside & ~eligible, 1.0, np.nan)
                 positive_probability = np.where(eligible & np.isfinite(pt) & (pt > 0), pt, np.nan)
+                draw_raster(ax, geo, not_available, lon, lat, cmap=sand, vmin=0, vmax=1)
                 draw_raster(ax, geo, base, lon, lat, cmap=grey, vmin=0, vmax=1)
                 draw_raster(ax, geo, positive_probability, lon, lat,
                             cmap="viridis", vmin=0, vmax=1)
@@ -331,9 +368,11 @@ def fig2(ctx: Ctx) -> None:
         cb.ax.tick_params(labelsize=6.2, length=2, pad=2)
         fig.text(0.535, 0.151, "Probability of ranking in top 25% suitability, P(top 25%)",
                  ha="center", va="bottom", fontsize=6.7)
-        fig.legend(handles=[Patch(facecolor="#C8CDD3", edgecolor="#888888",
-                                  label="Available area with P = 0")],
-                   loc="lower left", bbox_to_anchor=(0.08, 0.045), frameon=False, fontsize=6.2)
+        fig.legend(handles=[Patch(facecolor="#C8CDD3", edgecolor="#888888", label="Available area with P = 0"),
+                            Patch(facecolor="#F1E7D0", edgecolor="#888888", label=F2_UNAVAILABLE_LABEL),
+                            Patch(facecolor="white", edgecolor="#888888", label="Outside the country (no data)")],
+                   loc="lower left", bbox_to_anchor=(0.04, 0.02), ncol=3, frameon=False, fontsize=6.0,
+                   columnspacing=1.0, handlelength=1.4)
         _compass_rose(fig, (0.84, 0.035, 0.105, 0.115))
         S.write_csv(s, _name("fig2_data", tag),
                     ["country", "tech", "lon", "lat", "f_avail", "p_top25"], csv_rows)
@@ -353,9 +392,9 @@ def fig3(ctx: Ctx) -> None:
     benchmark_colors = ["#666666", "#0072B2", "#D55E00", "#009E73"]
     for tag, isos in _groups(list(S.ISO)):
         n = len(isos)
-        fig = plt.figure(figsize=S.size(s, "double", 151 if tag == "all" else 137))
-        gs = fig.add_gridspec(2, n, left=0.075, right=0.99, top=0.94, bottom=0.285,
-                              wspace=0.20, hspace=0.42, height_ratios=[1.22, 1.0])
+        fig = plt.figure(figsize=S.size(s, "double", 162 if tag == "all" else 150))
+        gs = fig.add_gridspec(2, n, left=0.075, right=0.99, top=0.945, bottom=0.265,
+                              wspace=0.20 if n == 1 else 0.36, hspace=0.40, height_ratios=[1.22, 1.0])
         axs = np.empty((2, n), dtype=object)
         for c in range(n):
             axs[0, c] = fig.add_subplot(gs[0, c], sharey=axs[0, 0] if c else None)
@@ -395,13 +434,14 @@ def fig3(ctx: Ctx) -> None:
                                       for xx, yy in zip(x, y, strict=True))
             ax.set_yscale("log")
             ax.set_ylim(ymin, ymax)
-            ax.set_title(iso, fontsize=7.4, weight="bold", pad=3)
+            ax.set_title(iso, fontsize=8.6, weight="bold", pad=3)
             ax.set_xlabel("")
             if c == 0:
-                ax.set_ylabel("Technical potential (GW)", fontsize=7)
+                ax.set_ylabel("Technical potential (GW)", fontsize=8)
             else:
                 ax.tick_params(labelleft=False)
             _style_axes(ax)
+            ax.tick_params(axis="both", labelsize=7.0)
 
             inv = ctx.js("investment", iso)
             bar_ax = axs[1, c]
@@ -422,8 +462,9 @@ def fig3(ctx: Ctx) -> None:
                     idx = 0
                     region = bool(anchor.get("region", False))
                 if budget is None:
-                    bar_ax.text(j, 0.025, "N/A", transform=bar_ax.get_xaxis_transform(),
-                                ha="center", va="bottom", fontsize=5.4, color="#888888")
+                    bar_ax.text(j, 0.03, "not available", transform=bar_ax.get_xaxis_transform(),
+                                ha="center", va="bottom", rotation=90, fontsize=6.0, color="#555555",
+                                style="italic")
                     abatement_rows.append((iso, benchmark_labels[j], None, None, None, None, region))
                     continue
                 co2 = budget["co2_mt_yr"]
@@ -443,19 +484,20 @@ def fig3(ctx: Ctx) -> None:
                 abatement_rows.append((iso, benchmark_labels[j], val, low, high, share, region))
                 bar_ax.annotate(f"{share:.0f}%", (j, high), xytext=(0, 2),
                                 textcoords="offset points", ha="center", va="bottom",
-                                fontsize=5.1, color="#444444")
+                                fontsize=6.0, color="#444444")
             bar_ax.set_xticks(np.arange(4))
-            bar_ax.set_xticklabels(labels_for_country, rotation=90, ha="center", va="top", fontsize=5.2)
+            bar_ax.set_xticklabels(labels_for_country, rotation=90, ha="center", va="top", fontsize=6.4)
             bar_ax.set_xlim(-0.65, 3.65)
             bar_ax.set_ylim(0, max(bar_highs)*1.22 if bar_highs else 1.0)
+            # Independent y-axes (a shared linear axis leaves BRA/ZAF/RUS bars at <7% of panel height):
+            # every panel keeps its own tick labels so heights are not read across countries.
             if c == 0:
-                bar_ax.set_ylabel("Avoided emissions\n(MtCO₂/yr)", fontsize=6.5)
-            else:
-                bar_ax.tick_params(labelleft=False)
+                bar_ax.set_ylabel("Avoided emissions\n(MtCO₂/yr)", fontsize=7.6)
             bar_ax.grid(axis="y", color="#DDDDDD", linewidth=0.4, alpha=0.65, zorder=0)
             _style_axes(bar_ax)
-        axs[0, n//2].set_xlabel("Minimum capacity factor", fontsize=7, labelpad=7)
-        axs[1, n//2].set_xlabel("Investment benchmark", fontsize=6.7, labelpad=17)
+            bar_ax.tick_params(axis="y", labelsize=7.0)
+        axs[0, n//2].set_xlabel("Minimum capacity factor", fontsize=8, labelpad=7)
+        axs[1, n//2].set_xlabel("Investment benchmark", fontsize=7.6, labelpad=20)
         potential_legend = [
             Line2D([], [], color=s.figures.colors["solar_pv"], lw=1.4, label="Solar PV median"),
             Patch(facecolor=s.figures.colors["solar_pv"], alpha=0.22, label="Solar PV P5–P95"),
@@ -464,9 +506,15 @@ def fig3(ctx: Ctx) -> None:
             Patch(facecolor="white", edgecolor="#555555", hatch="//", label="Regional benchmark"),
         ]
         fig.legend(handles=potential_legend, loc="lower center", bbox_to_anchor=(0.5, 0.075),
-                   ncol=5, frameon=False, fontsize=5.8, columnspacing=1.1, handlelength=1.6)
-        fig.text(0.5, 0.018, "Percent labels above bars show the share of modelled fossil generation displaced.",
-                 ha="center", va="center", fontsize=5.7, color="#555555")
+                   ncol=5, frameon=False, fontsize=6.6, columnspacing=1.1, handlelength=1.6)
+        fig.text(0.5, 0.022 if n == 1 else 0.038,
+                 "Percent labels above bars: share of modelled fossil generation displaced. "
+                 "“not available”: no value for that benchmark (not zero).",
+                 ha="center", va="center", fontsize=6.0, color="#555555")
+        if n > 1:
+            fig.text(0.5, 0.012, "Lower-row y-axes are independent by country (heights are not comparable across panels); "
+                                 "upper-row axis is shared.",
+                     ha="center", va="center", fontsize=6.0, color="#555555")
         S.write_csv(s, _name("fig3_potential_data", tag),
                     ["country", "tech", "minimum_cf", "gw_p05", "gw_p50", "gw_p95", "literature_low", "literature_high"],
                     potential_rows)
@@ -487,10 +535,31 @@ def fig4(ctx: Ctx) -> None:
 
     s = ctx.s
     cmap = plt.get_cmap("viridis_r").copy()
-    cmap.set_under("#3B0F70")
-    cmap.set_over("#B2182B")
-    norm = Normalize(vmin=25.0, vmax=85.0, clip=False)
+    lo_scale, hi_scale = LCOE_SCALE_USD_MWH
+    cmap.set_under("#00B7E8")                 # < 20: cyan, distinct from the dark-purple high end of viridis_r
+    cmap.set_over("#B2182B")                  # > 120
+    norm = Normalize(vmin=lo_scale, vmax=hi_scale, clip=False)
     sm = ScalarMappable(norm=norm, cmap=cmap)
+
+    gap_cache: dict[tuple[str, str], float] = {}
+
+    def gap_share(iso, tech):
+        """Share (%) of the available cells (full resolution) with no valid LCOE; the maps are decimated, so these cells are far smaller than a display pixel."""
+        if (iso, tech) not in gap_cache:
+            gap_cache[(iso, tech)] = _gap_share_full(iso, tech)
+        return gap_cache[(iso, tech)]
+
+    def _gap_share_full(iso, tech):
+        import rasterio
+        base = s.data_dir("interim") / iso / "criteria" / tech / "f_avail.tif"
+        with rasterio.open(base) as fa_ds, rasterio.open(s.data_dir("outputs") / "lcoe" / f"lcoe_central_{iso}_{tech}.tif") as lc_ds:
+            if fa_ds.shape != lc_ds.shape:
+                raise ValueError(f"{iso} {tech}: available-area and LCOE raster shapes differ")
+            fa_full = fa_ds.read(1, masked=True).filled(np.nan).astype("float32")
+            lc_full = lc_ds.read(1, masked=True).filled(np.nan).astype("float32")
+        el = np.isfinite(fa_full) & (fa_full > 0)
+        n_el = int(el.sum())
+        return 100.0*float((el & ~np.isfinite(lc_full)).sum())/n_el if n_el else 0.0
     for tag, isos in _groups(list(S.ISO)):
         n = len(isos)
         fig = plt.figure(figsize=S.size(s, "double", 218 if tag == "all" else 92))
@@ -498,6 +567,7 @@ def fig4(ctx: Ctx) -> None:
                               wspace=0.045, hspace=0.105)
         axs = np.array([[fig.add_subplot(gs[r, c]) for c in range(2)] for r in range(n)])
         rows = []
+        gaps = {}
         fig.text(0.32, 0.966, "Solar PV", ha="center", va="center", fontsize=7.5, weight="bold")
         fig.text(0.75, 0.966, "Onshore wind", ha="center", va="center", fontsize=7.5, weight="bold")
         grey = plt.get_cmap("Greys")
@@ -517,9 +587,13 @@ def fig4(ctx: Ctx) -> None:
                 draw_raster(ax, geo, base, lon, lat, cmap=grey, vmin=0, vmax=1)
                 draw_raster(ax, geo, value, llon, llat, cmap=cmap, norm=norm)
                 frame(ax, geo, 0)
-                if c == 1:
-                    _scale_bar_inside(ax, geo, s.figures.scale_bar_km[iso])
+                _scale_bar_inside(ax, geo, s.figures.scale_bar_km[iso])
                 _card_border(ax)
+                gaps[(iso, tech)] = gap_share(iso, tech)
+                if gaps[(iso, tech)] > 0:
+                    ax.text(0.5, -0.025, f"{iso}: no valid LCOE in {gaps[(iso, tech)]:.3f}% of available cells",
+                            transform=ax.transAxes, ha="center", va="top", fontsize=5.4, color="#444444",
+                            bbox={"facecolor": "#C8CDD3", "edgecolor": "none", "alpha": 0.9, "pad": 1.4}, zorder=20)
                 mask = np.isfinite(value)
                 step = max(1, int(np.ceil(np.count_nonzero(mask)/10000)))
                 LON, LAT = np.meshgrid(lon, lat)
@@ -530,13 +604,22 @@ def fig4(ctx: Ctx) -> None:
                      rotation=90, fontsize=7.2, weight="bold")
         cax = fig.add_axes([0.30, 0.115, 0.47, 0.018])
         cb = fig.colorbar(sm, cax=cax, orientation="horizontal", extend="both")
-        cb.set_ticks([25, 40, 55, 70, 85])
+        cb.set_ticks([20, 40, 60, 80, 100, 120])
         cb.ax.tick_params(labelsize=6.0, length=2, pad=2)
-        fig.text(0.535, 0.151, "Spatial LCOE, central parameters (USD/MWh)",
+        fig.text(0.295, 0.124, "< 20", ha="right", va="center", fontsize=6.0, color="#00B7E8", weight="bold")
+        fig.text(0.775, 0.124, "> 120", ha="left", va="center", fontsize=6.0, color="#B2182B", weight="bold")
+        fig.text(0.535, 0.151, "Spatial LCOE, central parameters (USD/MWh); common scale 20–120",
                  ha="center", va="bottom", fontsize=6.7)
-        fig.legend(handles=[Patch(facecolor="#C8CDD3", edgecolor="#888888",
-                                  label="Available area without valid LCOE")],
-                   loc="lower left", bbox_to_anchor=(0.08, 0.045), frameon=False, fontsize=6.1)
+        with_gap = sorted({iso for (iso, _), v in gaps.items() if v > 0})
+        if with_gap:
+            fig.legend(handles=[Patch(facecolor="#C8CDD3", edgecolor="#888888",
+                                      label=f"Available area without valid LCOE ({', '.join(with_gap)}; share stated below the panel)")],
+                       loc="lower left", bbox_to_anchor=(0.04, 0.028), frameon=False, fontsize=6.0)
+        else:
+            fig.text(0.04, 0.04, "Every available cell has a valid LCOE.", ha="left", va="center",
+                     fontsize=6.0, color="#555555")
+        fig.text(0.04, 0.008,"Values below 20 and above 120 USD/MWh are shown in the end colours; no value is clipped or masked.",
+                 ha="left", va="center", fontsize=5.6, color="#555555")
         _compass_rose(fig, (0.84, 0.035, 0.105, 0.115))
         S.write_csv(s, _name("fig4_lcoe_map_data", tag),
                     ["country", "tech", "lon", "lat", "lcoe_usd_mwh"], rows)
@@ -580,13 +663,13 @@ def fig5(ctx: Ctx) -> None:
                            for i in range(len(labels))], dtype=int)
         return [i for i, count in enumerate(counts) if count > 0], counts
 
-    def plot_map(ax, iso, d, active):
+    def plot_map(ax, iso, d, active, fig=None, cell=None):
         geo = ctx.geo(iso, padding=0.03)
         ax.set_facecolor("#EFECE6")
         geo.outline.plot(ax=ax, facecolor="#FAF8F5", edgecolor="none", zorder=0)
         x, y = geo.xy(d["lon"], d["lat"])
         price, fuel, cap = d["price"], d["fuel"], d["capacity"]
-        size = 7.0 + 8.0*np.sqrt(np.maximum(cap, 0)/max(1.0, float(np.nanmax(cap))))
+        size = 9.0 + 10.0*np.sqrt(np.maximum(cap, 0)/max(1.0, float(np.nanmax(cap))))   # area in points^2, square-root scaled by capacity
         for fuel_name, marker in (("coal", "o"), ("gas", "^")):
             fm = np.char.lower(fuel).astype(str)
             m_fuel = np.array([v.startswith(fuel_name) for v in fm])
@@ -600,11 +683,15 @@ def fig5(ctx: Ctx) -> None:
                 ax.scatter(x[missing], y[missing], s=size[missing], marker=marker,
                            facecolors="none", edgecolors="#777777", linewidths=0.6, zorder=3)
         frame(ax, geo, 0)
-        _scale_bar_inside(ax, geo, s.figures.scale_bar_km[iso])
-        _card_border(ax)
-        ax.text(0.035, 0.955, iso, transform=ax.transAxes, ha="left", va="top",
-                fontsize=7.8, weight="bold", color="#222222",
-                bbox={"facecolor":"white", "edgecolor":"none", "alpha":0.78, "pad":1.5})
+        _scale_bar_inside(ax, geo, s.figures.scale_bar_km[iso], align="right" if (iso == "ZAF" and cell is not None) else "left")   # five-country card: the lower-left ZAF bar touches the coast (single-country figures keep their legend box at the right)
+        if cell is None:
+            _card_border(ax)
+            ax.text(0.035, 0.955, iso, transform=ax.transAxes, ha="left", va="top",
+                    fontsize=8.6, weight="bold", color="#222222",
+                    bbox={"facecolor":"white", "edgecolor":"none", "alpha":0.78, "pad":1.5})
+        else:
+            pos = _equal_card(fig, cell, ax)
+            fig.text(pos.x0 + 0.012, pos.y1 - 0.012, iso, ha="left", va="top", fontsize=8.6, weight="bold", color="#222222")
         return geo
 
     for tag, isos in _groups(list(S.ISO)):
@@ -613,12 +700,12 @@ def fig5(ctx: Ctx) -> None:
         active, counts = active_bins(pooled)
         all_rows = []
         if tag == "all":
-            fig = plt.figure(figsize=S.size(s, "double", 142))
-            gs = fig.add_gridspec(2, 3, left=0.035, right=0.985, top=0.965, bottom=0.055,
-                                  wspace=0.075, hspace=0.105)
+            fig = plt.figure(figsize=S.size(s, "double", 150))
+            gs = fig.add_gridspec(2, 3, left=0.025, right=0.99, top=0.975, bottom=0.03,
+                                  wspace=0.05, hspace=0.07)
             axs = [fig.add_subplot(gs[r, c]) for r in range(2) for c in range(3)]
             for index, iso in enumerate(isos):
-                plot_map(axs[index], iso, data[iso], active)
+                plot_map(axs[index], iso, data[iso], active, fig=fig, cell=gs[index // 3, index % 3])
                 d = data[iso]
                 all_rows.extend((iso, float(lon), float(lat), str(fuel), float(cap),
                                  float(p) if np.isfinite(p) else None)
@@ -628,31 +715,35 @@ def fig5(ctx: Ctx) -> None:
             legend_ax.set_ylim(0, 1)
             legend_ax.axis("off")
             _card_border(legend_ax)
-            legend_ax.text(0.07, 0.94, "Break-even carbon price", ha="left", va="top",
-                           fontsize=7.2, weight="bold", transform=legend_ax.transAxes)
-            y = 0.82
+            legend_ax.text(0.07, 0.95, "Break-even carbon price", ha="left", va="top",
+                           fontsize=8.0, weight="bold", transform=legend_ax.transAxes)
+            legend_ax.text(0.07, 0.885, "n = number of generating units", ha="left", va="top",
+                           fontsize=6.6, color="#444444", transform=legend_ax.transAxes)
+            y = 0.78
             for i in active:
                 legend_ax.add_patch(Rectangle((0.08, y-0.025), 0.075, 0.045,
                                               transform=legend_ax.transAxes,
                                               facecolor=colors[i], edgecolor="white"))
-                label = f"{labels[i]} USD/tCO₂   n={counts[i]}"
-                legend_ax.text(0.20, y, label, transform=legend_ax.transAxes,
-                               ha="left", va="center", fontsize=6.1)
-                y -= 0.095
+                label = f"{labels[i]} USD/tCO₂   {counts[i]:,} generating units"
+                legend_ax.text(0.19, y, label, transform=legend_ax.transAxes,
+                               ha="left", va="center", fontsize=6.0)
+                y -= 0.085
             legend_ax.plot([0.07, 0.93], [y-0.02, y-0.02], transform=legend_ax.transAxes,
                            color="#DDDDDD", lw=0.6)
             y -= 0.075
             legend_ax.plot([0.12], [y], marker="o", color="#444444", ms=4,
                            transform=legend_ax.transAxes, ls="")
-            legend_ax.text(0.23, y, "Coal", transform=legend_ax.transAxes, va="center", fontsize=6.0)
+            legend_ax.text(0.23, y, "Coal", transform=legend_ax.transAxes, va="center", fontsize=6.6)
             legend_ax.plot([0.53], [y], marker="^", color="#444444", ms=4,
                            transform=legend_ax.transAxes, ls="")
-            legend_ax.text(0.64, y, "Gas", transform=legend_ax.transAxes, va="center", fontsize=6.0)
+            legend_ax.text(0.64, y, "Gas", transform=legend_ax.transAxes, va="center", fontsize=6.6)
             y -= 0.09
             legend_ax.plot([0.12], [y], marker="o", markerfacecolor="none",
                            markeredgecolor="#777777", ms=4, transform=legend_ax.transAxes, ls="")
             legend_ax.text(0.23, y, "No eligible estimate", transform=legend_ax.transAxes,
-                           va="center", fontsize=6.0)
+                           va="center", fontsize=6.6)
+            legend_ax.text(0.07, 0.035, "Symbol size scales with unit capacity.\nCounts refer to generating-unit\nrecords, not unique plants.",
+                           transform=legend_ax.transAxes, ha="left", va="bottom", fontsize=5.8, color="#444444")
             rose_ax = legend_ax.inset_axes([0.76, 0.025, 0.19, 0.25])
             _draw_compass(rose_ax)
         else:
@@ -671,15 +762,16 @@ def fig5(ctx: Ctx) -> None:
                 sp.set_linewidth(0.55)
             leg.set_xticks([])
             leg.set_yticks([])
-            leg.text(0.07, 0.94, "Carbon price (USD/tCO₂)", fontsize=5.8,
+            leg.text(0.07, 0.95, "Carbon price (USD/tCO₂)", fontsize=6.4,
                      weight="bold", va="top")
-            y = 0.82
+            leg.text(0.07, 0.865, "n = generating units", fontsize=5.8, color="#444444", va="top")
+            y = 0.75
             for i in active:
                 leg.add_patch(Rectangle((0.07, y-0.023), 0.09, 0.045,
                                         transform=leg.transAxes, facecolor=colors[i], edgecolor="white"))
-                leg.text(0.22, y, f"{labels[i]}  n={counts[i]}", fontsize=5.35,
+                leg.text(0.22, y, f"{labels[i]}  n = {counts[i]:,}", fontsize=5.9,
                          transform=leg.transAxes, va="center")
-                y -= 0.105
+                y -= 0.095
             y -= 0.015
             leg.text(0.07, y, "● Coal     ▲ Gas", fontsize=5.4, transform=leg.transAxes, va="center")
             y -= 0.10
@@ -808,21 +900,37 @@ def fig7(ctx: Ctx) -> None:
 
 
 def fig8(ctx: Ctx) -> None:
-    """Five-country map of the central-parameter D-55 allocation (1% GDP/year)."""
+    """Central-parameter D-55 allocation (1% GDP/year): five equal country cards plus a BRICS-5 summary card (2x3), and one figure per country."""
 
     s = ctx.s
+    all_facts = {iso: _find_d55_facts(ctx.facts(iso)) for iso in S.ISO}
+    solar_note = "No solar allocated (allocation result,\nnot an absence of solar potential)"
+    summary = {
+        "solar_gw": sum(float(f["tech"]["solar_pv"]["gw"]) for f in all_facts.values()),
+        "wind_gw": sum(float(f["tech"]["wind_onshore"]["gw"]) for f in all_facts.values()),
+        "coal_twh": sum(float(f["fuel_displaced_twh_yr"]["coal"]) for f in all_facts.values()),
+        "gas_twh": sum(float(f["fuel_displaced_twh_yr"]["gas"]) for f in all_facts.values()),
+        "total_twh": sum(float(f["displaced_fossil_generation_twh_yr"]) for f in all_facts.values()),
+        "co2_mt": sum(float(f["co2_avoided_mt_yr"]) for f in all_facts.values()),
+    }
+    if abs(summary["coal_twh"] + summary["gas_twh"] - summary["total_twh"]) > 1e-6*max(1.0, summary["total_twh"]):
+        raise ValueError("F8 summary: coal + gas displaced generation differs from the total")
     for tag, isos in _groups(list(S.ISO)):
         n = len(isos)
-        fig = plt.figure(figsize=S.size(s, "double" if tag == "all" else "single", 78 if tag == "all" else 96))
-        gs = fig.add_gridspec(1, n, left=0.045, right=0.985, top=0.90, bottom=0.20, wspace=0.18)
-        axs = [fig.add_subplot(gs[0, c]) for c in range(n)]
+        if tag == "all":
+            fig = plt.figure(figsize=S.size(s, "double", 150))
+            gs = fig.add_gridspec(2, 3, left=0.025, right=0.99, top=0.975, bottom=0.03, wspace=0.05, hspace=0.07)
+            axs = [fig.add_subplot(gs[r, c]) for r in range(2) for c in range(3)]
+        else:
+            fig = plt.figure(figsize=S.size(s, "single", 96))
+            gs = fig.add_gridspec(1, n, left=0.045, right=0.985, top=0.90, bottom=0.20, wspace=0.18)
+            axs = [fig.add_subplot(gs[0, c]) for c in range(n)]
         rows = []
         for c, iso in enumerate(isos):
             ax, geo = axs[c], ctx.geo(iso, padding=0.03)
             ax.set_facecolor("#EFECE6")
             geo.outline.plot(ax=ax, facecolor="#FAF8F5", edgecolor="none", zorder=0)
-            fact_doc = ctx.facts(iso)
-            f = _find_d55_facts(fact_doc)
+            f = all_facts[iso]
             st, du = f["sites"], f["displaced_units"]
             x, y = geo.xy(st["lon"], st["lat"])
             max_gw = max(float(np.nanmax(np.asarray(st.get(f"gw_{t}", [0]), float))) for t in TECHS)
@@ -831,31 +939,81 @@ def fig8(ctx: Ctx) -> None:
                 gw = np.asarray(st[f"gw_{tech}"], dtype=float)
                 mask = np.isfinite(gw) & (gw > 0)
                 if mask.any():
-                    ax.scatter(x[mask], y[mask], s=3+26*np.sqrt(gw[mask]/max_gw),
+                    ax.scatter(x[mask], y[mask], s=4+32*np.sqrt(gw[mask]/max_gw),
                                c=s.figures.colors[tech], alpha=0.86, edgecolors="none", marker="s", zorder=2)
             ux, uy = geo.xy(du["lon"], du["lat"])
             cap = np.asarray(du["capacity_mw"], dtype=float)
             if cap.size:
-                ax.scatter(ux, uy, s=4+18*np.sqrt(cap/max(1.0, float(np.nanmax(cap)))),
-                           facecolors="none", edgecolors="#222222", linewidths=0.55, marker="^", zorder=3)
+                ax.scatter(ux, uy, s=5+22*np.sqrt(cap/max(1.0, float(np.nanmax(cap)))),
+                           facecolors="none", edgecolors="#222222", linewidths=0.6, marker="^", zorder=3)
             frame(ax, geo, 0)
-            _scale_bar_inside(ax, geo, s.figures.scale_bar_km[iso])
-            _card_border(ax)
-            ax.set_title(iso, fontsize=7.5, weight="bold", pad=3)
+            _scale_bar_inside(ax, geo, s.figures.scale_bar_km[iso], align="right" if (iso == "ZAF" and tag == "all") else "left")   # ZAF: the lower-left bar touches the coast
+            no_solar =not float(np.nansum(np.asarray(st["gw_solar_pv"], dtype=float))) > 0
+            if tag == "all":
+                pos = _equal_card(fig, gs[c // 3, c % 3], ax)
+                fig.text(pos.x0 + 0.012, pos.y1 - 0.012, iso, ha="left", va="top", fontsize=8.6, weight="bold", color="#222222")
+                if no_solar:
+                    fig.text(pos.x0 + pos.width/2, pos.y0 + 0.008, solar_note, ha="center", va="bottom", fontsize=5.4,
+                             color="#444444", style="italic")
+            else:
+                _card_border(ax)
+                ax.set_title(iso, fontsize=8.0, weight="bold", pad=3)
+                if no_solar:
+                    fig.text(0.5, 0.12, "No solar allocated: an allocation result,\nnot an absence of solar potential", ha="center", va="center",
+                             fontsize=5.6, color="#444444", style="italic")
+                _style_axes(ax)
             rows.extend((iso, "renewable_site", float(lon), float(lat), float(gw_solar), float(gw_wind))
                         for lon, lat, gw_solar, gw_wind in zip(st["lon"], st["lat"], st["gw_solar_pv"], st["gw_wind_onshore"], strict=True))
             rows.extend((iso, "displaced_thermal_unit", float(lon), float(lat), float(cap_mw), float(share))
                         for lon, lat, cap_mw, share in zip(du["lon"], du["lat"], du["capacity_mw"], du["displaced_share"], strict=True))
-            _style_axes(ax)
-        handles = [Line2D([], [], marker="s", ls="", color=s.figures.colors["solar_pv"], label="Solar PV sites"),
-                   Line2D([], [], marker="s", ls="", color=s.figures.colors["wind_onshore"], label="Onshore-wind sites"),
-                   Line2D([], [], marker="^", ls="", markerfacecolor="none", markeredgecolor="#222222", label="Thermal units displaced")]
-        fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 0.045),
-                   ncol=3, frameon=False, fontsize=6.3, columnspacing=1.5)
+        if tag == "all":
+            ax = axs[5]
+            ax.axis("off")
+            _equal_card(fig, gs[1, 2], ax)
+            T = ax.transAxes
+            ax.text(0.06, 0.95, "BRICS-5 summary", transform=T, ha="left", va="top", fontsize=8.0, weight="bold")
+            ax.text(0.06, 0.885, "central parameters, 1% of GDP per year;\nsum of the five national allocations", transform=T,
+                    ha="left", va="top", fontsize=5.8, color="#444444")
+            panels = (("Allocated capacity (GW)", 0.57, (("Solar PV", summary["solar_gw"], s.figures.colors["solar_pv"]),
+                                                          ("Onshore wind", summary["wind_gw"], s.figures.colors["wind_onshore"]))),
+                      ("Fossil generation displaced (TWh/yr)", 0.28, (("Coal", summary["coal_twh"], s.figures.colors["coal"]),
+                                                                       ("Gas", summary["gas_twh"], s.figures.colors["gas"]))))
+            for title, y0, items in panels:
+                ax.text(0.06, y0 + 0.205, title, transform=T, ha="left", va="bottom", fontsize=6.4, weight="bold")
+                bax = ax.inset_axes([0.36, y0, 0.42, 0.17])
+                vmax = max(v for _, v, _ in items)
+                for k, (name, value, color) in enumerate(items):
+                    bax.barh(k, value, color=color, height=0.62)
+                    bax.text(value + 0.03*vmax, k, f"{value:,.0f}", va="center", ha="left", fontsize=6.2)
+                bax.set_yticks(range(len(items)))
+                bax.set_yticklabels([name for name, _, _ in items], fontsize=6.2)
+                bax.set_xlim(0, vmax*1.45)
+                bax.invert_yaxis()
+                bax.set_xticks([])
+                for sp in ("left", "bottom"):
+                    bax.spines[sp].set_visible(False)
+                bax.tick_params(axis="y", length=0, pad=2)
+            ax.text(0.06, 0.205, f"CO₂ avoided: {summary['co2_mt']:,.0f} MtCO₂/yr", transform=T, ha="left", va="center",
+                    fontsize=6.4, weight="bold")
+            ax.text(0.06, 0.145, f"Total displaced: {summary['total_twh']:,.0f} TWh/yr", transform=T, ha="left", va="center", fontsize=6.2)
+            ax.plot([0.07], [0.085], marker="s", ls="", color=s.figures.colors["solar_pv"], ms=4, transform=T)
+            ax.text(0.11, 0.085, "Solar PV sites", transform=T, va="center", fontsize=5.8)
+            ax.plot([0.50], [0.085], marker="s", ls="", color=s.figures.colors["wind_onshore"], ms=4, transform=T)
+            ax.text(0.54, 0.085, "Wind sites", transform=T, va="center", fontsize=5.8)
+            ax.plot([0.07], [0.03], marker="^", ls="", markerfacecolor="none", markeredgecolor="#222222", ms=4, transform=T)
+            ax.text(0.11, 0.03, "Thermal units with displaced generation", transform=T, va="center", fontsize=5.8)
+            rose_ax = ax.inset_axes([0.80, 0.03, 0.16, 0.20])
+            _draw_compass(rose_ax)
+            rows.extend(("BRICS-5", f"summary_{key}", None, None, float(value), None) for key, value in summary.items())
+        else:
+            handles = [Line2D([], [], marker="s", ls="", color=s.figures.colors["solar_pv"], label="Solar PV sites"),
+                       Line2D([], [], marker="s", ls="", color=s.figures.colors["wind_onshore"], label="Onshore-wind sites"),
+                       Line2D([], [], marker="^", ls="", markerfacecolor="none", markeredgecolor="#222222", label="Thermal units with displaced generation")]
+            fig.legend(handles=handles, loc="lower center", bbox_to_anchor=(0.5, 0.045),
+                       ncol=3, frameon=False, fontsize=6.3, columnspacing=1.5)
         S.write_csv(s, _name("fig8_d55_data", tag),
                     ["country", "feature", "lon", "lat", "value1", "value2"], rows)
         S.save(s, fig, _name("fig8_d55_spatial_allocation", tag))
-
 
 
 FIGS = {1: fig1, 2: fig2, 3: fig3, 4: fig4, 5: fig5, 7: fig7, 8: fig8}

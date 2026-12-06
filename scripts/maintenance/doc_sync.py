@@ -76,6 +76,7 @@ def load_map(root: Path) -> dict:
     for key in ("rules", "exclude_files", "exclude_dirs", "exclude_root_dirs",
                 "exclude_patterns", "exclude_suffixes", "protected_markers", "include_overrides"):
         data.setdefault(key, [])
+    check_manual_overrides(data)
     return data
 
 
@@ -196,11 +197,34 @@ def glob_match(pattern: str, rel: str) -> bool:
     return bool(rx.match(rel))
 
 
+def check_manual_overrides(doc_map: dict) -> None:
+    """Fail safe on ambiguous manual overrides; an override is an explicit single path, never a pattern."""
+    seen: set[str] = set()
+    for rule in doc_map["rules"]:
+        if not rule.get("manual_override"):
+            continue
+        rid, pattern = rule.get("id", "?"), rule["pattern"]
+        if any(ch in pattern for ch in "*?"):
+            raise ValueError(f"manual_override rule {rid!r}: pattern {pattern!r} must be an explicit path, not a glob")
+        if rule.get("generated"):
+            raise ValueError(f"manual_override rule {rid!r} conflicts with generated: true")
+        if pattern in seen:
+            raise ValueError(f"manual_override rule {rid!r}: duplicate override for {pattern!r}")
+        seen.add(pattern)
+
+
+def is_generated_doc(rel: str, doc_map: dict) -> bool:
+    """Generated unless an explicit manual_override rule names this exact path."""
+    check_manual_overrides(doc_map)
+    if any(r.get("manual_override") and glob_match(r["pattern"], rel) for r in doc_map["rules"]):
+        return False
+    return any(rule.get("generated") and glob_match(rule["pattern"], rel) for rule in doc_map["rules"])
+
+
 def route(rel: str, doc_map: dict) -> dict:
     docs: list[str] = []
     matched: list[str] = []
     stop_relevant = False
-    generated = False
     for rule in doc_map["rules"]:
         if glob_match(rule["pattern"], rel):
             matched.append(rule["id"])
@@ -208,14 +232,10 @@ def route(rel: str, doc_map: dict) -> dict:
                 if doc not in docs:
                     docs.append(doc)
             stop_relevant = stop_relevant or bool(rule.get("stop_relevant", True))
-            generated = generated or bool(rule.get("generated", False))
+    generated = is_generated_doc(rel, doc_map)
     review_required = not matched
     return {"docs": docs, "rules": matched, "stop_relevant": True if review_required else stop_relevant,
             "generated": generated, "review_required": review_required}
-
-
-def is_generated_doc(rel: str, doc_map: dict) -> bool:
-    return any(rule.get("generated") and glob_match(rule["pattern"], rel) for rule in doc_map["rules"])
 
 
 # --------------------------------------------------------------------------- state and git

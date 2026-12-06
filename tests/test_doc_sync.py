@@ -130,6 +130,65 @@ def test_updated_requires_real_doc_change_and_blocks_generated(repo):
     assert run(repo, "review", "--path", "src/a.py", "--class", "UPDATED", "--docs", "docs/RESULTS_C99.md") == 1
 
 
+OVERRIDE_RULE = {"id": "results-c15", "pattern": "docs/RESULTS_C15.md", "docs": ["docs/STATUS.md"],
+                 "manual_override": True}
+
+
+def _map_with(*extra):
+    return {"rules": [*MAP["rules"], *extra]}
+
+
+def test_manual_override_beats_generic_generated_rule():
+    doc_map = _map_with(OVERRIDE_RULE)
+    routed = ds.route("docs/RESULTS_C15.md", doc_map)
+    assert not routed["generated"] and not ds.is_generated_doc("docs/RESULTS_C15.md", doc_map)
+    assert routed["rules"] == ["doc", "results", "results-c15"]
+    assert routed["docs"] == ["docs/STATUS.md"]
+
+
+def test_other_results_stay_generated_and_generic_routing_works():
+    doc_map = _map_with(OVERRIDE_RULE)
+    for rel in ("docs/RESULTS_C10.md", "docs/RESULTS_C150.md", "docs/RESULTS_C15b.md"):
+        assert ds.route(rel, doc_map)["generated"] and ds.is_generated_doc(rel, doc_map)
+    assert ds.route("src/x.py", doc_map)["docs"] == ["docs/METHODOLOGY.md", "docs/STATUS.md"]
+    assert ds.route("weird/file.bin", doc_map)["review_required"]
+
+
+def test_review_updated_accepts_override_and_still_rejects_generated(repo):
+    doc_map = json.loads((repo / "docs/DOC_SYNC_MAP.json").read_text(encoding="utf-8"))
+    doc_map["rules"].append(OVERRIDE_RULE)
+    write(repo, "docs/DOC_SYNC_MAP.json", json.dumps(doc_map))
+    write(repo, "docs/RESULTS_C15.md", "manual\n")
+    write(repo, "docs/RESULTS_C99.md", "generated\n")
+    run(repo, "impact")
+    assert run(repo, "review", "--path", "docs/RESULTS_C15.md", "--class", "UPDATED",
+               "--docs", "docs/RESULTS_C15.md") == 0
+    assert run(repo, "review", "--path", "docs/RESULTS_C99.md", "--class", "UPDATED",
+               "--docs", "docs/RESULTS_C99.md") == 1
+
+
+@pytest.mark.parametrize("extra, message", [
+    ([{**OVERRIDE_RULE, "generated": True}], "conflicts with generated"),
+    ([{**OVERRIDE_RULE, "pattern": "docs/RESULTS_C1*.md"}], "explicit path"),
+    ([OVERRIDE_RULE, {**OVERRIDE_RULE, "id": "dup"}], "duplicate override"),
+])
+def test_conflicting_overrides_fail_safe(extra, message):
+    doc_map = _map_with(*extra)
+    with pytest.raises(ValueError, match=message):
+        ds.is_generated_doc("docs/RESULTS_C15.md", doc_map)
+    with pytest.raises(ValueError, match=message):
+        ds.route("docs/RESULTS_C15.md", doc_map)
+
+
+def test_real_map_has_c15_manual_override_only():
+    doc_map = ds.load_map(REPO)
+    overrides = [r["pattern"] for r in doc_map["rules"] if r.get("manual_override")]
+    assert overrides == ["docs/RESULTS_C15.md"]
+    assert not ds.route("docs/RESULTS_C15.md", doc_map)["generated"]
+    for rel in ("docs/RESULTS_C10.md", "docs/RESULTS_C13c.md"):
+        assert ds.route(rel, doc_map)["generated"]
+
+
 def test_no_update_needs_all_candidates_and_reason(repo):
     write(repo, "src/a.py", "changed\n")
     run(repo, "impact")

@@ -27,6 +27,13 @@ Current state: [STATUS.md](STATUS.md). Authority order: [README.md](README.md#au
 Paths with no rule are `REVIEW_REQUIRED` in the route and still need a classification. A classification
 is dropped if the file changes again afterwards.
 
+Generated documents (rules with `generated: true`, such as `docs/RESULTS_C*.md`) are never `UPDATED` by hand.
+A hand-written document inside such a pattern needs a separate rule with `manual_override: true` and an
+explicit single path (no glob). A path named by a manual override is treated as manual even if a generic
+generated rule also matches; the override keeps its own routing. An override that is a glob, also carries
+`generated: true`, or is declared twice makes `doc_sync` fail with an error. Current override:
+`docs/RESULTS_C15.md` (G26). `UPDATED` records synchronization only, not scientific approval.
+
 ## Cycle
 
 `impact` (refresh pending) → `review` (classify; `--path`, `--glob` or `--batch`) → `validate` →

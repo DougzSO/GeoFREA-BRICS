@@ -168,6 +168,15 @@
       ]
     },
     {
+      "id": "doc-results-c15",
+      "pattern": "docs/RESULTS_C15.md",
+      "docs": [
+        "docs/STATUS.md"
+      ],
+      "manual_override": true,
+      "note": "Hand-written C15 closure document (G26); no generator exists. Explicit exception to doc-results; UPDATED records synchronization, not scientific approval."
+    },
+    {
       "id": "doc-results",
       "pattern": "docs/RESULTS_C*.md",
       "docs": [

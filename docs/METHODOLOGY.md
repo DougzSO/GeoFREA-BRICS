@@ -1229,6 +1229,13 @@ Hudson (2015) is supplied.
 - **Limitation (declared):** the sand class of F2 is an upper bound on "excluded by criterion"; the F2 caption must not describe it as exclusion. The country-level split above is the available evidence.
 - **Source:** author instruction of 2026-12-06 (F3 axes; F2 honest category); `criteria_<ISO>.json` of the G32 data root.
 
+## D-75 Manuscript table numbering, exact-theta Table 2 and table notes (G29). APPROVED (author, 2026-12-06)
+
+- **Statement:** (1) The generator `src/gfb/figures/tables.py` writes the technical-potential table as `table_2_technical_potential`, with the P5, P50 and P95 values at the exact thresholds stored in `manuscript_numbers.json` (`<ISO>.<tech>.min_cf.<level>.theta` and `.potential_gw.<q>`), not at the nearest curve point; it fails if a key is missing or if a threshold is more than half a curve step (0.005) from the literature value of the curve CSV. (2) The D-55 allocation and displacement table is `table_3_d55_allocation_thermal_displacement`. `table_1` is reserved for the table of assumptions (D-70), which this tool does not generate (the choice of rows of the parameter register is editorial and goes to G30/G35). (3) The notes state: the BRICS-5 share is sum(displaced TWh) / sum(implied baseline fossil TWh) and not an unweighted mean; NA is not zero (empty cell in the CSV); the D-55 row of S1 is the probabilistic investment-grid distribution and Table 3 the central-parameter scenario; S2 percentiles are sample statistics of the F4 cells; S3 counts are generating-unit records, not plants or retirements; identical outcomes across the benchmarks of one country mean a non-binding budget; Regional marks an anchor that is a regional, multi-country figure.
+- **Rationale (author):** align the file names with D-70 and print the values the text quotes, with no change to any model value (T3, S1 to S4 values are unchanged by construction).
+- **Mechanism:** table code and notes only; new package in a new `run_<stamp>` of `figures/manuscript/tables` of the G32 data root (earlier packages kept); test `tests/test_tables_exact_theta.py`. No pipeline run, C14 untouched.
+- **Source:** author instruction of 2026-12-06 (options A, B, C); D-70 for the roles; `config/anchors.yaml` flag `region` for the Regional definition.
+
 ## 2026-12-05 PARAMETER REGISTER AMENDMENT
 
 The current `PARAMETER_SOURCES` register has 78 rows: 4 AUTHOR_ASSUMPTION, 11 PARTIAL, 12 PROPOSED, 42 REMOVED, 9 STRUCTURAL and 0 NO_SOURCE. These replace stale earlier totals. The four AUTHOR_ASSUMPTION entries remain explicit limitations, not source-verified values. OQ-18 is closed as superseded by the current register, not because every parameter has an external source.

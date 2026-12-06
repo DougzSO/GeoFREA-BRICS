@@ -241,8 +241,24 @@ def main():
         folder.mkdir(parents=True, exist_ok=True)
 
     # ------------------------------------------------------------------
-    # MAIN TABLE 1: technical potential at literature CF range endpoints
+    # MAIN TABLE 2 (D-70): technical potential at the exact literature
+    # capacity-factor thresholds, read from manuscript_numbers.json.
     # ------------------------------------------------------------------
+    numbers_path = outputs / "manuscript_numbers.json"
+    if not numbers_path.is_file():
+        raise FileNotFoundError(f"Missing manuscript numbers: {numbers_path}")
+    exact_numbers = json.loads(numbers_path.read_text(encoding="utf-8"))["numbers"]
+
+    def exact_value(key):
+        """Return one stored manuscript number; a missing key is an error."""
+        if key not in exact_numbers:
+            raise KeyError(f"manuscript_numbers.json: missing key {key}")
+        return number(exact_numbers[key]["value"])
+
+    def cf_fmt(theta):
+        """Format a capacity-factor threshold in percent, up to two decimals."""
+        return f"{100.0 * theta:.2f}".rstrip("0").rstrip(".")
+
     t1_records = []
     t1_display = []
 
@@ -260,48 +276,40 @@ def main():
             if len(low_values) != 1 or len(high_values) != 1:
                 raise ValueError(f"Inconsistent literature CF range: {iso}/{tech}")
 
-            low = next(iter(low_values))
-            high = next(iter(high_values))
-            low_row = min(
-                subset, key=lambda r: abs(number(r["minimum_cf"]) - low)
-            )
-            high_row = min(
-                subset, key=lambda r: abs(number(r["minimum_cf"]) - high)
-            )
+            rec = {"country": iso, "technology": TECH_LABEL[tech]}
+            shown = []
+            for level, lit in (("low", next(iter(low_values))),
+                               ("high", next(iter(high_values)))):
+                prefix = f"{iso}.{tech}.min_cf.{level}"
+                theta = exact_value(f"{prefix}.theta")
+                lit_fraction = lit if abs(lit) <= 1.5 else lit / 100.0
+                # The curve grid step is 0.01, so the exact threshold must lie
+                # within half a step of the literature value of the figure CSV.
+                if abs(theta - lit_fraction) > 0.005 + 1e-9:
+                    raise ValueError(
+                        f"{iso}/{tech}/{level}: exact threshold {theta} is not "
+                        f"the literature value {lit_fraction} of the curve CSV"
+                    )
+                q = {k: exact_value(f"{prefix}.potential_gw.{k}")
+                     for k in ("p05", "p50", "p95")}
+                rec[f"cf_threshold_{level}_pct"] = 100.0 * theta
+                for k in ("p05", "p50", "p95"):
+                    rec[f"gw_{level}_{k}"] = q[k]
+                shown.append(cf_fmt(theta))
+                shown.append(f'{q["p50"]:.1f} [{q["p05"]:.1f}--{q["p95"]:.1f}]')
 
-            scale = 100.0 if max(abs(low), abs(high)) <= 1.5 else 1.0
-            low_cf = number(low_row["minimum_cf"]) * scale
-            high_cf = number(high_row["minimum_cf"]) * scale
-
-            def potfmt(row):
-                """Format technical-potential values for the manuscript table."""
-                return (
-                    f'{number(row["gw_p50"]):.1f} '
-                    f'[{number(row["gw_p05"]):.1f}--{number(row["gw_p95"]):.1f}]'
-                )
-
-            rec = {
-                "country": iso,
-                "technology": TECH_LABEL[tech],
-                "cf_threshold_low_pct": low_cf,
-                "gw_low_p05": number(low_row["gw_p05"]),
-                "gw_low_p50": number(low_row["gw_p50"]),
-                "gw_low_p95": number(low_row["gw_p95"]),
-                "cf_threshold_high_pct": high_cf,
-                "gw_high_p05": number(high_row["gw_p05"]),
-                "gw_high_p50": number(high_row["gw_p50"]),
-                "gw_high_p95": number(high_row["gw_p95"]),
-            }
-            t1_records.append(rec)
-            t1_display.append([
-                iso, TECH_LABEL[tech], f"{low_cf:.1f}",
-                potfmt(low_row), f"{high_cf:.1f}", potfmt(high_row),
-            ])
+            # Keep the historical column order of the CSV.
+            order = ["country", "technology",
+                     "cf_threshold_low_pct", "gw_low_p05", "gw_low_p50", "gw_low_p95",
+                     "cf_threshold_high_pct", "gw_high_p05", "gw_high_p50", "gw_high_p95"]
+            t1_records.append({k: rec[k] for k in order})
+            t1_display.append([iso, TECH_LABEL[tech],
+                               shown[0], shown[1], shown[2], shown[3]])
 
     emit_table(
         main_dir,
-        "table_1_technical_potential",
-        "Technical potential across the literature-based minimum capacity-factor range",
+        "table_2_technical_potential",
+        "Technical potential at the literature-based minimum capacity-factor thresholds",
         "tab:technical-potential",
         list(t1_records[0].keys()),
         ["Country", "Technology", "Lower CF (%)",
@@ -309,10 +317,12 @@ def main():
          "Potential at upper CF, GW"],
         t1_records,
         t1_display,
-        "Potential is reported as P50 [P5--P95] from the modelled technical-potential curve. "
-        "The thresholds are the lower and upper literature-based minimum capacity factors; "
-        "the nearest evaluated curve points are used. Technical potential is not the same "
-        "as capacity selected under the D-55 investment scenario.",
+        "Potential is reported as P50 [P5--P95] of the Monte Carlo technical potential "
+        "evaluated at the exact lower and upper literature-based minimum capacity-factor "
+        "thresholds (values stored in manuscript_numbers.json); no nearest-point "
+        "approximation is used. A lower threshold of 0 means that no minimum "
+        "capacity factor is applied. Technical potential is not the same as the "
+        "capacity selected under the D-55 investment scenario.",
         wide=True,
     )
 
@@ -456,7 +466,7 @@ def main():
 
     emit_table(
         main_dir,
-        "table_2_d55_allocation_thermal_displacement",
+        "table_3_d55_allocation_thermal_displacement",
         "Renewable allocation and thermal-generation displacement under the D-55 reference scenario",
         "tab:d55-allocation-displacement",
         list(t2_records[0].keys()),
@@ -469,8 +479,13 @@ def main():
         "are units with positive modelled displaced generation; this does not mean that "
         "their installed capacity is retired. A zero solar allocation indicates no solar "
         "capacity selected in this scenario, not zero technical solar potential. "
-        "The BRICS-5 displacement percentage is weighted by each country's implied "
-        "baseline fossil generation.",
+        "The BRICS-5 displacement percentage is sum(displaced TWh) / sum(implied "
+        "baseline fossil TWh), with the implied baseline of each country equal to its "
+        "displaced generation divided by its displaced share; it is not an unweighted "
+        "mean of the country percentages. The BRICS-5 row is the sum of the five "
+        "countries for all additive columns. Coal and gas displacement add up to the "
+        "total fossil displacement. Values are the central-parameter reference "
+        "scenario, a different estimator from the probabilistic D-55 row of Table S1.",
         wide=True,
     )
 
@@ -638,10 +653,15 @@ def main():
         "Current, Official and Paris-compatible anchor estimates combine F7 capacity and "
         "LCOE metrics with F3 Monte Carlo abatement estimates. D-55 is the 1% GDP/year "
         "investment-grid point and is taken directly from investment QC outputs. "
-        "Intervals are P5--P95 and medians are P50. NA denotes an unavailable benchmark; "
-        "zero denotes a valid modelled zero. Regional scope is identified separately. "
-        "D-55 is a probabilistic investment-grid result, whereas the main-text D-55 "
-        "table reports the distinct central-parameter reference scenario.",
+        "Intervals are P5--P95 and medians are P50. NA denotes an unavailable benchmark "
+        "(not zero, and not a zero-capacity outcome); zero denotes a valid modelled zero. "
+        "In the CSV file an unavailable value is an empty cell. Scope: Regional marks a "
+        "benchmark whose reference investment value is a regional, multi-country figure "
+        "rather than a national one; National otherwise. Identical outcomes across "
+        "benchmarks of one country indicate that the budget is not binding. "
+        "D-55 is a probabilistic investment-grid distribution (P50 of the Monte Carlo "
+        "draws), whereas the main-text D-55 table reports the distinct "
+        "central-parameter reference scenario; the two are not interchangeable.",
         wide=True,
     )
 
@@ -680,7 +700,9 @@ def main():
         s2_display,
         "Percentiles describe the sampled raster cells exported for F4. They are "
         "descriptive summaries of the mapped sample and are not presented as "
-        "area-weighted national estimates.",
+        "area-weighted national estimates. The sample is the set of raster cells "
+        "exported for F4 (cell counts in the third column), a decimated subset of the "
+        "grid, so no national claim should be derived from these percentiles.",
         wide=True,
     )
 
@@ -751,7 +773,9 @@ def main():
         "Counts are based on thermal generating-unit records in F5. Percentages in "
         "the fourth column use all country records; the fifth column uses only units "
         "with a finite break-even carbon-price estimate. This is a unit count, not "
-        "a count of distinct power plants.",
+        "a count of distinct power plants or of plant retirements. NA in the fifth "
+        "column marks the row without an eligible estimate, for which a percentage of "
+        "units with an estimate is undefined; it is not zero.",
         wide=True,
     )
 
@@ -778,10 +802,13 @@ Generated: {datetime.now().isoformat(timespec="seconds")}
 
 ## Main-text tables
 
-- `main/table_1_technical_potential`: technical potential at the lower and upper
-  literature-based minimum capacity-factor thresholds, with P50 [P5--P95].
-- `main/table_2_d55_allocation_thermal_displacement`: renewable capacity selected
+- `main/table_2_technical_potential`: technical potential at the exact lower and
+  upper literature-based minimum capacity-factor thresholds (from
+  `manuscript_numbers.json`), with P50 [P5--P95].
+- `main/table_3_d55_allocation_thermal_displacement`: renewable capacity selected
   and thermal generation displaced under the common D-55 reference scenario.
+- Table 1 (methodological and techno-economic assumptions, D-70) is not generated
+  by this tool.
 
 ## Supplementary tables
 
@@ -803,11 +830,11 @@ use `booktabs`; wide tables also use `graphicx` (`resizebox`).
 
 ## Interpretation
 
-Technical potential (Table 1) and capacity selected under the D-55 economic allocation
-(Table 2) are different model outputs. A zero solar allocation in D-55 must not be
+Technical potential (Table 2) and capacity selected under the D-55 economic allocation
+(Table 3) are different model outputs. A zero solar allocation in D-55 must not be
 interpreted as zero technical solar potential.
 
-The thermal-unit count in Table 2 refers to generating units with positive modelled
+The thermal-unit count in Table 3 refers to generating units with positive modelled
 displaced generation; it does not imply decommissioning of their installed capacity.
 
 The LCOE percentiles in Table S2 describe the sampled raster cells exported for F4.
@@ -824,6 +851,10 @@ counts of distinct power plants.
             "sha256": sha256(path),
             "bytes": path.stat().st_size,
         }
+    manifest_sources["manuscript_numbers.json"] = {
+        "sha256": sha256(numbers_path),
+        "bytes": numbers_path.stat().st_size,
+    }
     for iso in ISOS:
         path = outputs / f"narrative_facts_{iso}.json"
         manifest_sources[f"narrative_facts_{iso}.json"] = {

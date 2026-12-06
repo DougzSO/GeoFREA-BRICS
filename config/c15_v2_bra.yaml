@@ -1,0 +1,18 @@
+# G25 / C15 V2 (D-76, D-77): plant-level ONS 2023 capacity factor against the modelled capacity factor, Brazil.
+# Kept outside settings.yaml and parameters.yaml, which the pipeline hashes. No threshold of acceptance exists (D-76).
+year: 2023                            # ONS generation year (D-62)
+hours_per_year: 8760                  # 2023 is a calendar year of 365 days; a plant must have every hour or it is flagged
+technologies:                         # ONS plant type prefix -> model technology -> SIGA generation type
+  wind_onshore: {ons_type_prefix: "EOLI", siga_type: "EOL"}
+  solar_pv: {ons_type_prefix: "FOTOV", siga_type: "UFV"}
+full_year_cutoff: "2023-01-01"        # SIGA entry into operation on or before this date keeps the plant in the full-year comparison; later entry is listed and excluded
+siga_phase: "Operação"                # SIGA phase accepted
+key_rule: "last segment 0N -> N, applied to the ONS key only (G24 diagnostic, ceg_crosswalk_normalized)"
+lat_bounds: [-34.0, 6.0]              # coordinate sanity bounds of Brazil; outside = flagged, never snapped
+lon_bounds: [-74.0, -34.0]
+bootstrap:                            # interval of the mean bias (plants resampled); engineering choice of 2026-12-06, no external primary source
+  draws: 5000
+  seed: 20261206
+  min_n: 5                            # below this n the interval is not reported (NA, reason stated)
+min_n_spearman: 3
+chunk_rows: 200000

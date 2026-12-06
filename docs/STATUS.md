@@ -10,7 +10,7 @@ before the pre-S5 push; the push is recorded in the external queue).
 
 <!-- session-start:begin -->
 - Phase: G32 full run (code frozen since the modernizations; D-67 and D-68). Last closed task: **G26** (DONE WITH SCOPE LIMITATION 2026-12-06, C15 closed as limited validation, `RESULTS_C15.md`; G25 C15 V2 for Brazil only, D-77 and L-65; G24, G30, G29, G28, G27, G23, G22, G32b and G21 closed). Next in queue order: **G31** (pre-freeze), not started; the external queue pointer follows the ledger (`status_sync.py`, no fixed task) and is on G31.
-- G32-S0, S1 and S2 done; S3 recorded done in the external queue (see note below); S4 done with one methodological caveat (D-69: D-49 validation of ZAF wind at capture 0.70 accepted by exception, not a pass); S5 partial (see the table).
+- G32-S0, S1 and S2 done; S3 recorded done in the external queue (see note below); S4 done with one methodological caveat (D-69: D-49 validation of ZAF wind at capture 0.70 accepted by exception, not a pass); S5 `COMPLETED_WITH_DEFERRED_G32B_ITEMS` (2026-12-03; the deferred item D11/A8 was resolved in G32b, see the table).
 - C13c DONE WITH SCOPE LIMITATION; C15 CLOSED WITH SCOPE LIMITATION; C16 and C17 pending. G17-G21 are post-release backlog, off the critical path.
 - Open owner items: OQ-07 DOI/version release metadata (G37/G38). OQ-03, OQ-05, OQ-06, OQ-08, OQ-18, OQ-25 and OQ-50 have recorded dispositions; OQ-48 was resolved 2026-12-03.
 - doc_sync: implemented; hooks installed locally; SessionStart and Stop proven by real events (including a Stop `block`).
@@ -48,7 +48,7 @@ outputs; a pipeline code change forces a repeat of G32.
   recorded in the queue, not a document checked here.
 
 - D-69 (2026-12-03): author-approved exception to D-49 for ZAF wind at capture 0.70 in G32-S4 only; the broader
-  question of the stability of the D-49 criterion is OQ-50 (OPEN). Never describe the D-49 validation as fully met.
+  question of the stability of the D-49 criterion was OQ-50, CLOSED WITH AUTHOR-APPROVED DEVIATION (D-69, 2026-12-03; not a PASS). Never describe the D-49 validation as fully met.
 
 ## Operational limitations
 
@@ -107,7 +107,8 @@ outputs; a pipeline code change forces a repeat of G32.
 | OQ-03 | CLOSED - D-29 | 60 weighted-Spearman pairs; maximum absolute rho 0.6615; none reaches 0.8. |
 | OQ-05 | CLOSED - SUPERSEDED BY D-40 | TOPSIS suitability is distinct from technical potential. |
 | OQ-06 | CLOSED - D-10 | Effective wind density is usable-land fraction multiplied by gross resource density. |
-| OQ-07 | PARTIALLY CLOSED | Discount-rate decision is D-44; DOI/version metadata remains assigned to G37/G38. |
+| OQ-07a | CLOSED - D-44 | ZAF discount rate: treated as a WACC range; the reading of the sources is D-44 (split from OQ-07, G31, 2026-12-06). |
+| OQ-07b | OPEN - G37/G38 | DOI/version inconsistency (20184266 vs 20344634) is decided with the release metadata. |
 | OQ-08 | CLOSED WITH SCOPE LIMITATION | C15 is limited validation, not full independent national validation. |
 | OQ-18 | CLOSED - SUPERSEDED | Current parameter register has 78 rows; four AUTHOR_ASSUMPTION entries remain explicit limitations. |
 | OQ-25 | CLOSED - N=2 ACCEPTED FOR WIND GRID | Owner accepted two eligible full-text studies on 2026-12-01 (D-10/L-19); reopen only if an eligible missing source is supplied. |

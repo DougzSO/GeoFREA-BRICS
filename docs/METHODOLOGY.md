@@ -38,7 +38,7 @@ primary-source entry yet and must not be cited in the manuscript until completed
   data errors (WDPA read in one of three parts; roads silently falling back to OSM).
 - **Source:** `GFB_AUDIT_REPORT.md` and `GFB_DATA_COVERAGE.md`.
 
-## D-04 WDPA. PROPOSED. Download and reading SUPERSEDED by D-63 and D-66 (2026-12-01)
+## D-04 WDPA. APPROVED (author, G13 verdict Q12, 2026-11-30; label applied in G31, 2026-12-06). Download and reading SUPERSEDED by D-63 and D-66 (2026-12-01)
 
 - **Superseded (G32-PREP, 2026-12-01):** the statement below, the rationale and the C5 and C6a notes record the
   first approach and are kept as history. What the pipeline does now is set by D-63 (one release, 2026-12, for the five
@@ -50,6 +50,9 @@ primary-source entry yet and must not be cited in the manuscript until completed
   of `wdpa_fractions.tif` and `wdpa_buffer_<km>km.tif` raise when the raster has no inputs record or one that differs
   from the release (`require_wdpa_rasters`). The hard exclusion (IUCN Ia, Ib, II) and the graded scores of Table S8 are
   not changed by this note. Source: D-63, D-66 and `docs/LIMITATIONS.md`.
+- **Superseded in part (G31, 2026-12-06):** the sentence "the graded scores of Table S8 are not changed" above is stale.
+  The graded protected-area scores were removed by D-31 (protected areas act only as exclusion levels); the code applies
+  exclusion levels only. Quote D-31, D-57 and D-66, not the graded scores.
 - **Statement:** New complete download of the five countries by code (Protected Planet API, token
   from environment variable), merging all parts (`shp_0..n`). Feature count is checked against the
   per-country Protected Planet statistic. Hard exclusion: IUCN categories Ia, Ib, II. Other
@@ -81,7 +84,7 @@ primary-source entry yet and must not be cited in the manuscript until completed
 - **Source of both notes:** terms summary pasted by the owner, not the full legal terms, read 2026-12-01
   (https://www.unep-wcmc.org/en/wdpa-data-license).
 
-## D-05 Roads. PROPOSED
+## D-05 Roads. APPROVED (author, G13 verdict Q12, 2026-11-30; label applied in G31, 2026-12-06)
 
 - **Statement:** GRIP4 for the five countries (single homogeneous source), with `regions_lookup`
   corrected and the regions needed to cover all of Russia added. No silent fallback: missing
@@ -111,7 +114,7 @@ primary-source entry yet and must not be cited in the manuscript until completed
 - **Source:** Meijer, J. R. et al. Global patterns of current and future road infrastructure.
   *Environmental Research Letters*, 2018. [ABNT pending].
 
-## D-06 Plant inventory. PROPOSED
+## D-06 Plant inventory. APPROVED (author, G13 verdict Q12, 2026-11-30; label applied in G31, 2026-12-06)
 
 - **Statement:** The Global Energy Monitor Global Integrated Power Tracker (local version
   2026-08-09) replaces the GPPD for thermal replacement and validation. The criterion "proximity to
@@ -120,7 +123,7 @@ primary-source entry yet and must not be cited in the manuscript until completed
   (R2.5) and the circularity of the validation (R4.4).
 - **Source:** Global Energy Monitor. *Global Integrated Power Tracker*, 2026-08-09. [ABNT pending].
 
-## D-07 Resource. PROPOSED (class rule decided in D-21)
+## D-07 Resource. APPROVED (author, G13 verdict Q12, 2026-11-30; label applied in G31, 2026-12-06). Class rule decided in D-21
 
 - **Statement:** Capacity factor read directly from rasters. Solar: Global Solar Atlas PVOUT
   (CF = PVOUT / 8760). Wind: Global Wind Atlas capacity factor IEC1/2/3, downloaded by code for the
@@ -137,7 +140,7 @@ primary-source entry yet and must not be cited in the manuscript until completed
 - **Source:** Global Solar Atlas (World Bank Group / Solargis); Global Wind Atlas (DTU / World Bank
   Group). [ABNT pending].
 
-## D-08 Russia. PROPOSED
+## D-08 Russia. APPROVED (author, G13 verdict Q12, 2026-11-30; label applied in G31, 2026-12-06). Superseded in part by D-20 and D-25
 
 - **Statement:** Russia is processed in longitude 0-360 (continuous, about 19.6 to 190 degrees),
   removing the seam at +/-180 degrees and reducing the grid from about 146 M to about 72 M cells.
@@ -148,8 +151,11 @@ primary-source entry yet and must not be cited in the manuscript until completed
 - **Source:** `GFB_DATA_COVERAGE.md`. No external source required.
 - **Correction (D-25):** the GSA PVOUT raster has data in Russia only up to about 60N, not up to 65N. The solar mask is
   the measured data limit of PVOUT (D-25), not 65N.
+- **Superseded in part (G31, 2026-12-06):** the longitude range "about 19.6 to 190 degrees" is stale. The code masks Russia
+  east of 180 E for all technologies (D-20 extension; `config/settings.yaml`, `harmonize/masks.py`) and solar north of 60 N
+  (D-25). Quote D-20 and D-25.
 
-## D-09 Land cover. PROPOSED
+## D-09 Land cover. APPROVED (author, G13 verdict Q12, 2026-11-30; label applied in G31, 2026-12-06)
 
 - **Statement:** ESA WorldCover 2020 v100 (what exists on disk), missing tiles of the same
   version. The article text is corrected accordingly.
@@ -161,23 +167,26 @@ primary-source entry yet and must not be cited in the manuscript until completed
   degrees the same way for every country; the 100 m source is a limitation (L-05).
 - **Source:** Zanaga, D. et al. ESA WorldCover 10 m 2020 v100. Zenodo, 2021. [ABNT pending].
 
-## D-10 Criteria. PROPOSED, with an OPEN part
+## D-10 Criteria. APPROVED (author, G13 verdict Q12, 2026-11-30; label applied in G31, 2026-12-06). Superseded in part by D-31 to D-35. OPEN part closed by D-29
 
 - **Statement:** Criteria kept: resource (CF), terrain (slope plus TRI), land cover, graded
   protected areas, proximity to water bodies, transmission grid, roads. Removed: biomass, existing
   plants, population, seismic, OWA, GHG/MACC, transport. The grid-plus-roads merge is decided after
   the correlation matrix (Command 8).
+- **Superseded in part (G31, 2026-12-06):** the criteria list above is the pre-D-31 design. The code has four TOPSIS
+  criteria (resource, terrain, grid, road, D-34 and D-35); land cover enters only through usable fractions (D-32), protected
+  areas only as exclusion levels (D-31) and water as an exclusion buffer (D-33).
 - **OPEN part:** whether grid and roads merge; pairs with |rho| >= 0.6 and >= 0.8 go to
   `OPEN_QUESTIONS.md`.
 - **Source:** Reviewer comment R2.5. No external source required for the removals.
 
-## D-11 Demand, capacity and generation. PROPOSED
+## D-11 Demand, capacity and generation. APPROVED (author, G13 verdict Q12, 2026-11-30; label applied in G31, 2026-12-06)
 
 - **Statement:** Demand, installed capacity and generation by country and source come from Ember
   (open annual data), acquired by code, for the sanity tests and the Discussion (R2.1, R2.2).
 - **Source:** Ember. *Yearly electricity data*. [ABNT pending].
 
-## D-12 Sensitivity. PROPOSED
+## D-12 Sensitivity. APPROVED (author, G13 verdict Q12, 2026-11-30; label applied in G31, 2026-12-06)
 
 - **Statement:** (i) Weight uncertainty by perturbation of pairwise comparisons, rejecting CR > 0.10,
   producing P(pixel in the top 25%) per pixel (D-40); (ii) parametric uncertainty by Monte Carlo with independent
@@ -193,7 +202,7 @@ primary-source entry yet and must not be cited in the manuscript until completed
   (proposal: P >= 0.9 / 0.5 / 0.1). The values are `OPEN`.
 - **Source:** Reviewer comment R2.7.
 
-## D-14 Manuscript numbers. PROPOSED
+## D-14 Manuscript numbers. APPROVED (author, G13 verdict Q12, 2026-11-30; label applied in G31, 2026-12-06)
 
 - **Statement:** Every number cited in the manuscript comes from `outputs/manuscript_numbers.json`,
   generated by the pipeline. No sentence uses a hand-typed number.
@@ -294,7 +303,7 @@ primary-source entry yet and must not be cited in the manuscript until completed
 ## D-20 Arctic mask for Russia. APPROVED (author, 2026-11-23)
 
 - **Statement:** For all technologies, Russia is masked north of 78N and the masked area is
-  reported (km2 and share of the national area). Solar remains masked north of 65N (D-08).
+  reported (km2 and share of the national area). Solar remains masked north of 65N (D-08) [stale, G31 2026-12-06: the solar mask is 60N, D-25 and `settings.yaml`].
 - **Rationale:** The northernmost land cover and elevation tiles are not needed for areas that no
   project will use, and GRIP and GSA coverage is absent there. Dispenses WorldCover tiles north of
   78N and Copernicus DEM tiles above 79.5N. The mask is excluded from the "no NaN in the eligible
@@ -351,7 +360,7 @@ primary-source entry yet and must not be cited in the manuscript until completed
   the full copy within 1% in area.
 - **Source:** Protected Planet (UNEP-WCMC and IUCN) [ABNT pending].
 
-## D-23 Spatial harmonization. PROPOSED (Command 7)
+## D-23 Spatial harmonization. APPROVED (author, G13 verdict Q12, 2026-11-30; label applied in G31, 2026-12-06). Originally PROPOSED (Command 7)
 
 - **Statement:**
   - Each country has its own grid of 0.01 degree cells aligned to multiples of the resolution, sized exactly as
@@ -421,7 +430,7 @@ primary-source entry yet and must not be cited in the manuscript until completed
 - **Source:** HORN, B. K. P. Hill shading and the reflectance map. *Proceedings of the IEEE*, v. 69, n. 1, p. 14-47,
   1981.
 
-## D-28 Exclusion by area fraction. PROPOSED (thresholds OPEN)
+## D-28 Exclusion by area fraction. SUPERSEDED by D-30 to D-36 (author, G13 verdict Q12, 2026-11-30; label applied in G31, 2026-12-06). Was PROPOSED (thresholds OPEN)
 
 - **Statement:** For each pixel and technology the available fraction is
   `f_avail = f_lc_compatible x (1 - f_IUCN_Ia/Ib/II) x f_slope<=limit x (1 - f_water)`, with
@@ -561,6 +570,8 @@ primary-source entry yet and must not be cited in the manuscript until completed
 ## D-37 Power density basis. APPROVED (author, 2026-11-23). Closes OQ-22
 - **Statement:** `rho` is a density per project area; `f_avail` is the fraction of land that can host projects (definition of
   HOOGWIJK et al., 2004). Capacity = `A(phi) x f_avail x rho`, with no double counting. Onshore wind 3 / 4 / 5 MW/km2 stays PROPOSED.
+- **Superseded in part (G31, 2026-12-06):** the onshore wind range 3 / 4 / 5 MW/km2 is stale. `config/parameters.yaml` carries
+  2.8 / 3.5 / 5.0 MW/km2 (adopted by the author, Command 8d review); the manuscript quotes the configuration values.
 - **Source:** HOOGWIJK et al. (2004); DENHOLM et al. (2009); EUREK et al. (2017).
 
 ## D-38 Usable fraction of a class. APPROVED (author, 2026-11-23). Closes OQ-23
@@ -753,6 +764,20 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   - **Executed factors:** potential outputs (12): power density, slope limit, water buffer, minimum CF (theta), usable fractions (aggregate), protection scenario, CAPEX, fixed O&M, WACC, lifetime, spur line, POI; outputs: available area, GW, TWh/yr, median LCOE (the area and TWh outputs were added to the GW and LCOE outputs named in the statement). Displacement outputs (15 factors): the same list **without fixed O&M**, plus firming adder, thermal efficiency, fossil fleet capacity factor and emission factor; outputs: share of fossil generation displaced, MtCO2/yr and energy purchased.
   - **Differences and cautions (carried into the approval):** (i) fixed O&M is not a factor of the displacement design; (ii) the potential design ran at N = 512 with no doubling (all pairs converged at the start); (iii) BRA displaced share: the code marks it estimable and converged in this run (sum S1 0.82, change of ST 0.047 against the criterion 0.05), whereas it was non-estimable in the earlier run `C14_FIXED_20261126_A`; the sum of S1 is checked only against its upper bound, so 0.82 passes and reflects interaction; (iv) the sums of S1 of IND onshore wind (0.885 to 0.898 for area, GW and TWh) and of RUS displacement (1.03 to 1.06) are inside the tolerance; (v) the property of (c) that the purchase pass reproduces `investment_<ISO>.json` on the pipeline draws was not re-verified in this task; (vi) the generated `RESULTS_C14.md` shows "none above 0.01" in the leading-factor cells of the median LCOE rows and omits the economic factors, while the JSON files give the indices (for example BRA solar: WACC ST 0.55, CAPEX 0.36); quote the JSON for the LCOE indices, not that column. The ten protected C14 files were only read.
   - **Reading of the results:** S1 and ST are shares of the **variance of the output under the parameter ranges**, not shares of the cost. They must not be written as the percentage composition of the LCOE (R4.4, `ADDRESSED_WITH_SCOPE_LIMITATION`; L-62).
+- **Errata (dated 2026-12-06, G31; decision Q2 of the G13 dossier; drafted in G30; no code change, no new run; the original statement below stays unchanged):**
+  1. **Fossil fleet capacity factor.** The statement says every factor uses the configuration range with the triangular shape.
+     The fossil fleet capacity factor is the exception: it is one quantile `u` in [0, 1] shared by all units, mapped linearly
+     between the minimum and the maximum of the Ember capacity factor of the fleet over the latest three years
+     (`competitiveness.ember_years`), separately for coal and gas: `CF = min + u x (max - min)`. This is a uniform distribution
+     between the minimum and the maximum, with no mode; the central value of the pipeline is the midpoint (`u` = 0.5), not
+     the latest year. Code: `sensitivity/model.py` (`unit_params`, `thermal_values`), `economics/competitiveness.py` (`fleet_cf`).
+  2. **Complete list of outputs.** Potential design (per country x technology): available area (km2), technical capacity (GW),
+     annual energy (TWh/yr), median LCOE (USD/MWh). Displacement design (reference budget, 1% of GDP for ten years): share of
+     fossil generation displaced, MtCO2/yr avoided, annual renewable energy purchased (TWh), and the budget-saturation flag.
+     Code: `CountryModel.potential_and_lcoe` and `CountryModel.displacement`.
+  3. **Shared quantiles.** One quantile for the thermal efficiency of all units (each unit keeps its own range) and one for
+     the emission factor of coal and gas, as in the statement.
+  Verification status: read from code in G30; the run record `sobol_<ISO>.json` was not reopened (protected run directory).
 
 - **Statement:** variance-based global sensitivity (Saltelli sampling, Sobol indices S1 and ST, SALib) of the headline outputs, per country: technical potential (GW) and median LCOE of the available area per technology, and, at the reference scenario of D-55 (1% of the GDP for ten years, D-54), the share of the fossil generation displaced and MtCO2/yr avoided. (a) The factors are the parameters already in range in the configuration, varied over the same ranges and with the same triangular shape (D-43, D-46) as the Monte Carlo: the usable fractions of the land-cover classes as **one aggregate factor per technology** (every class at the same quantile of its own range), power density, slope limit, water buffer, minimum capacity factor (D-41), protection scenario (categorical with the probabilities of D-31), CAPEX, fixed O&M, WACC, lifetime, connection (spur line), POI, and, for the displacement outputs, the firming adder, the thermal efficiency (one quantile for all the classes), the fossil fleet capacity factor and the emission factor (one quantile for coal and gas). (b) Fuel prices and the scale of the perturbation of the AHP weights are **not sampled**: the fuel prices enter only the short-run marginal cost (competitiveness and break-even carbon price of Commands 13 and 13b), and the AHP weights only the suitability ranking P(top 25%) of Command 10; none enters the available area, the LCOE or the purchase order of D-54, so a sampled index would be zero by the definition of the function and would add nothing. (c) The model is the same code path as the pipeline, evaluated for batches of parameter sets from the tables by bin (Command 11), the joint tables (12a) and the coarse cells (13); no raster is reprocessed; the purchase pass reproduces `investment_<ISO>.json` exactly on the pipeline draws. For the displacement outputs the two technologies move together (group sensitivity: the factor of the same name is the same quantile in solar PV and wind), because they share the thermal units and the budget; the potential and LCOE outputs are per technology. (d) N is the base sample of the design (no second order, N x (k + 2) evaluations), doubled until the largest change of ST between N/2 and N is below 0.05; the first N/2 base points of the design are a valid design of N/2; S1 and ST with 95% bootstrap intervals; the sum of S1 is checked against 1 plus a tolerance (AUTHOR_ASSUMPTION, `settings.yaml`). (e) RNG by D-17: the seed of every design comes from the stream `sobol_<output>` of the country x technology; a numerical test of the independence of the streams (rank correlation across countries, technologies and analyses) and of the same-seed pattern of the code of source A (two calls of `default_rng(42).triangular` with different parameters are perfectly rank-correlated) is run before any statement about it. (f) Variance decomposition of the spatial LCOE (R4.3): total variance of the LCOE of the cells of the joint table (area weights at the central parameters) under the economic draws, into economic parameters, location, the resource alone (CF bin), the connection alone (distance bin) and the interaction.
 - **Source:** SOBOL, I. M. Global sensitivity indices for nonlinear mathematical models and their Monte Carlo estimates. Mathematics and Computers in Simulation, v. 55, p. 271-280, 2001; SALTELLI, A. et al. Variance based sensitivity analysis of model output. Design and estimator for the total sensitivity index. Computer Physics Communications, v. 181, p. 259-270, 2010; HERMAN, J.; USHER, W. SALib: an open-source Python library for sensitivity analysis. Journal of Open Source Software, v. 2, n. 9, 2017.
@@ -1259,6 +1284,41 @@ The current `PARAMETER_SOURCES` register has 78 rows: 4 AUTHOR_ASSUMPTION, 11 PA
 ## D-69 explanation ? ZAF wind at capture rate 0.70
 
 For South African onshore wind at capture rate 0.70, the eligible capacity lies close to the competitiveness threshold. Near that threshold, the median capacity in the scenario is relatively small, so an approximately 2.2 GW absolute difference between the pairing approximation and full recomputation becomes a larger relative difference. The same absolute difference is only about 0.15% of the 1,464.3 GW technical capacity, but the D-49 comparison is relative to the smaller scenario capacity. The observed criterion value is 2.725793627%, above the unchanged 2% tolerance. This is an author-approved deviation confined to G32-S4, not a validation pass and not a change to D-49.
+
+## G31 documentation notes (2026-12-06; documentation only, no decision, no code change)
+
+Closes the ten documentary discrepancies recorded in the G30 traceability report (2.1 to 2.6, 6.1 to 6.4). Where a note is
+not inline in the decision it concerns, it is here.
+
+1. (2.1, 6.1) The protected-area bullet of plan section 5.5 is stale: the graded score `S_protected = 1 - sum f_g (1 - score_g)`
+   was replaced by D-31, and "points do not enter fractional composition" was replaced by D-66 (points with a reported area
+   enter the base as geodesic circles; only points without area are left out). The manuscript quotes D-31, D-57 and D-66,
+   never that plan bullet.
+2. (2.2) D-04 and D-10: inline notes above.
+3. (2.3) D-08 and D-20: inline notes above (180 E east mask; solar north limit 60 N, D-25).
+4. (2.4) `BIT_RUS_SOLAR_65N` in `harmonize/masks.py` is a legacy label of the 60 N mask. Cosmetic; a rename is a code change and
+   would force a G32 repeat, so it is only noted.
+5. (2.5) D-37: inline note above (wind 2.8 / 3.5 / 5.0 MW/km2).
+6. (2.6) D-56: errata above.
+7. (6.2) The comment at `schemas.py:338` ("cumulative avoided CO2 = annual x (horizon - 1) / 2") holds only for
+   `operating_lag_years = 1`, the configured value; the code formula is general. The manuscript quotes the formula, not the comment.
+8. (6.3 and observation 3.1) `HOURS_PER_YEAR` is defined in three modules (`potential/tables.py`, `suitability/uncertainty.py`,
+   `core/constants.py`) next to `competitiveness.constants.hours_per_year`; `8.76`, `8760.0` and `24.0` are literals in
+   `lcoe.py`, `model.py` and `criteria/core.py`; `CR_LIMIT = 0.10` is a literal in `suitability/core.py`. All agree with the
+   configuration and are unit or method constants. Moving them to config is a code change (forces a G32 repeat), so it is
+   recorded here and not changed.
+9. (6.4) `retirement.reference_year` (2024, ages) and `retirement.base_year` (2024, USD) are separate keys with the same value;
+   `fx_price_year` is 2025. Keep them separate in the text.
+10. (observation 3.2) The central fossil fleet capacity factor is the midpoint of the minimum and the maximum of the last three
+    Ember years (see the D-56 errata), not the latest year.
+11. (D-14, `manuscript_numbers.json`, checked read-only in G31) The G32 file (`data_g32/outputs/manuscript_numbers.json`,
+    generated 2026-12-03T15:34:06Z, 11,476 numbers, SHA-256 prefix `1b5ca2f6b257f695`, identical to the S5 staging copy) has a
+    non-empty `source`, `unit` and `command` for every entry. The `source` is a path relative to the data root plus a key. For
+    3,250 Sobol entries it reads `outputs/qc/sobol_<ISO>.json`, a path that does not exist under the G32 data root because the
+    Sobol run records live in the protected C14 run directory (the generator was run with `--c14-dir`). The other 38 source files
+    resolve. The file was not regenerated in G31: regeneration writes into the data root that holds the G32 evidence, and recording
+    the run directory in `source` is a code change that would force a G32 repeat. For the freeze (G33), cite the run identifier
+    next to the Sobol sources; do not rewrite the file by hand.
 
 <!-- status-projections:begin -->
 ## Automatically projected states from STATUS.md

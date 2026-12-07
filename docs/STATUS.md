@@ -9,9 +9,9 @@ Last checked: 2026-12-03 against Git `a5470dd` on `main` (six local commits ahea
 before the pre-S5 push; the push is recorded in the external queue).
 
 <!-- session-start:begin -->
-- Phase: G32 full run (code frozen since the modernizations; D-67 and D-68). Last closed task: **G31** (DONE 2026-12-06, pre-freeze documentation; G26 closed C15 as limited validation, `RESULTS_C15.md`; G25 C15 V2 for Brazil only, D-77 and L-65; G24, G30, G29, G28, G27, G23, G22, G32b and G21 closed). Next in queue order: **G33** (C16 scientific freeze; needs the owner's final review), not started; the external queue pointer follows the ledger (`status_sync.py`, no fixed task) and is on G33.
+- Phase: G32 full run (code frozen since the modernizations; D-67 and D-68). Last closed task: **G31** (DONE 2026-12-06, pre-freeze documentation; G26 closed C15 as limited validation, `RESULTS_C15.md`; G25 C15 V2 for Brazil only, D-77 and L-65; G24, G30, G29, G28, G27, G23, G22, G32b and G21 closed). **G33** (C16 freeze of the G32 baseline) closed 2026-12-06 as DONE WITH OWNER ACCEPTED LIMITATIONS (D-78; no final post-G32 manuscript text, tests not run, T1 absent). **G33b** (controlled cleanup under the approved plan) closed 2026-12-07 as DONE WITH OWNER ACCEPTED LIMITATIONS (item 9b kept in place by owner decision). Next: **G34** (C17, not started); the external queue pointer follows the ledger (`status_sync.py`, no fixed task) and is on G34.
 - G32-S0, S1 and S2 done; S3 recorded done in the external queue (see note below); S4 done with one methodological caveat (D-69: D-49 validation of ZAF wind at capture 0.70 accepted by exception, not a pass); S5 `COMPLETED_WITH_DEFERRED_G32B_ITEMS` (2026-12-03; the deferred item D11/A8 was resolved in G32b, see the table).
-- C13c DONE WITH SCOPE LIMITATION; C15 CLOSED WITH SCOPE LIMITATION; C16 and C17 pending. G17-G21 are post-release backlog, off the critical path.
+- C13c DONE WITH SCOPE LIMITATION; C15 CLOSED WITH SCOPE LIMITATION; C16 DONE WITH OWNER ACCEPTED LIMITATIONS (G33); C17 pending (G34). G17-G21 are post-release backlog, off the critical path.
 - Open owner items: OQ-07b DOI/version release metadata (G37/G38). OQ-03, OQ-05, OQ-06, OQ-08, OQ-18, OQ-25 and OQ-50 have recorded dispositions; OQ-48 was resolved 2026-12-03.
 - doc_sync: implemented; hooks installed locally; SessionStart and Stop proven by real events (including a Stop `block`).
 <!-- session-start:end -->
@@ -36,7 +36,8 @@ before the pre-S5 push; the push is recorded in the external queue).
 | C13b | DONE WITH LIMITATION L-36 (G31, 2026-12-06; decision Q5) | Also L-32 and L-37; evidence [RESULTS_C13b.md](RESULTS_C13b.md). |
 | C13c | DONE WITH SCOPE LIMITATION (G31, 2026-12-06; decision Q6) | G14 verified the BRA/ZAF P(top 25%) rasters (L-39 CLOSED). Anchors (i) to (iii) missing or regional (OQ-35 to OQ-40), BRA provisional (PDE 2034), IND upper bound only (L-36); evidence [RESULTS_C13c.md](RESULTS_C13c.md). |
 | C15 | CLOSED WITH SCOPE LIMITATION (G26, 2026-12-06) | Limited validation only (V2 Brazil, D-77, L-65); [RESULTS_C15.md](RESULTS_C15.md). The literal ONS-SIGA crosswalk is 0 of 349; 317 of 349 suffix-normalized key matches are diagnostic, not a validation ([DATA_MANIFEST.md](DATA_MANIFEST.md)). |
-| C16, C17 | Pending | Same |
+| C16 | DONE WITH OWNER ACCEPTED LIMITATIONS (G33, 2026-12-06) | [METHODOLOGY.md](METHODOLOGY.md) D-78; G33 row of the ledger below. |
+| C17 | Pending (G34) | External queue |
 | G17-G21 | Post-release backlog; not done, not blocking G32 | External queue |
 
 Queue order in force (owner decision, 2026-12-01): G32-S0..S5, G32b, G22, G23, G27, G28, G29, G30,
@@ -53,6 +54,12 @@ outputs; a pipeline code change forces a repeat of G32.
 
 - D-69 (2026-12-03): author-approved exception to D-49 for ZAF wind at capture 0.70 in G32-S4 only; the broader
   question of the stability of the D-49 criterion was OQ-50, CLOSED WITH AUTHOR-APPROVED DEVIATION (D-69, 2026-12-03; not a PASS). Never describe the D-49 validation as fully met.
+
+- **Future deliverables (registered 2026-12-06, not created):** after the controlled cleanup, the new full run and the comparative audit,
+  `MANUSCRIPT_DRAFT.md` and `SUPPLEMENTARY_MATERIAL_DRAFT.md` (Markdown, English), built only from the approved results of the new run, the documented methods,
+  the bibliographic sources and the project traceability. They are technical support documents for the author's rewriting, not submission versions;
+  no invented result, reference, DOI or claim, and gaps and pending decisions are marked. Their relation to queue item G35 is for the author to decide.
+- C16 baseline: the frozen G32 package precedes the cleanup and the new run; it is never altered (a change needs a new freeze version with a change log).
 
 ## Operational limitations
 
@@ -128,7 +135,9 @@ outputs; a pipeline code change forces a repeat of G32.
 | G26 | DONE WITH SCOPE LIMITATION (2026-12-06) | C15 closed as limited validation, accepted by the author: [RESULTS_C15.md](RESULTS_C15.md) holds the V1-V4 classification, the V2 BRA numbers (wind n = 12, solar n = 2), the crosswalk evidence and the list of claims to soften or remove (commit 1adde9f). No full independent national validation is claimed. Documentation only, apart from the explicit `manual_override` for this one hand-written file in `doc_sync` (`docs/RESULTS_C*.md` stay generated). |
 | G31 | DONE (2026-12-06) | Pre-freeze, documentation only (no code, config, pipeline or data change; G32 and G33 untouched): D-56 errata, Q12 labels, L-66, OQ-07 split (OQ-07a closed, OQ-07b open for G37/G38), C7, C8b, C8c, C13b and C13c closures with evidence (rows above), D-29 text checked and already current, Sobol provenance recorded in [METHODOLOGY.md](METHODOLOGY.md) G31 note 11 (run `G32S4_FIVE_20261203`; the 3,250 entries are not rewritten), [CLAIM_NUMBER_TABLE.md](CLAIM_NUMBER_TABLE.md) kept as a draft (frozen only at G33), `docs/` paths unchanged by owner decision. Evidence: commit `b2e59ac` (intermediate part) and the uncommitted diff of this session. |
 | G32 | COMPLETED_WITH_OWNER_ACCEPTED_LIMITATIONS (2026-12-06) | 65 passed, 1 skipped, 0 failed in the data tests on an isolated copy; official root hashes unchanged; skipped scope-mask test is not a pass; L-67, D-69 and WDPA caveats kept. |
-| G33 | NEXT_NOT_STARTED | Próxima tarefa da fila vigente; ainda não executada. |
+| G33 | DONE WITH OWNER ACCEPTED LIMITATIONS (2026-12-06) | C16 closed as the preservation of the G32 baseline (label `DONE_WITH_OWNER_ACCEPTED_LIMITATIONS`; D-78), not as a statement that every scientific and documentary criterion is met. Freeze `freeze/C16_20261206` of the G32 data root, integrity re-verified read-only: 540 of 540 SHA256SUMS entries, 529 of 529 copies equal, all 929 root files rehashed with 0 differences, 11,476 numbers traced (11,463 match, 0 mismatch, 10 ratios not recomputed, 3 resolved by hand). The 625 files of the disposable data-test copy and the 929 files of the root inventory have different origins and are not reconciled (P-08). Not run: the suite and data tests (queue rule 4; existing evidence cited, not re-verified). Kept pending, not PASS: P-01 no final post-G32 manuscript text (deliberately moved to the later scientific update and drafting stage), P-02 official-versus-G32 C14 reference list, P-03 T1 not generated, P-05 tests, P-06 OQ-07b, P-08. No pipeline, C14 or Sobol run. Build lineage (two script versions, builder copy is the final one) is in the closure report; the sealed package was not altered. |
+| G34 | NEXT_NOT_STARTED | C17, in a new session: traceability matrix and selective reproduction, without rerunning C14/Sobol (master plan section 8, with the C17 pending items of `GFB_COMANDOS_v2.md`). Single audit; end of the computational framework (plan section 11 A); depends on G33. Not started. |
+| G33b | DONE WITH OWNER ACCEPTED LIMITATIONS (2026-12-07) | Label `DONE_WITH_OWNER_ACCEPTED_LIMITATIONS`. Owner decision, 2026-12-07: the 18 files of item 9b stay where they are, to keep the match with the C16 freeze inventory. Open maintenance item: `scripts/freeze/build_c16_freeze.py` reads two G28 CSVs at their old path (sealed package not altered). Executed 2026-12-07: items 0, 1, 2, 4, 6, 7, 8, 9a, 10 and the hardlink deduplication of the approved plan executed (650 files moved, none lost; 110 pairs, 7,426,762,067 bytes deduplicated). C16 freeze (540 entries), G32 root (929 files) and the official C14 run (14 files) hashed identical before and after. Not executed (not authorized): 3a-3c, 5, 9c, 11. Path mapping and read-only caveat in [METHODOLOGY.md](METHODOLOGY.md) (G33b data cleanup). No pipeline, test of data, C14 or Sobol run. Evidence: external audit folder `GFB_CLEANUP_20261206` (`G33B_REPORT.md`). |
 | C13c | DONE WITH SCOPE LIMITATION | Owner decision Q6 and G14 evidence verify P(top 25%) rasters for BRA/ZAF; L-39 closed after verification. |
 | C15 | CLOSED WITH SCOPE LIMITATION | 0/349 literal ONS-SIGA exact matches; 317/349 normalized candidates are diagnostic only. |
 <!-- status-ledger:end -->

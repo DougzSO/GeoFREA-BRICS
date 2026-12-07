@@ -1277,6 +1277,13 @@ Hudson (2015) is supplied.
 - **Mechanism:** `scripts/validation/c15_v2_bra/c15_v2_bra.py`, `config/c15_v2_bra.yaml`, tests in `tests/test_c15_v2_bra.py`; output in a new `run_<stamp>` under `outputs/validation/C15/V2/BRA/` of the G32 data root. No change to model code, pipeline config or existing outputs; C14 untouched.
 - **Source:** author approval of 2026-12-06; D-62, D-76, D-07, D-21; `C15_VALIDATION_PROTOCOL.md` sections 3, 4 (V2), 5 and 7; OPERADOR NACIONAL DO SISTEMA ELÉTRICO. Geração por usina em base horária: 2023. ONS open data; AGÊNCIA NACIONAL DE ENERGIA ELÉTRICA. SIGA, snapshot of 2026-11-26.
 
+## D-78 C16 freeze scope and form (G33). APPROVED (author, 2026-12-06); freeze accepted with limitations (G33, 2026-12-06)
+
+- **Statement:** (1) **Scope:** the freeze covers the numerical artifacts, methods, figures, tables, configuration, code state and evidence available at G32/G33. There is no final post-G32 manuscript text; `GeoFREA-BRICS v2.docx` and its SM v2 (2026-11-30) enter only as historical references labelled PRE-G32, never as reconciled text, and the absence of the final text is a recorded pending item. (2) **Form:** a new directory `freeze/C16_20261206` of the G32 data root with physical copies of the selected artifacts (SHA-256 of source and copy) and a SHA-256 manifest of every file of the official G32 root without duplicating it. (3) **Lineage:** `outputs/manuscript_numbers.json` is not rewritten; the frozen claim/number table records, per entry, the resolved source file, its SHA-256 and the producer script, and marks the two known source-path divergences (3,250 Sobol entries resolved to the G32 C14 run `G32S4_FIVE_20261203`; 300 level (a) entries resolved to `outputs/qc/competitiveness_level_a/`). (4) **C14:** not run; the official run `C14_FIXED_20261126_A` and the G32 run are both copied; which outputs keep the official run as reference (plan item 7) is not decided here. (5) **Tests:** the suite and the data tests are run only if the queue rule 4 allows; otherwise the limitation is recorded and the existing evidence is cited. C16 is `DONE` only after the author's explicit acceptance of the frozen presentation.
+- **Rationale (author):** freeze what exists and is verifiable now, record what is missing as pending, and never present a pre-G32 text or an unrun test as current evidence.
+- **Mechanism:** `scripts/freeze/build_c16_freeze.py` (reads only; refuses an existing destination). No pipeline, C14, Sobol, model code, config or promoted JSON change.
+- **Source:** author decision of 2026-12-06 (G33); master plan section 7; D-14, D-69, D-70, D-75, L-67.
+
 ## 2026-12-05 PARAMETER REGISTER AMENDMENT
 
 The current `PARAMETER_SOURCES` register has 78 rows: 4 AUTHOR_ASSUMPTION, 11 PARTIAL, 12 PROPOSED, 42 REMOVED, 9 STRUCTURAL and 0 NO_SOURCE. These replace stale earlier totals. The four AUTHOR_ASSUMPTION entries remain explicit limitations, not source-verified values. OQ-18 is closed as superseded by the current register, not because every parameter has an external source.
@@ -1329,6 +1336,31 @@ not inline in the decision it concerns, it is here.
     is in the S5 staging root (`data_g32_s5_staging_20261203`), kept as immutable evidence. The directory was located by name
     only; it was not opened, because it is a protected run directory. The official reference run
     `C14_FIXED_20261126_A` is a different run and is not the source of these entries.
+
+## G33b data cleanup: path mapping (2026-12-07; record only, no methodological decision, no code change)
+
+Owner decision, 2026-12-07: G33b closes as `DONE_WITH_OWNER_ACCEPTED_LIMITATIONS`. The 18 files of
+`data_g32/figures/manuscript/tables/run_20261203_114700_861559` (plan item 9b) stay in place to keep the match with the
+C16 freeze inventory. The permanent exceptions and the items not authorized (3a-3c, 5, 9c, 11) are preserved.
+
+Earlier records name the old paths and are not edited; read them with this mapping (all relative to the GFB data root,
+not to the G32 data root). Per-file SHA-256 is in `evidence/MOVED_item*.csv`.
+
+| Old path | Current path |
+|---|---|
+| `data_g32_s5_staging_20261203`, `data_g32_rus_rebuild` (the latter is `isolated_root` in `rus_rebuild_provenance_20261203.json`) | `evidence/` plus the same name |
+| `manifests/pre_F2_regeneration_20261125_153658` | `evidence/pre_F2_regeneration_20261125_153658` |
+| `outputs/g23_external_validation_2023_attempt1_noexpl`, `outputs/g23_harmonized_2023_attempt1_gapcheck_bug` | `evidence/g23_attempts/` |
+| `figures/G28_*` (three backups, regeneration manifest, removal log) | `evidence/G28/` |
+| `figures/fig1-schematic*.png` | `evidence/figures_draft/` |
+| `figures/manuscript/tables/run_20261127_*` | `evidence/tables_old/` |
+| `figures/{c9,c10,c11,c12,c13,c13b}` | `evidence/legacy_20261126/figures/` |
+
+- 110 files of the parent root (14 ONS, 27 `raw_new`, 69 `interim` rasters) are now NTFS hardlinks of the identical files of
+  `data_g32` (`evidence/DEDUP_*.csv`). Both paths stay valid; the files are read-only because the two names share content and attributes.
+  A run on the parent root that rewrites one of them will fail and must use another root.
+- Open maintenance item: `scripts/freeze/build_c16_freeze.py` reads the two G28 CSVs at their old path; the sealed C16
+  package was not altered.
 
 <!-- status-projections:begin -->
 ## Automatically projected states from STATUS.md

@@ -114,6 +114,38 @@ def test_table_3_note_states_weighting(tmp_path, monkeypatch):
     assert "sum(displaced TWh) / sum(implied baseline fossil TWh)" in md
 
 
+def _append_brics5_rows(path):
+    with path.open("r", encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+        fields = list(rows[0])
+    rows += [{"country": "BRICS-5", "feature": f"summary_{k}", "value1": "", "value2": 1.0}
+             for k in range(6)]
+    _write_csv(path, fields, rows)
+
+
+def test_brics5_rows_in_d55_csv_do_not_break_coverage(tmp_path, monkeypatch):
+    """G28 added BRICS-5 summary rows to fig8_d55_data.csv; the G32 root must not stop the generator."""
+    _build_root(tmp_path)
+    reference = _run(tmp_path, monkeypatch)
+    ref_csv = (reference / "main" / "table_3_d55_allocation_thermal_displacement.csv").read_bytes()
+    _append_brics5_rows(tmp_path / "figures" / "manuscript" / "data" / "fig8_d55_data.csv")
+    import shutil
+    shutil.rmtree(tmp_path / "figures" / "manuscript" / "tables")
+    run = _run(tmp_path, monkeypatch)
+    assert (run / "main" / "table_3_d55_allocation_thermal_displacement.csv").read_bytes() == ref_csv
+
+
+def test_brics5_rows_in_another_source_still_raise(tmp_path, monkeypatch):
+    _build_root(tmp_path)
+    p = tmp_path / "figures" / "manuscript" / "data" / "fig7_data.csv"
+    with p.open("r", encoding="utf-8", newline="") as f:
+        rows = list(csv.DictReader(f))
+    rows.append(dict(rows[0], country="BRICS-5"))
+    _write_csv(p, list(rows[0]), rows)
+    with pytest.raises(ValueError, match="expected countries"):
+        _run(tmp_path, monkeypatch)
+
+
 def test_exact_theta_inconsistent_with_curve_csv_raises(tmp_path, monkeypatch):
     _build_root(tmp_path, theta_high_json=0.2)
     with pytest.raises(ValueError, match="exact threshold"):

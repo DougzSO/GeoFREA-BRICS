@@ -224,6 +224,10 @@ def main():
         ("D-55 spatial allocation", spatial),
     ):
         countries = {r["country"] for r in rows}
+        if name == "D-55 spatial allocation":
+            # G28 added BRICS-5 summary-card rows to fig8_d55_data.csv; they are not a country
+            # (the tables filter this CSV by country), so they do not count for coverage.
+            countries.discard("BRICS-5")
         if countries != set(ISOS):
             raise ValueError(
                 f"{name}: expected countries {ISOS}, found {sorted(countries)}"

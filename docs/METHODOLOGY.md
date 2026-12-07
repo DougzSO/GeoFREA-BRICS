@@ -1314,7 +1314,8 @@ not inline in the decision it concerns, it is here.
 11. (D-14, `manuscript_numbers.json`, checked read-only in G31) The G32 file (`data_g32/outputs/manuscript_numbers.json`,
     generated 2026-12-03T15:34:06Z, 11,476 numbers, SHA-256 prefix `1b5ca2f6b257f695`, identical to the S5 staging copy) has a
     non-empty `source`, `unit` and `command` for every entry. The `source` is a path relative to the data root plus a key. For
-    3,250 Sobol entries it reads `outputs/qc/sobol_<ISO>.json`, a path that does not exist under the G32 data root because the
+    3,250 per-country Sobol entries (5 countries x 650; the two entries of `sobol_independence.json` bring the Sobol total of the
+    file to 3,252, and the pre-G32 file had 3,190, with 588 for BRA) it reads `outputs/qc/sobol_<ISO>.json`, a path that does not exist under the G32 data root because the
     Sobol run records live in the protected C14 run directory (the generator was run with `--c14-dir`). The other 38 source files
     resolve. The file was not regenerated in G31: regeneration writes into the data root that holds the G32 evidence, and recording
     the run directory in `source` is a code change that would force a G32 repeat. For the freeze (G33), cite the run identifier

@@ -28,7 +28,7 @@ The total is 11,476.
 
 ## Known gaps in the lineage (documentation only, nothing changed)
 
-1. **Sobol source path.** The 3,250 entries of `sobol_<ISO>.json` name a path that does not exist under the G32 data root: the
+1. **Sobol source path.** The 3,250 per-country entries (5 x 650) of `sobol_<ISO>.json` (3,252 Sobol entries in the file with the two of `sobol_independence.json`; 3,190 in the pre-G32 file, BRA 588) name a path that does not exist under the G32 data root: the
    run records are in the protected C14 run directory: run `G32S4_FIVE_20261203`, at
    `outputs/qc/c14_runs/G32S4_FIVE_20261203/sobol_<ISO>.json` under the G32 data root (METHODOLOGY, G31 note 11, provenance
    paragraph). The entries are not rewritten; at the freeze, cite the run identifier next to these sources.

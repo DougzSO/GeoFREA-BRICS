@@ -29,8 +29,9 @@ The total is 11,476.
 ## Known gaps in the lineage (documentation only, nothing changed)
 
 1. **Sobol source path.** The 3,250 entries of `sobol_<ISO>.json` name a path that does not exist under the G32 data root: the
-   run records are in the protected C14 run directory. At the freeze, cite the run identifier next to these sources
-   (METHODOLOGY, G31 note 11).
+   run records are in the protected C14 run directory: run `G32S4_FIVE_20261203`, at
+   `outputs/qc/c14_runs/G32S4_FIVE_20261203/sobol_<ISO>.json` under the G32 data root (METHODOLOGY, G31 note 11, provenance
+   paragraph). The entries are not rewritten; at the freeze, cite the run identifier next to these sources.
 2. **C15 is outside this file.** The C15 V2 comparison for Brazil (limited validation, D-77, L-65) is reported in
    `docs/RESULTS_C15.md`, generated from its own script; no number of it is in `manuscript_numbers.json`. Claims to soften are
    listed there.

@@ -1319,6 +1319,15 @@ not inline in the decision it concerns, it is here.
     resolve. The file was not regenerated in G31: regeneration writes into the data root that holds the G32 evidence, and recording
     the run directory in `source` is a code change that would force a G32 repeat. For the freeze (G33), cite the run identifier
     next to the Sobol sources; do not rewrite the file by hand.
+    **Provenance of the Sobol records (G31, 2026-12-06; documentation only, the 3,250 entries are unchanged):** the run is
+    `G32S4_FIVE_20261203` (G32-S4, five countries, D-56). Its records are in the G32 data root at
+    `outputs/qc/c14_runs/G32S4_FIVE_20261203/`: `sobol_<ISO>.json` for BRA, CHN, IND, RUS and ZAF, `sobol_independence.json`,
+    `sobol_rng_manifest_<ISO>.json` and `sobol_rng_manifest_independence.json`, `run_metadata.json` and `RESULTS_C14.md`
+    (14 files, listed with SHA-256 in the G31/cleanup inventory kept outside the repository). So the entry
+    `outputs/qc/sobol_<ISO>.json` resolves to `outputs/qc/c14_runs/G32S4_FIVE_20261203/sobol_<ISO>.json`. A copy of the same run
+    is in the S5 staging root (`data_g32_s5_staging_20261203`), kept as immutable evidence. The directory was located by name
+    only; it was not opened, because it is a protected run directory. The official reference run
+    `C14_FIXED_20261126_A` is a different run and is not the source of these entries.
 
 <!-- status-projections:begin -->
 ## Automatically projected states from STATUS.md

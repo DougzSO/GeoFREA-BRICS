@@ -35,7 +35,7 @@ The total is 11,476.
 2. **C15 is outside this file.** The C15 V2 comparison for Brazil (limited validation, D-77, L-65) is reported in
    `docs/RESULTS_C15.md`, generated from its own script; no number of it is in `manuscript_numbers.json`. Claims to soften are
    listed there.
-3. **Reference outputs.** The official C14 run `C14_FIXED_20261126_A` stays the reference where G32 agrees within tolerance
-   (plan item 7); the affected outputs are listed one by one at the freeze, not here.
+3. **Reference outputs.** The G32 run `G32S4_FIVE_20261203` is the main reference of the manuscript results; the earlier official
+   run `C14_FIXED_20261126_A` is the historical reference (D-79, owner decision of 2026-12-07, with the recorded differences).
 4. **No producer script per row.** The producer column of the frozen table (script and commit per value) is a C16 item; here the
    producer is the command that wrote the source file, as recorded in the `command` field.

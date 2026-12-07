@@ -1284,6 +1284,20 @@ Hudson (2015) is supplied.
 - **Mechanism:** `scripts/freeze/build_c16_freeze.py` (reads only; refuses an existing destination). No pipeline, C14, Sobol, model code, config or promoted JSON change.
 - **Source:** author decision of 2026-12-06 (G33); master plan section 7; D-14, D-69, D-70, D-75, L-67.
 
+## D-79 C14 reference run of the manuscript results (G34). APPROVED (owner, 2026-12-07)
+
+- **Statement:** the Sobol run `G32S4_FIVE_20261203` is the main reference of the manuscript results. The earlier official run
+  `C14_FIXED_20261126_A` is preserved as the historical reference. No result of either run is modified.
+- **Recorded differences** (G34, read-only, over the 3,138 keys common to the pre-G32 and G32 numbers files that name a
+  Sobol quantity; G32 has 62 more): maximum absolute difference of the total index ST of 0.127 for BRA and up to 0.013 for the
+  other four countries (IND 0.013, RUS 0.0015, ZAF 0.0012, CHN 0.0003); of S1, 0.122 for BRA and up to 0.012 for the others;
+  maximum relative difference of the output percentiles P05, P50 and P95 of 15.4% for BRA and up to 2.8% for the others.
+  **No cause is attributed:** none was demonstrated. The two runs also differ in inputs, code and `config/economics.yaml` (D-58).
+- **Supersedes:** for C14 only, master plan addendum of 2026-11-30, item 7 (the official run stays the reference where G32 agrees
+  within tolerance); no tolerance had been declared for it. Resolves pending item P-02 of the C16 freeze; the frozen package is
+  not altered.
+- **Source:** owner decision of 2026-12-07 (G34); D-56, D-58, D-78.
+
 ## 2026-12-05 PARAMETER REGISTER AMENDMENT
 
 The current `PARAMETER_SOURCES` register has 78 rows: 4 AUTHOR_ASSUMPTION, 11 PARTIAL, 12 PROPOSED, 42 REMOVED, 9 STRUCTURAL and 0 NO_SOURCE. These replace stale earlier totals. The four AUTHOR_ASSUMPTION entries remain explicit limitations, not source-verified values. OQ-18 is closed as superseded by the current register, not because every parameter has an external source.

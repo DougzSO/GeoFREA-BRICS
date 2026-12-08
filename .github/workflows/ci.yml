@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    # Only Windows / CPython 3.11 is validated; the lock file is specific to it.
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11.9"
+          cache: pip
+          cache-dependency-path: requirements-win-py311.lock
+      - name: Install locked environment
+        run: |
+          python -m pip install -r requirements-win-py311.lock
+          python -m pip install --no-deps --no-build-isolation -e .
+      - name: Check dependencies
+        run: python -m pip check
+      - name: Lint
+        run: ruff check --config .github/ruff-gate.toml
+      - name: Compile and import
+        run: |
+          python -m compileall -q src scripts tools tests
+          python -c "import gfb, gfb.core.config"
+      - name: Tests without data
+        # Tests marked "data" are deselected by pyproject.toml because the datasets are not distributed.
+        # The two roots point to empty folders, so nothing is read from real data.
+        env:
+          GFB_DATA_ROOT: ${{ runner.temp }}\gfb_data
+          GFB_RAW_ROOT: ${{ runner.temp }}\gfb_raw
+        run: |
+          New-Item -ItemType Directory -Force $env:GFB_DATA_ROOT, $env:GFB_RAW_ROOT | Out-Null
+          python -m pytest

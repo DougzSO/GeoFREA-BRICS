@@ -1424,3 +1424,13 @@ not to the G32 data root). Per-file SHA-256 is in `evidence/MOVED_item*.csv`.
 |---|---|---|
 | OQ-50 | CLOSED WITH AUTHOR-APPROVED DEVIATION - D-69 | ZAF onshore wind at capture 0.70 in G32-S4 only: 2.725793627% against unchanged 2% tolerance; not a PASS. The near-threshold median capacity makes an approximately 2.2 GW absolute method difference relatively large, although only about 0.15% of 1,464.3 GW technical capacity. |
 <!-- status-projections:end -->
+
+## D-80 Reference freeze after the repeat of G32 (C16, version 2). APPROVED (author, 2026-12-07)
+
+- **Statement:** the state after the repeat of G32 (validated code and configuration, results of `G32R_FIVE_20261207`, official figure set)
+  is frozen as `C16_v2_20261208`. It is the reference for the later tasks (G35 to G38). The first freeze (`C16_20261206`, D-78) stays
+  unchanged as the historical baseline. For later citation the main C14 run is `G32R_FIVE_20261207`; its result values equal those of
+  `G32S4_FIVE_20261203` (D-79), which stays historical.
+- **Rationale:** the pipeline code changed after the first freeze, and a freeze must match the code that produced the results.
+- **Scope:** same limits as the G34 ledger row; it is not a reproduction from raw data.
+- **Source:** owner decision of 2026-12-07; no external source (project record).

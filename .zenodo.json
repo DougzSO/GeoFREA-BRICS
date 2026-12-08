@@ -4,10 +4,12 @@
   "description": "Screening-level geospatial assessment of solar PV and onshore wind deployment potential, levelized cost, and thermal-fleet replacement screening for Brazil, Russia, India, China and South Africa. The MIT license covers the software. Map figures included in the repository carry third-party data terms (see docs/figures/manuscript/ATTRIBUTION.md). Input data are not included.",
   "creators": [
     {
-      "name": "Silva de Oliveira, Douglas"
+      "name": "Silva de Oliveira, Douglas",
+      "orcid": "0009-0003-6857-0122"
     }
   ],
   "access_right": "open",
+  "notes": "The map figures under docs/figures/manuscript/ derive from GADM and WDPA layers and are not covered by the MIT license. Their redistribution in an archive is an open point (OQ-55). No GADM or WDPA data file is included.",
   "license": "MIT",
   "keywords": [
     "solar photovoltaics",

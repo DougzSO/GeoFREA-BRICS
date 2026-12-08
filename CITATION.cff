@@ -11,6 +11,7 @@ abstract: >-
 authors:
   - family-names: "Silva de Oliveira"
     given-names: "Douglas"
+    orcid: "https://orcid.org/0009-0003-6857-0122"
 version: "0.0.1"
 license: MIT
 repository-code: "https://github.com/DougzSO/GeoFREA-BRICS"

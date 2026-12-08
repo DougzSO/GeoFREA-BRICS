@@ -12,7 +12,7 @@ Format: ID, status, question, linked decision, evidence needed, opened by.
 | OQ-05 | CLOSED - SUPERSEDED BY D-40 | Suitability-probability levels (proposal P >= 0.9 / 0.5 / 0.1). | D-13 | Author verdict | C3 |
 | OQ-06 | CLOSED - D-10 | Effective wind power density (f_land x rho). Source A uses 0.18 MW/km2 effective for wind versus 2.25 MW/km2 for solar. | D-10 (R2.1) | Literature table compiled in Command 11 | C3 |
 | OQ-07a | CLOSED - D-44 (split from OQ-07 in G31, 2026-12-06, decision Q10 of the G13 dossier) | ZAF discount rate (11% vs 11.5%), found in the Command 1 audit. Treated as a range (WACC low / central / high) in Command 12; the reading of the sources is D-44. | D-03, D-44 | none | C3 |
-| OQ-07b | OPEN - release metadata (G37/G38) | DOI/version inconsistency (20184266 vs 20344634) found in the Command 1 audit. Decided by the author when the release metadata is written. | D-03 | Author check of the Zenodo record at release | C3 |
+| OQ-07b | OPEN - citation in the article only (author) | DOI/version inconsistency (20184266 vs 20344634) found in the Command 1 audit. Decided by the author when the release metadata is written. G37 evidence (2026-12-08): both are versions of the earlier GeoWorld software record (v1.0.0 and v1.1.0, concept 10.5281/zenodo.20184265), not DOIs of GeoFREA-BRICS. GeoFREA-BRICS was ported from commit `fc7b43d`, 59 commits after v1.1.0, which no Zenodo version contains; the release metadata cite no GeoWorld DOI ([AUDIT_G37_LICENCES_SECURITY.md](AUDIT_G37_LICENCES_SECURITY.md), section 5). | D-03 | Author choice of what to cite | C3 |
 | OQ-08 | CLOSED WITH SCOPE LIMITATION | Observed generation by plant: scope beyond Brazil (ONS). | D-11 | Command 6 acquisition result | C3 |
 | OQ-09 | RESOLVED by D-15 | Whether TOPSIS vector norms and ideal solutions are weighted by area. | D-15, D-16 | None: vector normalization removed | C4 |
 | OQ-10 | RESOLVED (author, 2026-11-23) | `roads.min_bbox_coverage = 0.97`, fixed after observing the data (RUS = 0.9802); see D-05. | D-05 | none | C5 |
@@ -62,6 +62,7 @@ BRA, round 2026-12: verify NOT PASSED (outlier sites 44 of 4,044, 1.088%, agains
 | OQ-52 | CLOSED - ordered sequential map (G34b, owner instruction of 2026-12-07; D-53) | D-53 asks for Okabe-Ito colours for categories; the six ordered carbon-price tiers of F5 use another palette. Keep it as an ordered scale and amend D-53, or change the colours? | D-53 | Owner decision | G34a |
 | OQ-53 | CLOSED - full repeat of G32 and commit authorized (owner instruction of 2026-12-07) | The queue rule says a pipeline code change forces a repeat of G32. G34a changed `potential/mc.py`, `potential/numbers.py`, `economics/competitiveness.py` and `economics/retirement.py` (guards and one added list; no value change with the frozen inputs). Commit them for the planned new full run, or keep them out until after the release? | D-14, D-38, D-48, D-52 | Owner decision; the C16 baseline stays tied to the code of its freeze | G34a |
 | OQ-54 | CLOSED - corrected (G34b, owner instruction of 2026-12-07; D-53) | Two figure defects seen in the G34a visual check, present before it: (a) the legend box of the per-country F5 maps hides units (large in CHN, where the south-east is covered; also BRA and RUS) while the legend counts include them; (b) in the composite F7 each upper panel has its own scale but only the first shows tick values. Correct them before submission? | D-53, D-70 | Owner decision; figures only, no value change | G34a |
+| OQ-55 | OPEN - external dependency, publication gate | Publication terms of the maps that use WDPA and GADM: (1) an open-access CC-BY article, given the WDPA ban on sub-licensing inside derived works; (2) a for-profit publisher under the WDPA definition of commercial use; (3) the 23 maps in the public repository and in a Zenodo archive, which GADM does not address. D-82 covers the academic, non-commercial use only. | D-82, D-66 | Written reply of UNEP-WCMC (enquiry drafted, not sent); author decision on the archive content ([AUDIT_G37_LICENCES_SECURITY.md](AUDIT_G37_LICENCES_SECURITY.md), section 7) | G37 |
 
 ## 2026-12-05 OWNER DISPOSITION
 
@@ -74,6 +75,18 @@ BRA, round 2026-12: verify NOT PASSED (outlier sites 44 of 4,044, 1.088%, agains
 - **OQ-18 and OQ-07 (G31, 2026-12-06):** the remaining AUTHOR_ASSUMPTION parameters are covered by L-17, L-29, L-31, L-34, L-35 and L-66 (decision Q11b of the G13 dossier). OQ-07 is split into OQ-07a (CLOSED, D-44) and OQ-07b (OPEN, release metadata, G37/G38).
 
 **OQ-50 is CLOSED WITH AUTHOR-APPROVED DEVIATION (D-69):** the ZAF onshore-wind result at capture 0.70 in G32-S4 is 2.725793627% against the unchanged 2% tolerance. The tolerance was exceeded by 0.725793627 percentage points; this is not a PASS and the exception is not general. **OQ-25 is CLOSED:** n=2 full-text studies were accepted for the wind-grid criterion on 2026-12-01 (D-10/L-19).
+
+## 2026-12-08 DISPOSITION OF PENDING ITEMS (closing pass)
+
+| Item | Class | Basis |
+|---|---|---|
+| OQ-07b | Open, author choice (article citation only) | Version and provenance established; no DOI exists for the ported commit |
+| OQ-55 | External dependency; blocks publication of the map images | No written reply of UNEP-WCMC |
+| OQ-38, OQ-39, OQ-40 | Limitation: data not available | Declared absent on 2026-11-25; L-38 |
+| OQ-45 | Resolved | Superseded by the single 2026-12 release used in G32 |
+| D-57, D-63 titles saying "implementation pending" | Resolved | Dated notes of G34a under each decision |
+| L-71 | Limitation accepted by the author with scope | D-81 |
+| Comment on observed costs still marked pending in `config/economics.yaml` | Not changed | A comment edit would change a frozen configuration hash; correct it in a later code version |
 
 <!-- status-projections:begin -->
 ## Automatically projected states from STATUS.md

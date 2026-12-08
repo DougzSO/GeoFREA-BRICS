@@ -10,6 +10,7 @@ This index is the navigation page for the project documentation. Paths below des
 - [`STATUS.md`](STATUS.md) — current operational state (single manual source); points to the official sources.
 - [`DOC_SYNC_POLICY.md`](DOC_SYNC_POLICY.md) and [`DOC_SYNC_MAP.json`](DOC_SYNC_MAP.json) — documentation sync rules and impact routing.
 - [`RELEASE_METADATA.md`](RELEASE_METADATA.md) — citation and Zenodo metadata, pending confirmations and pre-release conditions.
+- [`AUDIT_G37_LICENCES_SECURITY.md`](AUDIT_G37_LICENCES_SECURITY.md) — licence, security and provenance audit of G37 (2026-12-08); release gate open.
 - [`archive/PROGRESS_C1-C17_LEGACY.json`](archive/PROGRESS_C1-C17_LEGACY.json) — historical C1–C17 progress record (frozen; not a source of the STATUS).
 
 ## Authority hierarchy

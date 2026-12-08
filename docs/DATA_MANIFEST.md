@@ -61,6 +61,12 @@ source-retrieval timestamp. The `coverage_fraction` field was blank in 315 recor
 must not be interpreted as zero. Some license entries include explicit qualifications such as
 "to confirm"; a non-empty license field does not by itself mean that the licensing review is complete.
 
+Not every file of `raw_new/` is in that CSV. China protected-area datasets, ONS 2023 generation and the G23
+validation documents have their own manifests (`china_pa_manifest.csv`, `ons_geracao_usina_2023_manifest.csv`,
+`g23_validation_manifest.csv`), and the WDPA downloads are recorded under `manifests/wdpa_2026-11/` and
+`manifests/wdpa_2026-12/`. On 2026-12-08 all 105 files of `raw_new/` were hashed: 104 match a record and the
+other is a copy log ([AUDIT_G37_LICENCES_SECURITY.md](AUDIT_G37_LICENCES_SECURITY.md), section 3).
+
 ## Literature-source registry
 
 The repository's `manifests/literature_manifest.csv` is a distinct 54-row register of literature

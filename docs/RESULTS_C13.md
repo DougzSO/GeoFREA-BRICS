@@ -83,4 +83,4 @@ Units: operating GEM coal and gas units of at least 100 MW. Annual generation = 
 
 Criterion: relative difference of the median capacity when that median is at least 5% of the median technical capacity; otherwise the absolute difference as a share of the median technical capacity (a relative difference of a median close to zero is ill-conditioned).
 
-Figures: `figures/c13/curve_<ISO>_<tech>.png` (replaceable share x radius, per capture rate, P5-P95) and `figures/c13/map_<ISO>.png` (units coloured by the probability of replacement at 100 km, capture rate 0.85). Statistics in `outputs/qc/competitiveness_<ISO>.json`; streams in `outputs/qc/competitiveness_rng_manifest.json`.
+Figures: `figures/c13/curve_<ISO>_<tech>.png` (replaceable share x radius, per capture rate, P5-P95) and `figures/c13/map_<ISO>.png` (units coloured by the probability of replacement at 100 km, capture rate 0.85). Statistics in `outputs/qc/competitiveness_s5_composite/competitiveness_<ISO>.json` (composite of level (a) and level (b); sources and hashes in `composite_manifest.json`); streams in the RNG manifests listed there.

@@ -2,9 +2,9 @@
 # economics.yaml are hashed by the sensitivity run (C14) and are not touched.
 # The gate level is "central" unless a command asks for another one; low is the weakest gate, high the strictest.
 min_free_gb:
-  low: 1.0          # gate of the G32 session routine (free memory of at least 1.0 GB before a run)
-  central: 1.0      # was 1.2 (gate measured in the S8b run, queue entry S8b); capped at 1.0 by D-68 (b)
-  high: 1.0         # was 1.5 (strict level for a country that has not been measured); capped at 1.0 by D-68 (b)
+  low: 0.4          # 1.0 until D-68 (c)
+  central: 0.4      # was 1.2 (S8b measurement), then 1.0 (D-68 (b)); lowered to 0.4 by D-68 (c)
+  high: 0.4         # was 1.5, then 1.0 (D-68 (b)); lowered to 0.4 by D-68 (c)
 # Per-country override, same shape as min_free_gb. Rule A (owner decision, 2026-12-01): central = peak working set + 0.30 GB, low = peak working set,
 # high = peak commit + 0.30 GB (MiB / 1024, rounded up to 0.01 GB). Peaks measured by the wrapper in G32-S1 (largest peak over the measured stages):
 #   RUS: working set 2,619 MiB (criteria), commit 4,034 MiB (prepare, without the restrictive buffer, L-57).
@@ -12,12 +12,13 @@ min_free_gb:
 #   BRA (G32-S2, owner decision 2026-12-02): working set 1,402 MiB (criteria), commit 1,651 MiB (criteria).
 # Countries without a measurement keep min_free_gb.
 by_country:
-  RUS: {low: 1.00, central: 1.00, high: 1.00}
-  IND: {low: 1.00, central: 1.00, high: 1.00}
-  BRA: {low: 1.00, central: 1.00, high: 1.00}
+  RUS: {low: 0.40, central: 0.40, high: 0.40}
+  IND: {low: 0.40, central: 0.40, high: 0.40}
+  BRA: {low: 0.40, central: 0.40, high: 0.40}
 # Ceiling of 1.0 GB (owner decision, 2026-12-02, D-68 (b); first 1.5 GB, D-68 (a)): every gate value above 1.0 GB, by_country and min_free_gb, is lowered to
 # 1.0 GB for the G32-S3 run. Rule A gave RUS 2.56 / 2.86 / 4.24, IND 2.70 / 3.00 / 3.60 and BRA 1.37 / 1.67 / 1.92 (low / central / high); the
 # measured peaks above are unchanged.
+# D-68 (c) (owner decision, 2026-12-07): every gate value is 0.4 GB for the G32 repeat (G32R_FIVE_20261207).
 # Interval of the sampler that records the minimum free memory during a stage. Engineering choice of 2026-12-01, no external source; the gate does not depend on it.
 sample_seconds: 2.0
 source: "Queue entry S8b (measured gate 1.2 GB); L5 report (IND measurement); G32 plan P6 and item 11."

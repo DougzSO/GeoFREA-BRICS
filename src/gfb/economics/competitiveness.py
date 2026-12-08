@@ -278,6 +278,16 @@ def greedy_pass(C: np.ndarray, nbr: list[np.ndarray], order: np.ndarray, kbin: n
     return ok
 
 
+def unit_records(units) -> list[dict[str, object]]:
+    """Identity of GEM units, for the list of the units with zero reported generation that are not screened (D-48)."""
+    import pandas as pd
+
+    def text(v) -> str | None:
+        return None if pd.isna(v) else str(v)
+    return [{"gem_unit_id": text(r.get("gem_unit_id")), "plant_name": text(r.get("plant_name")), "unit_name": text(r.get("unit_name")), "fuel": r["fuel_group"], "capacity_mw": float(r["capacity_mw"])}
+            for r in units.to_dict("records")]
+
+
 def screen_units(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, bench, rho, units, cfs, log=_say) -> dict[str, object]:
     cp = settings.competitiveness
     c = cp.constants
@@ -298,12 +308,13 @@ def screen_units(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec
     cap_mw = units["capacity_mw"].to_numpy(float)
     keep = (gen_cf * cap_mw) > 0
     n_zero = int((~keep).sum())
+    zero_units = unit_records(units[~keep])
     units = units[keep].reset_index(drop=True)
     cap_mw = cap_mw[keep]
     fuel = units["fuel_group"].to_numpy()
     nu = len(units)
     if nu == 0:
-        return {"n_units": 0, "n_units_zero_generation": n_zero}
+        return {"n_units": 0, "n_units_zero_generation": n_zero, "units_zero_generation": zero_units}
     u_lat, u_lon = units["latitude"].to_numpy(float), units["longitude"].to_numpy(float)
     nbrs = {r: neighbours(clat, clon, u_lat, u_lon, r, c.earth_radius_km) for r in radii}
     price = {"coal": coal_price_per_mmbtu(bench["price_coal"][:nd_], c), "gas": bench["price_gas"][:nd_]}
@@ -352,7 +363,7 @@ def screen_units(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec
             if (i + 1) % 10 == 0:
                 log(f"    {iso} {tech} level (b): draw {i + 1}/{nd_} ({time.time() - t0:.0f}s)")
     pcts = list(settings.economics.percentiles)
-    out = {"n_units": nu, "n_units_zero_generation": n_zero, "capacity_gw": float(cap_mw.sum() / 1000.0), "n_draws": nd_, "radii_km": radii, "capture_rates": rates,
+    out = {"n_units": nu, "n_units_zero_generation": n_zero, "units_zero_generation": zero_units, "capacity_gw": float(cap_mw.sum() / 1000.0), "n_draws": nd_, "radii_km": radii, "capture_rates": rates,
            "total_generation_twh_p50": float(np.median(tot_gen)), "srmc_median_usd_mwh": E.summarize(srmc_med, pcts), "by_radius": {}}
     for ri, r in enumerate(radii):
         out["by_radius"][f"{r:g}"] = {}

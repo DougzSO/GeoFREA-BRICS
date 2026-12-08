@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Dict
 
 from gfb.core.config import load_settings
+from gfb.economics import composite as CP
 from gfb.economics.budget_grid import grid_index_for_pct
 
 ISO = ("BRA", "RUS", "IND", "CHN", "ZAF")
@@ -46,9 +47,32 @@ def _sha(p: Path) -> str:
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
 
-def build(root: Path, settings, c14_dir: Path | None = None) -> Dict[str, object]:
+def _label(qc: Path, d: Path) -> str:
+    """The directory written in the ``source`` field: relative to ``outputs/qc`` when inside it, otherwise its name."""
+    try:
+        rel = d.resolve().relative_to(qc.resolve()).as_posix()
+    except ValueError:
+        return d.name
+    return "outputs/qc" if rel == "." else f"outputs/qc/{rel}"
+
+
+def require_inputs(qc: Path, c14_qc: Path) -> None:
+    """D-14 (no silent fallback): every report that feeds the manuscript numbers must exist; all missing files are listed at once."""
+    names = [qc / f"{kind}_{iso}.json" for kind in ("criteria", "uncertainty", "potential", "lcoe", "retirement", "investment") for iso in ISO]
+    names += [qc / CP.COMPOSITE_DIR / f"competitiveness_{iso}.json" for iso in ISO] + [qc / CP.COMPOSITE_DIR / CP.INDEX_NAME]
+    names += [qc / n for n in ("gem_threshold.json", "ghi_conversion.json")] + [c14_qc / "sobol_independence.json"]
+    names += [c14_qc / f"sobol_{iso}.json" for iso in ISO]
+    missing = [str(p) for p in names if not p.is_file()]
+    if missing:
+        raise NumbersError(f"{len(missing)} input report(s) missing (C14 reports come from --c14-dir): " + "; ".join(missing))
+
+
+def build(root: Path, settings, c14_dir: Path | None = None, allow_missing: bool = False) -> Dict[str, object]:
+    """``allow_missing`` is only for partial fixtures in tests; the command line always requires every input."""
     qc = settings.data_dir("outputs") / "qc"
     c14_qc = Path(c14_dir) if c14_dir is not None else qc
+    if not allow_missing:
+        require_inputs(qc, c14_qc)
     nums: Dict[str, Dict[str, object]] = {}
 
     def add(key, value, unit, src, cmd):
@@ -118,14 +142,11 @@ def build(root: Path, settings, c14_dir: Path | None = None) -> Dict[str, object
             add(f"{k}.lcoe.capacity_gw_central_rho", x["capacity_gw_central_rho"], "GW", f + ".capacity_gw_central_rho", "C12")
             if "validation_bins_vs_pixels" in x:
                 add(f"{k}.lcoe.validation_max_rel_diff", x["validation_bins_vs_pixels"]["max_rel_diff"], "fraction", f + ".validation_bins_vs_pixels.max_rel_diff", "C12")
-    for iso in ISO:
-        cp_ = qc / f"competitiveness_{iso}.json"
-        if not cp_.is_file():
-            continue
-        cj = json.loads(cp_.read_text(encoding="utf-8"))
+    composites = {} if allow_missing and not (qc / CP.COMPOSITE_DIR / CP.INDEX_NAME).is_file() else CP.load(qc, ISO)
+    for iso, cj in composites.items():
         for t in TECHS:
             x, k = cj["techs"][t], f"{iso}.{t}"
-            f = f"outputs/qc/competitiveness_{iso}.json: techs.{t}"
+            f = f"outputs/qc/{CP.COMPOSITE_DIR}/competitiveness_{iso}.json: techs.{t}"
             a = x["level_a"]
             for q in ("p05", "p50", "p95"):
                 add(f"{k}.competitive_a.technical_capacity_gw.{q}", a["technical_capacity_gw"][q], "GW", f"{f}.level_a.technical_capacity_gw.{q}", "C13")
@@ -198,18 +219,19 @@ def build(root: Path, settings, c14_dir: Path | None = None) -> Dict[str, object
             for key, unit in units.items():
                 for q in ("p05", "p50", "p95"):
                     add(f"{iso}.investment.{a_name}.{key}.{q}", ij["by_budget"][a_name][key][q][0], unit, f"{f}: by_budget.{a_name}.{key}.{q}[0]", "C13c")
-    sp = qc / "sobol_independence.json"
+    c14_label = _label(qc, c14_qc)
+    sp = c14_qc / "sobol_independence.json"
     if sp.is_file():
         sj = json.loads(sp.read_text(encoding="utf-8"))
-        add("sobol.independence.max_abs_rank_correlation", sj["max_abs_rank_correlation"], "dimensionless", "outputs/qc/sobol_independence.json: max_abs_rank_correlation", "C14")
+        add("sobol.independence.max_abs_rank_correlation", sj["max_abs_rank_correlation"], "dimensionless", f"{c14_label}/sobol_independence.json: max_abs_rank_correlation", "C14")
         add("sobol.independence.same_seed_rank_correlation_of_A_pattern", sj["same_seed_pattern_of_A"]["spearman_between_default_rng42_triangular_calls"], "dimensionless",
-            "outputs/qc/sobol_independence.json: same_seed_pattern_of_A", "C14")
+            f"{c14_label}/sobol_independence.json: same_seed_pattern_of_A", "C14")
     for iso in ISO:
         sp = c14_qc / f"sobol_{iso}.json"
         if not sp.is_file():
             continue
         sj = json.loads(sp.read_text(encoding="utf-8"))
-        f = f"outputs/qc/sobol_{iso}.json"
+        f = f"{c14_label}/sobol_{iso}.json"
         for t, d in sj.get("decomposition", {}).items():
             for nm, v in d["shares"].items():
                 add(f"{iso}.{t}.lcoe_variance_share.{nm}", v, "fraction", f"{f}: decomposition.{t}.shares.{nm}", "C14")

@@ -113,6 +113,7 @@ primary-source entry yet and must not be cited in the manuscript until completed
   78N anyway.
 - **Source:** Meijer, J. R. et al. Global patterns of current and future road infrastructure.
   *Environmental Research Letters*, 2018. [ABNT pending].
+- **Update (G34b, 2026-12-07):** an empty line layer (no road or no transmission line touching the grid) now raises in `criteria.proximity` instead of setting every distance to the cap. The five countries have both layers, so no value changes.
 
 ## D-06 Plant inventory. APPROVED (author, G13 verdict Q12, 2026-11-30; label applied in G31, 2026-12-06)
 
@@ -195,6 +196,8 @@ primary-source entry yet and must not be cited in the manuscript until completed
   because they duplicated the scenarios.
 - **OPEN part:** perturbation dispersion, number of accepted realizations N (tau removed by D-40).
 - **Source:** Reviewer comments R2.6, R2.7. Sobol/Saltelli method reference [ABNT pending].
+- **Update (G34a, 2026-12-07):** the clause of item (ii) "correlations declared in config" was never implemented: no correlation is declared anywhere and all parameter draws are independent, which is how the later decisions describe them (D-46, D-49; streams of D-17). No code change. Recorded as limitation L-70.
+- **Update (G34b, 2026-12-07):** owner decision: the limitation L-70 is accepted. The clause "correlations declared in config" is not implemented and is not a pending task; no correlation and no source is invented.
 
 ## D-13 Scenarios. SUPERSEDED by D-40 (author, 2026-11-24)
 
@@ -209,6 +212,8 @@ primary-source entry yet and must not be cited in the manuscript until completed
 - **Rationale:** Prevents the published-versus-code mismatch found in the audit (30 published values
   not reproduced).
 - **Source:** `GFB_AUDIT_REPORT.md`. No external source required.
+- **Update (G34a, 2026-12-07):** `potential.numbers` now stops when any input report is missing and lists all of them; before, the LCOE, competitiveness, retirement, investment, C14, GEM and GHI reports were skipped silently. With complete inputs no value changes. Not changed: C14 entries name `outputs/qc/sobol_<ISO>.json` as their source also when read from `--c14-dir` (changing it would alter the source fields of the frozen file; D-79 identifies the run), and the composite competitiveness staging stays manual (L-69, G34b).
+- **Update (G34b, 2026-12-07):** the composite of D-70 is produced by `python -m gfb.economics.composite` (stops on a missing source, a conflicting shared block, a different seed, a failed D-49 validation or an existing file; no time stamp, so equal sources give equal bytes). `potential.numbers` and `economics.report13` read only this composite and refuse it when a hash no longer matches. The `source` field of new files names the file actually read. Provenance of the frozen G32 `manuscript_numbers.json`, which is not modified: entries naming `outputs/qc/sobol_<ISO>.json` or `outputs/qc/sobol_independence.json` were read from `outputs/qc/c14_runs/G32S4_FIVE_20261203/`, and entries naming `outputs/qc/competitiveness_<ISO>.json` were read from the hand-made files of `outputs/qc/competitiveness_s5_composite/`. The automated composite reproduces those five files (country and technology blocks) and all 11,476 values.
 
 ## D-15 TOPSIS normalization. APPROVED (author, 2026-11-23)
 
@@ -229,6 +234,7 @@ primary-source entry yet and must not be cited in the manuscript until completed
   reference is `[page pending]` and must be confirmed before citing in the manuscript.
 - **Resolves:** the OPEN item on weighting TOPSIS norms by area (PORT_MAP section 7, point 2;
   OQ-09). There are no norms left to weight.
+- **Update (G34a, 2026-12-07):** the terrain criterion is a 0 to 1 score and is not rescaled by P5 to P95 (D-35); the other criteria are.
 
 ## D-16 Area-weighted statistics. APPROVED (author, 2026-11-23)
 
@@ -275,6 +281,7 @@ primary-source entry yet and must not be cited in the manuscript until completed
   does not depend on the order of requests. The root seed in `config/settings.yaml`
   (`rng.root_seed: 20260623`) is an arbitrary fixed integer, not a tuned value.
 - **Source:** NumPy documentation, `numpy.random.SeedSequence` [ABNT pending].
+- **Update (G34b, 2026-12-07):** scope of the one stream outside `RunRng`: the plant bootstrap of the standalone external validation of D-77 (`scripts/validation/c15_v2_bra`) calls `numpy.random.default_rng(seed)` with the seed of its configuration, which builds a PCG64 generator from a `SeedSequence`. It is not a spawned stream and the same seed serves each technology; its intervals are descriptive, are never combined across technologies and feed no pipeline result. D-17 governs the pipeline streams, which conform. No code change.
 
 ## D-18 Protected areas. APPROVED (author, 2026-11-23). SUPERSEDED by D-31 (graded scores removed)
 
@@ -359,6 +366,7 @@ primary-source entry yet and must not be cited in the manuscript until completed
   `IUCN_CAT`, `wdpa_id` and `name` are available; the Brazilian extract of the same kind agrees with
   the full copy within 1% in area.
 - **Source:** Protected Planet (UNEP-WCMC and IUCN) [ABNT pending].
+- **Update (G34a, 2026-12-07):** the sentence that scores "Not Reported" and "Not Applicable" by the graded rule of D-18 is superseded: D-31 removed the graded scores and protected areas act only as exclusion (D-31, D-57, D-66).
 
 ## D-23 Spatial harmonization. APPROVED (author, G13 verdict Q12, 2026-11-30; label applied in G31, 2026-12-06). Originally PROPOSED (Command 7)
 
@@ -392,6 +400,7 @@ primary-source entry yet and must not be cited in the manuscript until completed
   `outputs/qc/harmonization_<ISO>.md`.
 - **Slope:** the local slope raster has NaN rows at tile seams that the local DEM does not hide; the gaps are filled
   with the Horn slope of the same DEM (OQ-16).
+- **Update (G34a, 2026-12-07):** the statement that gaps of the local slope raster are filled with the Horn slope is superseded by D-27: the local slope raster is discarded and the slope is computed from the DEM everywhere.
 
 ## D-24 Cells without data. APPROVED (author, 2026-11-23). Replaces the 99.9% coverage criterion of Command 7
 
@@ -583,6 +592,8 @@ primary-source entry yet and must not be cited in the manuscript until completed
 - **Safeguard:** while the solar usable fractions have no source accepted by the author (Command 8d: two sources, tier PARTIAL), the capacity of solar is **blocked
   for reports**: `technical_capacity_gw(..., final=True)` raises an error if any usable fraction of the technology is still OPEN.
 - **Source:** HOOGWIJK et al. (2004); LOPEZ et al. (2012); DENG et al. (2015); DUPONT et al. (2020).
+- **Update (G34a, 2026-12-07):** the safeguard is enforced where capacity is computed: `potential.mc.param_ranges` refuses a parameter with status OPEN, also when it carries a provisional range. `criteria.core.technical_capacity_gw(final=True)` is not called by the pipeline. No parameter is OPEN, so no value changes.
+- **Update (G34b, 2026-12-07):** confirmed by test (`tests/test_g34a_guards.py`: an OPEN parameter with a provisional range is refused).
 
 ## Parameter tier STRUCTURAL (Command 8d)
 - A parameter that a source states as an exclusion rule (0 or 1, `low == central == high`, with a source) has status `STRUCTURAL`. It is not an estimated quantity, so the
@@ -693,6 +704,8 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
 
 - **Statement:** no capture rate is estimated per country. For every pixel the **break-even capture rate** is `LCOE / benchmark` (the cheaper of the new-build coal and gas LCOE of the country, central); the competitiveness is reported at capture rates of 1.00, 0.85 and 0.70 of the benchmark price (share of the available area whose LCOE is at or below `capture rate x benchmark`). The range is anchored in Hirth (2013), who reports the value of wind falling from 110% of the average price to 50-80% at 30% penetration (solar: similarly low levels at 15%), and in the value-adjusted LCOE of the IEA World Energy Outlook 2025 for China and India (LCOE/VALCOE of 0.69 (solar) and 0.89 (wind) for China and 0.86 and 0.92 for India in 2024; lower in 2035). The ratio LCOE/VALCOE is a system-cost ratio and is only an anchor of the range.
 - **Source:** HIRTH, L. The market value of variable renewables. *Energy Economics*, v. 38, p. 218-236, 2013; INTERNATIONAL ENERGY AGENCY. *World energy outlook 2025*. Paris: IEA, 2025 (Annex B.4).
+- **Update (G34a, 2026-12-07):** implementation status: no per-pixel break-even capture rate is written. The pipeline reports capacity and energy below each capture-rate threshold, with the benchmark drawn (D-48), which classifies every cell by the same ratio; `economics.draft_closure` gives the area-weighted median at the central benchmark. The per-pixel ratio is the central LCOE raster divided by the central benchmark. Whether the manuscript needs that product is open (OQ-51).
+- **Update (G34b, 2026-12-07):** OQ-51 closed without a per-pixel product. The competitiveness results are the share of capacity and energy whose LCOE / capture rate is at or below the benchmark, that is, the distribution of the per-pixel ratio evaluated at the three capture rates, with the benchmark drawn from its range (D-48). A raster of the ratio would use a single central benchmark, would carry no interval and supports no claim, figure or table of the study. The definition of the statement is unchanged.
 
 ## D-46 Spatial LCOE with parametric uncertainty by bins (Command 12). Implementation of the author's specification, 2026-11-24
 
@@ -700,6 +713,7 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
 - **Method:** one pass over the 0.01 degree rasters gives, at the central parameters of Command 11, the available area (D-16 area weights) by capacity-factor bin (0.005) and distance-to-grid bin (2 km) (`gfb.economics.joint`; it reproduces the available area of Command 11 exactly). The Monte Carlo draws the six economic parameters independently (triangular between low and high with the mode at the central value as the main result, uniform as the alternative, extending D-43 to the economic parameters) with the D-17 streams `lcoe_<distribution>` per country x technology, evaluates the LCOE of every cell and sorts the cells: the weighted median and the supply curve follow, and the percentiles are taken across the draws. The capacity is the available area times the central power density; the uncertainty of the potential stays in Command 11. The "levels" of the specification are the parameter levels of Command 11 (central) used to build the table; the 3 x 3 x 3 levels of Command 11 are not crossed with the economic draws.
 - **Validation (completion criterion):** for ZAF the weighted median LCOE by bins is compared with the one by pixels for the same 200 draws; the maximum relative difference must be below 1% (the command stops otherwise).
 - **Source:** none required (method); parameters as in D-44 and `docs/ECONOMIC_SOURCES.md`.
+- **Update (G34a, 2026-12-07):** "35 parameters" refers to the activation of Command 12a-closure; later commands added parameters (`config/economics.yaml` holds 106 ranged parameters).
 
 ## D-47 Domestic fuel prices as the central of the SRMC. APPROVED (author, 2026-11-24)
 
@@ -716,6 +730,9 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
 - **Statement:** (a) **against new-build fossil**: capacity and energy with LCOE / capture rate at or below the LCOE of the cheapest new-build fossil technology of the country (coal or gas, drawn from its range); reported, **declared not restrictive** (a new plant has not to be built to be replaced). (b) **against the existing fleet** (the restrictive level, the headline of the paper): for every operating GEM thermal unit of at least 100 MW, the SRMC of the unit; the renewable energy that can replace it is the one of the cells within the radius whose LCOE / capture rate is at or below the SRMC. Both at capture rates 1.00, 0.85 and 0.70 (D-45). The radii 25, 50, 100, 150, 200 and 300 km are an AUTHOR_ASSUMPTION (`config/settings.yaml`).
 - **Details of level (b):** annual generation of a unit = capacity x the mean capacity factor of the fossil fleet of the country (Ember generation over capacity, the latest three years give the range); a unit is replaceable in energy when the available renewable energy in the radius covers that generation; greedy allocation by decreasing SRMC, the energy used leaves the stock (no double counting); the stock is aggregated in coarse cells of 0.25 degree (cell centre inside the radius) and in bins of LCOE of 2 USD/MWh; solar and wind are screened separately because they would compete for the same land; units with zero reported generation (ZAF gas) are listed and not screened.
 - **Source:** none required (method).
+- **Update (G34a, 2026-12-07):** units with zero reported generation are now listed (`units_zero_generation`: GEM unit id, plant, unit, fuel, capacity) in the level (b) outputs of Commands 13 and 13b. The frozen G32 outputs predate this and hold only the count; the list appears from the next run.
+- **Update (G34b, 2026-12-07):** the listing of zero-generation units is confirmed by test (`tests/test_g34a_guards.py`).
+- **Update (G34, 2026-12-08):** the repeat of G32 (`G32R_FIVE_20261207`) holds the `units_zero_generation` lists; no numeric value differs from the earlier G32.
 
 ## D-49 Joint uncertainty of potential, economics and benchmarks. APPROVED (author, 2026-11-24)
 
@@ -729,6 +746,7 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
 
 - **Statement:** the benchmark of the existing fleet is the going-forward cost (GFC) of the unit, the cost that is avoided when it retires: GFC = SRMC + avoidable fixed O&M + sustaining (maintenance) capital expenditure, per MWh at the capacity factor of the fleet (Ember, as in D-48). The pure SRMC is the strict limit (the low benchmark) and is reported next to it. Sources (observed existing United States fleet, FERC Form 1 data analysed by Sargent & Lundy for the EIA, 2017 USD brought to 2024 USD, a proxy for the five countries, L-31): fixed O&M by technology and size tier (coal steam 28.5 / 36.8 / 44.2 USD/kW-yr; gas combined cycle 9.3 / 13.1 / 15.6; combustion turbine 4.0 / 5.3 / 6.4; gas steam 14.5 / 24.7 / 29.7; 2017 USD); sustaining CAPEX (coal: regression of EIA19, intercept 16.5-17.6 plus 0.126 per year of age plus the FGD adder of 5.7 weighted by an unknown share of units with FGD; gas combined cycle 13.6 / 15.8 / 17.4; combustion turbine 6.2 / 6.9 / 9.0; gas steam 10.8 / 16.0 / 18.9). The share of the fixed O&M that is avoidable (0.5 / 0.9 / 1.0), the age slope range and the FGD share are AUTHOR_ASSUMPTION (no source separates them). Age = reference year (2024) minus the GEM start year; units without a start year take the median age of the fleet of the country. The technology group of a gas unit follows its GEM class (unknown as combined cycle, internal combustion as combustion turbine; declared). The SRMC uses the observed variable cost of the author-supplied file where a unit is matched (CCEE for BRA, MERIT for IND: pending, `observed.py`); the modelled value is otherwise used and the status is written to the report (no silent fallback).
 - **Source:** SARGENT & LUNDY. Generating unit annual capital and life extension costs analysis. Prepared for the U.S. Energy Information Administration. Chicago, 2019 (Tables ES-3 to ES-7); U.S. ENERGY INFORMATION ADMINISTRATION. Addendum on the generation cost (coal steam CAPEX equation). Washington, 2019.
+- **Update (G34a, 2026-12-07):** the observed variable costs are no longer pending for Brazil: units are identified by the crosswalk of D-60, which supersedes the name matching of the section "Observed thermal costs". For India the MSEDCL file is used only to check the modelled SRMC as an upper bound (OQ-35 partial); Indian units use the modelled value.
 
 ## D-51 Break-even carbon price by thermal unit. APPROVED (author, 2026-11-24)
 
@@ -740,11 +758,15 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
 - **Statement:** per served unit and aggregated by country, with the draws of D-49 paired by index and the new parameters in the stream `retirement_<distribution>`: (a) cost difference (contract-for-difference style) `max(0, LCOE / capture rate - GFC) x energy replaced`, USD/yr; (b) firming adder, USD/MWh x energy replaced, from the cost of firming of Lazard LCOE+ (2026, version 19.0): `(1 - ELCC) x Net CONE x 12 / (CF x 8.76)` by grid operator and technology (solar 25-60, wind 16-36 USD/MWh); there is no direct source for the five countries, so the range is AUTHOR_ASSUMPTION: low 0 (a system with enough flexible resources), central the median of the six operators, high the maximum; results are given with and without it; (c) compensation of the early retirement = replacement CAPEX of the technology (IEA and NEA 2020, overnight cost; BRA, CHN and IND rows, regional proxy for the rest, AUTHOR_ASSUMPTION) x (1 - age / life), life 40 years for coal and 30 for gas (IEA and NEA 2020) varied between 50% and 150% (their Section 5.3), zero beyond the life; a lump sum paid at the retirement, annualised with the CRF of the WACC and the life of the renewable of the draw when added to the annual flows (the present value adds it as is); (d) order of merit: units sorted by the cost per MWh replaced (a + b, then a + b + c); cumulative cost versus the fraction of the fossil generation replaced; (e) outputs per country and technology: annual subsidy (USD bn/yr) and present value (USD bn, renewable life, WACC of the draw) for 25, 50 and 75% of the fossil generation, renewable investment (CAPEX plus connection of the energy allocated), average cost per tCO2 avoided, and the same as a share of the GDP (World Bank WDI, NY.GDP.MKTP.CD, latest year, manifest DL-10). A share that the stock within the radius cannot reach is reported as not reachable, with the share of draws that reach it. Consistency test: the cost difference per tCO2 of a unit equals its break-even carbon price (D-51), unit test and check in every run.
 - **Details:** solar and wind are screened separately (as in D-48); the allocation order (decreasing GFC) is an approximation of the merit order (L-33). Costs are in 2024 USD; the firming source is in 2026 USD (not deflated, declared).
 - **Source:** LAZARD. Levelized cost of energy+ (LCOE+), v. 19.0, Cost of firming intermittency. New York, 2026; INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity, 2020 edition (Tables 3.2a, 3.2b, 3.3; Chapter 2; Section 5.3). Paris: OECD, 2020; WORLD BANK. World development indicators, NY.GDP.MKTP.CD.
+- **Update (G34a, 2026-12-07):** the consistency check is now enforced: Command 13b stops when the largest difference exceeds 1e-6 USD/t or is not a number. The tolerance is a floating-point identity tolerance kept in the code, because `config/settings.yaml` is part of the run fingerprint of D-69. The G32 maxima were at most 2.3e-13 USD/t.
+- **Update (G34b, 2026-12-07):** owner decision: the tolerance of 1e-6 USD/t implemented in the code is accepted; `config/settings.yaml` is not changed and the D-69 fingerprint stays valid.
 
 ## D-53 Figure plan and single style. APPROVED (author, 2026-11-24)
 
 - **Statement:** all figures come from `src/gfb/figures/` (`python -m gfb.figures.make`), which reads only pipeline outputs (no number typed by hand). One style: the five countries as columns (BRA, RUS, IND, CHN, ZAF), equal-area (Albers) projection fitted to each country for display (Russia on a 0-360 longitude axis, central meridian 100 E), one colour scale per variable in every country, a perceptually uniform and colour-vision friendly sequential map (cividis) and the Okabe-Ito colours for categories, Elsevier widths (90, 140, 190 mm), 300 dpi, fonts of at least 7 pt, legend and colour bars outside the maps, a scale bar and a north arrow in a strip below each map, PNG. Each figure is also written as one PNG per country and with a CSV of its data (`figures/c13c/data`). The plan (figures, data sources, status) is in `docs/FIGURE_PLAN.md`; at most two tables in the main text (key parameters as ranges; validation). Parameters of the style are in `config/settings.yaml` (`figures`).
 - **Source:** none required (method).
+- **Update (G34a, 2026-12-07):** (a) F2 and F4 use the configured cividis map (F4 reversed); the F4 colours for values below 20 and above 120 USD/MWh are kept (D-73). (b) Every font size below 7 pt in the manuscript figure modules was raised to 7 pt, and the F3 logarithmic axis uses plain numbers. (c) The limit of two main-text tables is superseded by D-70 and D-75 (assumptions, technical potential, D-55 allocation and displacement). (d) The layout clauses are superseded by `docs/FIGURE_PLAN.md` (one F2 figure per country, portrait F4, scale bars inside the maps, shared compass, PNG and PDF, data in `figures/manuscript/data`). (e) The set was regenerated on 2026-12-07 into the separate run folder `figures/manuscript/run_g34a_20261207_094212` of the G32 root (36 PNG and 36 PDF; the 41 data CSVs are byte-identical to the published ones); the published set is kept. The boxes of F1 and legend positions or wording in F2, F5 and F8 were re-laid out to fit the larger text. Open: the F5 carbon-price tiers use an ordered palette that is not Okabe-Ito (OQ-52); two readability defects that predate this change (OQ-54).
+- **Update (G34b, 2026-12-07):** the six carbon-price tiers of F5 are ordered classes, not categories, and use six positions of the configured sequential map (cividis; a higher price is darker), with a thin dark edge; the Okabe-Ito clause applies to unordered categories (OQ-52). In the per-country F5 maps the legend and north arrow are in a column beside the map; every F7 panel shows the values of its own axis (OQ-54). Presentation only.
 
 ## D-54 Transition-investment scenarios. APPROVED (author, 2026-11-24)
 
@@ -764,6 +786,7 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   - **Executed factors:** potential outputs (12): power density, slope limit, water buffer, minimum CF (theta), usable fractions (aggregate), protection scenario, CAPEX, fixed O&M, WACC, lifetime, spur line, POI; outputs: available area, GW, TWh/yr, median LCOE (the area and TWh outputs were added to the GW and LCOE outputs named in the statement). Displacement outputs (15 factors): the same list **without fixed O&M**, plus firming adder, thermal efficiency, fossil fleet capacity factor and emission factor; outputs: share of fossil generation displaced, MtCO2/yr and energy purchased.
   - **Differences and cautions (carried into the approval):** (i) fixed O&M is not a factor of the displacement design; (ii) the potential design ran at N = 512 with no doubling (all pairs converged at the start); (iii) BRA displaced share: the code marks it estimable and converged in this run (sum S1 0.82, change of ST 0.047 against the criterion 0.05), whereas it was non-estimable in the earlier run `C14_FIXED_20261126_A`; the sum of S1 is checked only against its upper bound, so 0.82 passes and reflects interaction; (iv) the sums of S1 of IND onshore wind (0.885 to 0.898 for area, GW and TWh) and of RUS displacement (1.03 to 1.06) are inside the tolerance; (v) the property of (c) that the purchase pass reproduces `investment_<ISO>.json` on the pipeline draws was not re-verified in this task; (vi) the generated `RESULTS_C14.md` shows "none above 0.01" in the leading-factor cells of the median LCOE rows and omits the economic factors, while the JSON files give the indices (for example BRA solar: WACC ST 0.55, CAPEX 0.36); quote the JSON for the LCOE indices, not that column. The ten protected C14 files were only read.
   - **Reading of the results:** S1 and ST are shares of the **variance of the output under the parameter ranges**, not shares of the cost. They must not be written as the percentage composition of the LCOE (R4.4, `ADDRESSED_WITH_SCOPE_LIMITATION`; L-62).
+- **Update (G34, 2026-12-08):** claim (c) of the design was checked on the outputs of the repeat of G32 (`G32R_FIVE_20261207`): fed with the 100 draws of the investment stage, the Sobol model reproduces the displaced share, the avoided CO2 and the displaced energy of `investment_<ISO>.json` at the grid budget of 1% of GDP in the five countries (largest relative difference of the percentiles 8.3e-16). The check covers those three outputs at that budget only. The five `sobol_<ISO>.json` files hold the same values as in `G32S4_FIVE_20261203`.
 - **Errata (dated 2026-12-06, G31; decision Q2 of the G13 dossier; drafted in G30; no code change, no new run; the original statement below stays unchanged):**
   1. **Fossil fleet capacity factor.** The statement says every factor uses the configuration range with the triangular shape.
      The fossil fleet capacity factor is the exception: it is one quantile `u` in [0, 1] shared by all units, mapped linearly
@@ -825,6 +848,7 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   assumption is reported beside it. Candidate reserve layer (Zenodo record 14875797, origin not confirmed): union with
   the public WDPA polygons. The national park layers (record 18828928) are not used. Values, sources and hashes in
   `config/china_pa.yaml`.
+- **Update (G34a, 2026-12-07):** the "real run pending" status of the title is historical: the China sensitivity of part (e) was run in G32 (`outputs/g32_s1/china_pa`).
 
 ## D-58 Carbon cost in the new-build fossil benchmark. APPROVED (author, 2026-11-30). Applied in code and configuration; Command 13 level (a) not rerun
 
@@ -846,6 +870,7 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   result of D-51.
 - **Source:** INTERNATIONAL ENERGY AGENCY; NUCLEAR ENERGY AGENCY. Projected costs of generating electricity, 2020
   edition. Paris: OECD, 2020; INTERNATIONAL ENERGY AGENCY. World energy outlook 2025. Paris: IEA, 2025.
+- **Update (G34a, 2026-12-07):** the "not rerun" status of the title is historical: level (a) was rerun in G32-S4, with and without carbon, for the five countries (D-70).
 
 ## D-59 Lake double counting and siting setbacks: declared, method unchanged. APPROVED (author, 2026-11-30)
 
@@ -879,6 +904,7 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   https://dadosabertos.aneel.gov.br/dataset/siga-sistema-de-informacoes-de-geracao-da-aneel. Accessed: 26 nov. 2026;
   CÂMARA DE COMERCIALIZAÇÃO DE ENERGIA ELÉTRICA. NEWAVE deck of the November 2026 monthly operation program (CLAST.DAT,
   TERM.DAT). File supplied by the author. [URL and access date pending]. Thresholds: author's assumption.
+- **Update (G34a, 2026-12-07):** the "no official run yet" status of the title is historical: the G32 run holds the Brazilian variants.
 
 ## D-61 Month of the observed Brazilian cost. APPROVED (author, 2026-11-30). Implemented: report sentence corrected (`d3f05af`), month variants in `config/bra_observed.yaml`; no official run yet
 
@@ -888,6 +914,7 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   new-build benchmark of level (a) and the sensitivity analysis of D-56 use modelled costs. The sentence of the Command
   13c report that says otherwise is corrected.
 - **Source:** the deck cited in D-60.
+- **Update (G34a, 2026-12-07):** the "no official run yet" status of the title is historical: the G32 run holds the month variants.
 
 ## D-62 Capacity factor of gas units: sensitivity and upper-bound statement. APPROVED (author, 2026-11-30). Implemented (S3, 2026-12-01; `config/bra_capacity_factor.yaml`, `src/gfb/economics/ons_cf.py`), no official run
 
@@ -916,6 +943,7 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   listed as a zero-generation unit (N) in this sensitivity.
 - **Source:** OPERADOR NACIONAL DO SISTEMA ELÉTRICO (Brazil). Geração por usina em base horária: 2023. ONS open data.
   Available at: https://dados.ons.org.br/dataset/geracao-usina-2. Accessed: 30 nov. 2026. License CC BY.
+- **Update (G34a, 2026-12-07):** the "no official run" status of the title is historical: the G32 run holds the `cf_observed` and `cf_rescaled` variants.
 
 ## D-63 One protected-area release for the five countries. APPROVED (author, 2026-11-30). Implementation pending
 
@@ -943,6 +971,7 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
 - **Source:** UNEP-WORLD CONSERVATION MONITORING CENTRE; INTERNATIONAL UNION FOR CONSERVATION OF NATURE. Protected
   Planet: the world database on protected and conserved areas. Release December 2026. Available at:
   https://www.protectedplanet.net. Accessed: 1 dec. 2026.
+- **Update (G34a, 2026-12-07):** the "implementation pending" status of the title is historical: the single release is read by the code used in the G32 run.
 
 ## D-64 Owner of an observed station whose name fits two plants (India). APPROVED (author, 2026-11-30)
 
@@ -1095,11 +1124,13 @@ No parameter was changed. Source: `outputs/qc/gem_threshold.json`, `docs/RESULTS
   - (q) **Variants**, reported only and never the base: with the Proposed sites; India with the eco-sensitive zones and
     areas; protected areas with OECMs; without the circles of the points of Brazil; with the circles of the
     biosphere-reserve points that are not OECMs; India without the forest-law categories. This list replaces that of (m).
+- **Update (G34a, 2026-12-07):** the "rasters not rebuilt" status of the title is historical: the rasters were rebuilt in the G32 run.
 
 ## Observed thermal costs (Command 13c, item 1)
 
 - **BRA:** the NEWAVE deck of the CCEE supplied by the author (November 2026 PMO, `CLAST.DAT`: unit variable cost, R$/MWh, first study year with the modifications covering the month of the deck) replaces the modelled SRMC where a plant is matched to a GEM unit by name (the 12-character names of NEWAVE are compared with the prefix of the GEM name at a word boundary; the capacity of the plant from `TERM.DAT` must be within 50% of the GEM plant; AUTHOR_ASSUMPTION thresholds in `settings.yaml`). R$ are converted with the World Bank official exchange rate of the latest year (2025) and brought to 2024 USD with the US CPI (FRED); the deck of November 2026 is read at the 2025 price level (declared). OQ-34 closed.
 - **IND:** the file supplied (`mahagenco_mod_stack.pdf`) is the monthly power purchase of MSEDCL (Mahavitaran) for March 2026, energy and cost by generating station, **not** a merit order despatch stack and **not** a variable cost: the implied average cost (Rs crore x 10 / MU) includes fixed charges and is an **upper bound** of the variable cost. It is used only to validate the modelled SRMC as a bound (units matched, ratio, share below the bound); one state (L-36). Page 1 of the PDF has no text layer and was transcribed (verified against the printed totals of each block). OQ-35 partial: the real merit order despatch stack of the Mahagenco (energy charge by station) is still needed.
+- **Update (G34a, 2026-12-07):** the Brazilian name matching described above is superseded by the crosswalk of D-60.
 
 ## Lifetime, connection and fossil benchmarks (Command 12a-closure): author decisions of 2026-11-24
 
@@ -1201,6 +1232,12 @@ Hudson (2015) is supplied.
   `by_country`, and `min_free_gb` (ZAF and CHN) 1.0 / 1.0 / 1.0 (was 1.0 / 1.2 / 1.5). The gate is per country, not per stage, so it also applies to
   `potential.tables`; the risk declared in (a) holds: a stage can run out of memory after it starts. `RUS_tables` ran to its end with a peak of 849 MiB of
   working set and 1,074 MiB of commit under the 1.5 GB gate. Source: owner decision of 2026-12-02; an engineering choice, no external source.
+- **Amendment (c) (owner decision, 2026-12-07): 0.4 GB for the G32 repeat.** For the run `G32R_FIVE_20261207`, executed in parallel with another heavy run on the
+  same machine, every gate value (`min_free_gb` and `by_country`) is 0.4 / 0.4 / 0.4 GB, and the wait gate of the run driver is 0.4 GB. The change was made after
+  the input copy and during the first stage of `RUS_prepare` (one stage had run under the 1.0 GB gate); that step was restarted. The risk declared in (a) is
+  larger: a stage can page heavily or run out of memory after it starts. The gate only decides whether a stage starts and enters no calculation. The code
+  manifest of the run was recorded again, `config/memory_gate.yaml` being the only difference. Source: owner decision of 2026-12-07; an engineering choice,
+  no external source.
 
 ## D-69 Author-approved exception to the D-49 validation: ZAF wind, capture rate 0.70, G32-S4 only. APPROVED (author, 2026-12-03)
 
@@ -1209,6 +1246,7 @@ Hudson (2015) is supplied.
 - **Mechanism (code, no change to any calculation):** `competitiveness --d49-exception config/d49_exception_g32s4.yaml`. Without the option every D-49 violation stops the run, as before. With it the exception applies only if (i) the country, technology and capture rate are those of the record, and they are the only case over the tolerance; (ii) the tolerance equals the recorded 0.02; (iii) the criterion value is not above the exact value recorded (0.02725793627342706); (iv) the fingerprint of the run equals the recorded one (root seed, number of draws, validation draws, capture rates, benchmark ranges, SHA-256 of `settings.yaml`, `parameters.yaml`, `economics.yaml` and of the ZAF wind tables, full stock and cells) and the three medians of the case agree within 1e-9 relative. Any other violation, a higher value or a changed fingerprint stops the run. The result JSON keeps the raw validation values, `d49_status` and, for the case, the `d49_exception` block (raw value, tolerance, excess, ceiling, file hash); the RNG manifest keeps the section `d49_validation` with the same data, and is written only when every case is PASS or accepted by the record.
 - **Limitations (declared):** this is not a validation. The exception is not generalized: not to other countries, technologies, capture rates or later runs (a later run needs its own decision). The broader question of how stable the D-49 criterion is when the inputs are rebuilt (wind in ZAF was below 0.4% in the 2026-11-24 run) is OQ-50. The unvalidated first level (a) results of 2026-12-03 are archived untouched as `competitiveness_level_a_unvalidated_20261203` (SHA-256 in the record beside it) and are not official.
 - **Source:** owner decision of 2026-12-03; an engineering and validation choice, no external source. D-49 for the rule.
+- **Update (G34b, 2026-12-07):** owner decision, 2026-12-07 ("autorizado aplicar D-69 anova G32"): the exception also applies to the repeat of G32 (run `G32R_FIVE_20261207`). Its conditions are unchanged and enforced by the code: ZAF onshore wind, capture 0.70, tolerance 0.02, criterion value not above the recorded one, same run fingerprint and medians. The validation is still recorded as not met, and no other run is covered.
 
 ## D-70 Manuscript benchmark, table roles and handling of the G32-S5 reconciliation. APPROVED (author, 2026-12-03)
 
@@ -1218,6 +1256,7 @@ Hudson (2015) is supplied.
 - **Limitations (declared):** no quantitative decomposition of the BRA difference (L-60); no claim that D11/A8 is resolved.
 - **Amendment (G32b, 2026-12-03, D11/A8 resolved technically):** `retirement_BRA.json` (`capacity_factor.variants.cf_rescaled.capacity_factor_unit`, 100 draws) lists the same four units limited to 1.0 of the 26 gas units with an observed factor (48 screened): draws limited, solar / wind: Jaguatirica II 83 / 77, Euzébio Rocha 36 / 29, Parnaíba 34 / 29, Mauá 3 21 / 23. The D-62 figures (78%, 30%, 28%, 21%) are shares of the fleet-factor range (1,001-point grid), a different denominator from draws; the draw counts are within 1.4 binomial standard deviations of them, so the difference is sampling and no divergence remains. The observed variant limits none. D-62 is unchanged.
 - **Source:** owner decision of 2026-12-03; an editorial and engineering choice, no external source. D-58, D-49, D-69 for the rules.
+- **Update (G34b, 2026-12-07):** the composite is now an automated step (D-14); the manual composition described here applies to the frozen G32 outputs only.
 
 ## D-71 Harmonized 2023 comparison with Ember (R2.2, G23). APPROVED (author, 2026-12-03)
 
@@ -1226,6 +1265,7 @@ Hudson (2015) is supplied.
 - **Mechanism:** no code change; temporary builder outside the repository; output `outputs/g23_harmonized_2023/` of the GFB data root (long table, ratios, JSON, README, SHA-256 manifest); inputs unchanged and hash-checked.
 - **Limitations (declared):** L-63; no IRENASTAT, NEA or national statistics (no acquisition authorized); ratios are context, not deployability.
 - **Source:** Ember, Yearly Electricity Data, CC BY 4.0 (file hash and access date in `DATA_MANIFEST.md` via DL-05); author decision of 2026-12-03 for the treatment of denominators and DC/AC. D-70 for the numerator.
+- **Update (G34b, 2026-12-07):** the temporary builder was recovered and is `scripts/validation/g23_harmonized/` with the same logic (paths became arguments) and an unchanged five-country 2023 subset of the Ember file (CC BY 4.0, provenance and SHA-256 beside it). Run on the frozen G32 outputs it reproduces the long table, the ratios and the JSON byte for byte (SHA-256 equal to the G23 manifest).
 
 ## D-72 Descriptive bands for the external validation of the 2023 comparison (G23). APPROVED (author, 2026-12-03)
 
@@ -1283,6 +1323,7 @@ Hudson (2015) is supplied.
 - **Rationale (author):** freeze what exists and is verifiable now, record what is missing as pending, and never present a pre-G32 text or an unrun test as current evidence.
 - **Mechanism:** `scripts/freeze/build_c16_freeze.py` (reads only; refuses an existing destination). No pipeline, C14, Sobol, model code, config or promoted JSON change.
 - **Source:** author decision of 2026-12-06 (G33); master plan section 7; D-14, D-69, D-70, D-75, L-67.
+- **Update (G34b, 2026-12-07):** two file counts quoted in the G33 and data-test records are inventories of different origins and scopes and are not expected to agree: 625 files are the disposable copy used by the data tests, 929 files are the G32 data root.
 
 ## D-79 C14 reference run of the manuscript results (G34). APPROVED (owner, 2026-12-07)
 

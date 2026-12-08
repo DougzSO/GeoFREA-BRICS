@@ -109,8 +109,8 @@ def _block_mean(a: np.ndarray, k: int) -> np.ndarray:
 
 def slope_from_dem_file(src: Path, out: Path, log: Callable[[str], None], step: int = 600) -> Path:
     """Horn slope of a DEM file at its own resolution (one-pixel NaN gaps of the DEM closed first), written next to the harmonized layers. It is the
-    fallback source of ``slope_deg`` where the local slope raster has gaps (tile seams) and has the
-    resolution of the local DEM (0.005 degree), the one of the slope raster."""
+    source of ``slope_deg`` (D-27: the local slope raster is discarded) and has the resolution of the
+    local DEM (0.005 degree)."""
     out.parent.mkdir(parents=True, exist_ok=True)
     with rasterio.open(src) as ds:
         h, w, tf, nd = ds.height, ds.width, ds.transform, ds.nodata
@@ -248,9 +248,9 @@ def harmonize_country(
     specs = [sp for sp in layer_specs(settings, iso) if not only or sp["name"] in only]
     for sp in specs:
         if sp["name"] == "slope_deg":
-            # The local slope raster has NaN rows at tile seams: the Horn slope of the local DEM (same
-            # resolution) fills them. India north of the local DEM comes from the DL-04 tiles, averaged to
-            # the same resolution.
+            # D-27: the slope is computed from the local DEM (the local slope raster, with NaN rows at tile
+            # seams, is not used). India north of the local DEM comes from the DL-04 tiles, averaged to the
+            # same resolution.
             dem_main = R.registered_files(settings, "dem_copernicus", iso, include_new=False)[0]
             extra = [slope_from_dem_file(dem_main, d / "_slope_from_dem.tif", _say)]
             if iso == "IND":

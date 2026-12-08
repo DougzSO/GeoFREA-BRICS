@@ -1,5 +1,5 @@
 # Published national potentials used in the sanity test of Command 11 (full text or page read; GW of installed capacity).
-# Only values that could be read are listed; Brazil and Russia have none verified (OQ-28). The comparison is by order of magnitude
+# Only values that could be read are listed; Brazil has none verified and Russia has onshore wind only (OQ-28). The comparison is by order of magnitude
 # (tolerance_log10): the studies differ in exclusions, hub height and power density, so it is a plausibility test, not a validation.
 tolerance_log10: 1.0
 potentials:

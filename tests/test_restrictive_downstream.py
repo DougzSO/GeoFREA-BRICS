@@ -80,7 +80,7 @@ def _qc(tmp_path):
 def test_manuscript_numbers_tolerate_an_undefined_potential_block(tmp_path, monkeypatch):
     monkeypatch.setattr(N, "ISO", ("RUS",))
     settings = _qc(tmp_path)
-    doc = N.build(Path(__file__).resolve().parents[1], settings)
+    doc = N.build(Path(__file__).resolve().parents[1], settings, allow_missing=True)   # partial fixture: only the C8, C10 and C11 reports
     N.validate(doc)                                            # no NaN or None reaches the file
     assert "RUS.solar_pv.potential_gw.main.p50" in doc["numbers"]
     assert "RUS.solar_pv.potential_gw.alternative.p50" not in doc["numbers"]

@@ -72,7 +72,7 @@ def frame(ax, geo: GeoInfo, scale_km: float = 0) -> None:
         y = y0 + 0.075*(y1-y0)
         x = x0 + 0.055*(x1-x0)
         ax.plot([x, x+length], [y, y], color="#222222", lw=1.15, zorder=6)
-        ax.text(x, y+0.018*(y1-y0), f"{scale_km:,.0f} km", ha="left", va="bottom", fontsize=5.8,
+        ax.text(x, y+0.018*(y1-y0), f"{scale_km:,.0f} km", ha="left", va="bottom", fontsize=7.0,
                 bbox={"facecolor":"white", "edgecolor":"none", "alpha":0.78, "pad":1.0}, zorder=6)
 
 

@@ -1,0 +1,13 @@
+{
+ "source": "Ember, Yearly Electricity Data",
+ "license": "CC-BY-4.0 (Ember)",
+ "url": "https://files.ember-energy.org/public-downloads/generation/outputs/release_generation_yearly_global.csv",
+ "accessed_utc": "2026-11-23T13:50:43Z",
+ "full_file": "ember/release_generation_yearly_global.csv.gz",
+ "full_file_sha256": "78956e580a489a52e0e82704055c13aa7476e05855778ccffa6186896344e83c",
+ "manifest_id": "DL-05",
+ "filter": "Year = 2023; ISO 3 code in BRA, CHN, IND, RUS, ZAF; Area type = 'Country or economy'; all columns, rows unchanged",
+ "extract": "ember_2023_brics5.csv",
+ "extract_sha256": "ece0c87af76b6e8cb1d8a8b9cff636676b91483ed7e50fe8853d904897d38b5e",
+ "extract_rows": 80
+}

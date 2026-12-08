@@ -1,8 +1,7 @@
 """Slope from an elevation raster in geographic coordinates (Horn 1981), degrees.
 
-Used only where the local slope raster does not reach: the Indian north edge after DL-04 (the local DEM
-and slope stop at 34.5N). The result is validated against the existing slope raster where both exist
-(see the harmonization report).
+Slope is computed from the DEM everywhere (D-27): the local slope raster is discarded and is only
+compared with the result in the harmonization report.
 """
 
 from __future__ import annotations

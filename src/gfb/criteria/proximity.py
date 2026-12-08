@@ -3,8 +3,8 @@
 Lines are burned on the 0.01 degree grid (cells touched by a line), and the distance of each cell center to the
 nearest such cell center is found with a KD-tree on the unit sphere (great-circle distance, no latitude
 distortion). The distance is capped: beyond ``cap_km`` it is reported as ``cap_km`` (a proximity score is 0 there
-anyway). The burn-in limits the accuracy to about one cell (about 1 km), which is small against the 5 to 20 km
-decay distances.
+anyway). The burn-in limits the accuracy to about one cell (about 1 km), which is small against the distances of
+the proximity criteria (D-34).
 """
 
 from __future__ import annotations
@@ -38,13 +38,14 @@ def _xyz(lat_deg: np.ndarray, lon_deg: np.ndarray) -> np.ndarray:
 def distance_to_presence_km(presence: np.ndarray, grid: Grid, targets: np.ndarray, cap_km: float,
                             log: Callable[[str], None] | None = None) -> np.ndarray:
     """Distance (km, float32, capped at ``cap_km``) from every cell in ``targets`` to the nearest cell of
-    ``presence``; NaN outside ``targets``."""
+    ``presence``; NaN outside ``targets``. A layer without any cell while there are targets is missing coverage and raises (D-05)."""
     out = np.full(presence.shape, np.nan, dtype=np.float32)
     lat = grid.lat_centers()
     lon = grid.lon_centers()
     rows, cols = np.nonzero(presence)
     if len(rows) == 0:
-        out[targets] = cap_km
+        if np.any(targets):
+            raise ValueError("no line of the layer touches the grid: missing coverage, not a distance of the cap (D-05)")
         return out
     tree = cKDTree(_xyz(lat[rows], lon[cols]))
     chord_cap = 2.0 * np.sin(cap_km / (2.0 * R_EARTH_KM))

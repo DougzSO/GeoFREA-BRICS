@@ -52,6 +52,8 @@ def _draw(rng: np.random.Generator, dist: str, low: float, central: float, high:
 def param_ranges(params, tech: str) -> dict[str, tuple[float, float, float]]:
     def r(name):
         p = params[name]
+        if p.status == "OPEN":                                          # D-38 safeguard: no capacity from a parameter without a source, even with a provisional range
+            raise ValueError(f"{name} is OPEN (D-38); close it before Command 11")
         if p.low is None or p.high is None:
             raise ValueError(f"{name} has no low/high (status {p.status}); close it before Command 11")
         return float(p.low), float(p.central), float(p.high)

@@ -54,6 +54,17 @@ class RetirementError(Exception):
     pass
 
 
+# D-52: the cost difference per tCO2 of a unit and its break-even carbon price are the same quantity computed two ways, so only floating-point error may separate them.
+# A numerical identity tolerance, not a model parameter; kept here because config/settings.yaml is part of the D-69 run fingerprint.
+CONSISTENCY_TOL_USD_T = 1e-6
+
+
+def check_consistency(max_abs_diff_usd_t: float, label: str) -> None:
+    """D-52 consistency test, enforced in every run (a NaN fails too)."""
+    if not max_abs_diff_usd_t <= CONSISTENCY_TOL_USD_T:
+        raise RetirementError(f"{label}: D-52 consistency check failed: cost difference per tCO2 and break-even carbon price differ by {max_abs_diff_usd_t!r} USD/t (tolerance {CONSISTENCY_TOL_USD_T})")
+
+
 def _say(msg: str) -> None:
     print(msg, flush=True)
 
@@ -210,6 +221,7 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
     gen_cf = np.where(units["fuel_group"] == "coal", cfs["coal"][0], cfs["gas"][0])
     keep = (gen_cf * units["capacity_mw"].to_numpy(float)) > 0
     n_zero = int((~keep).sum())
+    zero_units = K.unit_records(units[~keep])
     if obs is not None:
         obs = obs[keep]
     if check is not None:
@@ -219,7 +231,7 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
     units = units[keep].reset_index(drop=True)
     nu = len(units)
     if nu == 0:
-        return {"n_units": 0, "n_units_zero_generation": n_zero}
+        return {"n_units": 0, "n_units_zero_generation": n_zero, "units_zero_generation": zero_units}
     cap_mw = units["capacity_mw"].to_numpy(float)
     fuel = units["fuel_group"].to_numpy()
     is_coal = fuel == "coal"
@@ -343,7 +355,7 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
                     ab = np.where(served, (a_bn + b_bn) * 1e3 / gen, np.inf)                      # USD/MWh
                     abc = np.where(served, (a_bn + b_bn + c_ann) * 1e3 / gen, np.inf)
                     chk = np.where(served & (diff > 0), np.abs(a_bn * 1e9 / (gen * 1e6 * ef_u) - p0), 0.0)
-                cons_max = max(cons_max, float(chk.max()))
+                cons_max = float(np.maximum(cons_max, chk.max()))                                # NaN propagates and fails the check
                 co2 = gen * ef_u                                                                 # Mt/yr (TWh x t/MWh)
                 for o, key in (("ab", ab), ("abc", abc)):
                     for si, s in enumerate(shares):
@@ -376,7 +388,8 @@ def screen(settings, params, ep, iso: str, tech: str, tab, ranges, d11, ec, benc
                         merit_curve[o][i, ci_] = np.where(fgrid <= cg[-1] + 1e-12, np.interp(fgrid, cg, cc), np.nan)
             if (i + 1) % 10 == 0:
                 log(f"    {iso} {tech} retirement: draw {i + 1}/{nd_} ({time.time() - t0:.0f}s)")
-    out: dict[str, object] = {"n_units": nu, "n_units_zero_generation": n_zero, "n_units_unknown_age": n_unknown_age, "n_units_observed_cost": obs_used, "capacity_gw": float(cap_mw.sum() / 1000.0),
+    check_consistency(cons_max, f"{iso} {tech}")
+    out: dict[str, object] = {"n_units": nu, "n_units_zero_generation": n_zero, "units_zero_generation": zero_units, "n_units_unknown_age": n_unknown_age, "n_units_observed_cost": obs_used, "capacity_gw": float(cap_mw.sum() / 1000.0),
                               "n_draws": nd_, "radii_km": radii, "capture_rates": rates, "cost_radius_km": r_cost, "map_capture_rate": cp.map_capture_rate,
                               "gdp": {"year": gdp[0], "usd_current_bn": gdp_usd / 1e9},
                               "total_generation_twh": _summ(tot_gen, pcts), "srmc_median_usd_mwh": _summ(med["srmc"], pcts), "gfc_median_usd_mwh": _summ(med["gfc"], pcts),

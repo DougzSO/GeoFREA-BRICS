@@ -23,6 +23,8 @@
 
 **Estado (G23, 2026-12-03):** itens 1, 3 e 5 executados para 2023 com o arquivo Ember já baixado (DL-05, hash em `DATA_MANIFEST.md`), saída `outputs/g23_harmonized_2023/` da raiz de dados (D-71, L-63). Itens 2 e 4 parciais: sem IRENASTAT ou estatística nacional (sem aquisição autorizada); divergências entre capacidade do modelo (referência 2025), Ember 2023 e GEM registradas, sem reconciliar; base DC/AC e cobertura eólica (offshore) declaradas.
 
+**Reprodutibilidade (G34b, 2026-12-07):** o gerador da comparação de 2023 está em `scripts/validation/g23_harmonized/`, com um recorte inalterado do arquivo DL-05 (cinco países, 2023; CC BY 4.0, atribuição à Ember; URL, data de acesso e SHA-256 ao lado).
+
 **Validação externa (G23, 2026-12-03):** fontes obtidas por código, com manifesto fora do repositório (URL, release, hash SHA-256, licença): IRENASTAT (tabela 2026 H2), EPE BEN 2024, NEA (comunicado de 2024-01-26), MNRE via PIB (31.12.2023), SO UPS (relatório 2023), Ember release de 2026-12-01 e sua metodologia. Indisponíveis: Stats SA (bloqueio anti-bot), DMRE, CEA (404); não adquiridos: NBS, ANEEL, BEN completo e metodologia do IRENA. Classificação conforme D-72, limitações em L-64; ferramenta em `scripts/validation/g23_external_validation/`.
 
 ### Validação espacial e de usinas (R4.5)

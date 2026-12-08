@@ -2,13 +2,13 @@
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
 import numpy as np
 
 from gfb.core.config import load_settings
+from gfb.economics import composite as CP
 from gfb.economics.propose import ISO, TECHS
 
 COLORS = {"1.00": "#08519c", "0.85": "#d94801", "0.70": "#238b45"}
@@ -111,8 +111,9 @@ def main(argv=None) -> int:
          "and Russia and South Africa inherit it through the regional proxy.\n"]
     val = []
     res = {}
+    composites = CP.load(qc, ISO)
     for iso in ISO:
-        res[iso] = json.loads((qc / f"competitiveness_{iso}.json").read_text(encoding="utf-8"))
+        res[iso] = composites[iso]
         for t in TECHS:
             x = res[iso]["techs"][t]
             if "validation_d49" in x:
@@ -150,7 +151,7 @@ def main(argv=None) -> int:
             L.append(f"| {iso} | {t} | {v['n_draws']} | {r} | {c['median_full_gw']:,.0f} | {c['median_pairing_gw']:,.0f} | {100 * c['criterion_value']:.2f}% | {100 * v['tolerance']:.0f}% |")
     L.append("\nCriterion: " + (val[0][2]["criterion"] if val else "") + ".\n")
     L.append("Figures: `figures/c13/curve_<ISO>_<tech>.png` (replaceable share x radius, per capture rate, P5-P95) and `figures/c13/map_<ISO>.png` (units coloured by the probability of replacement at 100 km, capture rate 0.85). "
-             "Statistics in `outputs/qc/competitiveness_<ISO>.json`; streams in `outputs/qc/competitiveness_rng_manifest.json`.\n")
+             "Statistics in `outputs/qc/competitiveness_s5_composite/competitiveness_<ISO>.json` (composite of level (a) and level (b); sources and hashes in `composite_manifest.json`); streams in the RNG manifests listed there.\n")
     (root / "docs" / "RESULTS_C13.md").write_text("\n".join(L), encoding="utf-8")
     for iso in ISO:
         for t in TECHS:

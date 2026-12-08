@@ -1,0 +1,24 @@
+# Draft citation metadata. The software has not been released and has no DOI.
+# Fields that still need author confirmation are listed in docs/RELEASE_METADATA.md.
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata in this file."
+type: software
+title: "GeoFREA-BRICS (GFB)"
+abstract: >-
+  Screening-level geospatial assessment of solar PV and onshore wind deployment
+  potential, levelized cost, and thermal-fleet replacement screening for Brazil,
+  Russia, India, China and South Africa.
+authors:
+  - family-names: "Silva de Oliveira"
+    given-names: "Douglas"
+version: "0.0.1"
+license: MIT
+repository-code: "https://github.com/DougzSO/GeoFREA-BRICS"
+keywords:
+  - solar photovoltaics
+  - onshore wind
+  - technical potential
+  - levelized cost of electricity
+  - multi-criteria decision analysis
+  - GIS
+  - BRICS

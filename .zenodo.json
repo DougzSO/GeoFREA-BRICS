@@ -1,0 +1,21 @@
+{
+  "title": "GeoFREA-BRICS (GFB)",
+  "upload_type": "software",
+  "description": "Screening-level geospatial assessment of solar PV and onshore wind deployment potential, levelized cost, and thermal-fleet replacement screening for Brazil, Russia, India, China and South Africa. The MIT license covers the software. Map figures included in the repository carry third-party data terms (see docs/figures/manuscript/ATTRIBUTION.md). Input data are not included.",
+  "creators": [
+    {
+      "name": "Silva de Oliveira, Douglas"
+    }
+  ],
+  "access_right": "open",
+  "license": "MIT",
+  "keywords": [
+    "solar photovoltaics",
+    "onshore wind",
+    "technical potential",
+    "levelized cost of electricity",
+    "multi-criteria decision analysis",
+    "GIS",
+    "BRICS"
+  ]
+}

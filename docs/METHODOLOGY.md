@@ -1434,3 +1434,14 @@ not to the G32 data root). Per-file SHA-256 is in `evidence/MOVED_item*.csv`.
 - **Rationale:** the pipeline code changed after the first freeze, and a freeze must match the code that produced the results.
 - **Scope:** same limits as the G34 ledger row; it is not a reproduction from raw data.
 - **Source:** owner decision of 2026-12-07; no external source (project record).
+
+## D-81 Historical Command 13 percentiles of 2026-11-24 (L-71). APPROVED (author, 2026-12-08)
+
+- **Statement:** the limitation L-71 is accepted with a scope. The percentiles of the Command 13 reports of the pre-G32 data root
+  (dated 2026-11-24) were not recomputed and are not recomputed retroactively. They are not treated as recomputed results nor as a
+  current quantitative reference.
+- **Rationale:** the current results (`G32R_FIVE_20261207`, freeze `C16_v2_20261208`, D-80) recompute these stages, so the limitation
+  does not affect G32R, G34 or G33-R.
+- **Scope:** historical reports only. If they are used in a publication, comparison or conclusion, the need to recompute the
+  percentiles is reassessed first. The acceptance is not a full approval of G34, which stays done with limitations.
+- **Source:** owner decision of 2026-12-08; no external source (project record).

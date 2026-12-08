@@ -24,27 +24,78 @@ The current operational state is kept in [`docs/STATUS.md`](docs/STATUS.md); the
 ## Layout
 
 ```
-config/        settings and (later) parameter and AHP files
-docs/          METHODOLOGY.md, OPEN_QUESTIONS.md, LIMITATIONS.md, DATA_MANIFEST.md, STATUS.md (see docs/README.md)
-src/gfb/       package: core (config, geodesy, rng) and io (layers)
+config/        settings, parameters, AHP matrices and source records
+docs/          methodology, limitations, open questions, status and results (see docs/README.md)
+manifests/     download records of the literature sources
+scripts/       documentation sync, freeze and validation scripts
+src/gfb/       the package: acquisition, harmonization, criteria, suitability, potential,
+               economics, sensitivity and figures
 tests/         pytest suite
+tools/         diagnostic utilities
 ```
 
 Data and outputs live outside the repository, under `GFB_DATA_ROOT`
 (`raw_new/`, `interim/`, `outputs/`, `figures/`, `manifests/`). Shared read-only inputs live under
 `GFB_RAW_ROOT`. Neither is versioned.
 
-## Setup
+## Installation
+
+Validated on **Windows x86_64 with CPython 3.11.9** only. Linux and macOS have not been tested.
+From the repository root, in PowerShell:
 
 ```
 py -3.11 -m venv .venv
-.venv\Scripts\activate
-pip install -e .[dev]
-copy .env.example .env      # then fill in the values
-pytest                  # synthetic tests
-pytest -m data          # real-data tests (needs GFB_RAW_ROOT; GFB_GEM_WORKBOOK optional)
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements-win-py311.lock
+python -m pip install --no-deps --no-build-isolation -e .
+python -m pip check
 ```
+
+The lock file pins the exact versions, including `pytest` and `ruff`. `pyproject.toml` lists the
+unpinned dependencies.
+
+## Configuration
+
+Copy `.env.example` to `.env` and set `GFB_DATA_ROOT` and `GFB_RAW_ROOT`; `config/settings.yaml`
+reads both. `.env` is not versioned.
+
+## Tests and checks
+
+```
+python -m pytest                                    # tests without data
+python -m pytest -m data                            # needs the datasets; GFB_GEM_WORKBOOK optional
+ruff check --config .github/ruff-gate.toml          # lint gate
+```
+
+The tests without data also need the two roots to be set; empty folders are enough. CI
+([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs the same checks that way.
+
+Optional pre-commit hooks:
+
+```
+python -m pip install pre-commit
+pre-commit install
+```
+
+## Reproduction
+
+A clone is enough to install the package and run the tests without data. It is **not** enough to
+recompute the results: input datasets are third-party and are not distributed here.
+
+- Sources, licenses and downloads: [`docs/DATA_SOURCE_REGISTER.md`](docs/DATA_SOURCE_REGISTER.md),
+  [`docs/DATA_MANIFEST.md`](docs/DATA_MANIFEST.md), [`docs/DOWNLOAD_PLAN.md`](docs/DOWNLOAD_PLAN.md).
+- Method and parameters: [`docs/METHODOLOGY.md`](docs/METHODOLOGY.md),
+  [`docs/PARAMETER_SOURCES.md`](docs/PARAMETER_SOURCES.md), `config/`.
+- Published figures and their checksums: [`docs/figures/manuscript/`](docs/figures/manuscript/).
+- Extent of the reproduction checks made so far: [`docs/STATUS.md`](docs/STATUS.md) (G34) and
+  [`docs/LIMITATIONS.md`](docs/LIMITATIONS.md). No reproduction from raw data has been made.
+
+## Citation
+
+See [`CITATION.cff`](CITATION.cff). There is no release or DOI yet
+([`docs/RELEASE_METADATA.md`](docs/RELEASE_METADATA.md)). Changes: [`CHANGELOG.md`](CHANGELOG.md).
 
 ## License
 
-MIT. See `LICENSE`.
+MIT, for the software. See `LICENSE`. Map figures carry third-party data terms:
+[`docs/figures/manuscript/ATTRIBUTION.md`](docs/figures/manuscript/ATTRIBUTION.md).

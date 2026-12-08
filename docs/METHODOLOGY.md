@@ -1445,3 +1445,13 @@ not to the G32 data root). Per-file SHA-256 is in `evidence/MOVED_item*.csv`.
 - **Scope:** historical reports only. If they are used in a publication, comparison or conclusion, the need to recompute the
   percentiles is reassessed first. The acceptance is not a full approval of G34, which stays done with limitations.
 - **Source:** owner decision of 2026-12-08; no external source (project record).
+
+## D-82 GADM and WDPA maps in this academic work. APPROVED (author, 2026-12-08)
+
+- **Statement:** the owner treats the maps made with GADM and WDPA layers as cleared for this academic, non-commercial work. The
+  credit of both sources is kept: it is given in [ATTRIBUTION.md](figures/manuscript/ATTRIBUTION.md) and in the figure captions of
+  the manuscript. The published PNG files and the figure code are not changed.
+- **Rationale:** the use is academic and non-commercial.
+- **Scope:** map figures only, not the redistribution of GADM or WDPA data or of derived rasters (L-56, D-66 (e)). No authorization
+  of GADM or UNEP-WCMC is claimed. The terms were not re-read for this decision; the G37 audit gate stays open.
+- **Source:** owner decision of 2026-12-08; no external source (project record).
